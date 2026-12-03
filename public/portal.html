@@ -1980,6 +1980,61 @@
       renderTicker();
       renderAll();
 
+    });
+    document.querySelectorAll('.sort-th').forEach(th => th.addEventListener('click', () => {
+      const col = th.dataset.sort;
+      if (state.sortCol === col) state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+      else { state.sortCol = col; state.sortDir = 'desc'; }
+      renderClasificacion();
+    }));
+    document.getElementById('teamGridSearch').addEventListener('input', e => { state.teamSearch = e.target.value; renderEquipos(); });
+    document.getElementById('showAllLeaguesTeams').addEventListener('change', e => { state.showAllLeagues = e.target.checked; renderEquipos(); });
+    document.getElementById('compareTeamA').addEventListener('change', e => { state.compareA = e.target.value; renderCompare(); });
+    document.getElementById('compareTeamB').addEventListener('change', e => { state.compareB = e.target.value; renderCompare(); });
+    document.getElementById('swapCompareBtn').addEventListener('click', () => { const tmp = state.compareA; state.compareA = state.compareB; state.compareB = tmp; renderCompare(); });
+    document.getElementById('compareThisTeamBtn').addEventListener('click', () => {
+      state.compareA = state.activeTeamName;
+      state.detailView = null;
+      state.mainTab = 'comparar';
+      renderAll();
+    });
+    document.getElementById('backFromMatchBtn').addEventListener('click', () => { state.detailView = null; renderAll(); });
+    document.getElementById('backFromTeamBtn').addEventListener('click', () => { state.detailView = null; renderAll(); });
+    document.querySelectorAll('.match-sub-btn').forEach(b => b.addEventListener('click', () => { state.matchSubTab = b.dataset.matchSub; renderMatchCenter(); }));
+    document.querySelectorAll('.chart-mode-btn').forEach(b => b.addEventListener('click', () => { state.matchChartMode = b.dataset.chartMode; renderMatchCenter(); }));
+
+    document.getElementById('countryZoneBar').addEventListener('click', (e) => {
+      const btn = e.target.closest('.country-btn');
+      if (!btn) return;
+      const code = btn.dataset.country;
+      state.country = code;
+      state.leagueId = COUNTRIES[code].defaultLeague;
+      state.detailView = null;
+      if (!COUNTRIES[code].hasCup && state.mainTab === 'copa') state.mainTab = 'clasificacion';
+      state.selectedRound = 'ALL';
+      state.filterTeam = '';
+      state.filterVenue = '';
+      state.compareA = '';
+      state.compareB = '';
+      renderTicker();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    document.getElementById('copaMobileTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.copa-stage-btn');
+      if (!btn) return;
+      state.copaMobileStage = btn.dataset.copaStage;
+      renderCopa();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      renderTicker();
+      renderAll();
+    });
+  
+
       // Auto-hydrate live synced data from Next.js /api/leagues (Loglig + FIPIC + videos.json)
       fetch('/api/leagues')
         .then(r => r.ok ? r.json() : null)
@@ -2059,59 +2114,6 @@
           renderAll();
         })
         .catch(() => {});
-    });
-    document.querySelectorAll('.sort-th').forEach(th => th.addEventListener('click', () => {
-      const col = th.dataset.sort;
-      if (state.sortCol === col) state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
-      else { state.sortCol = col; state.sortDir = 'desc'; }
-      renderClasificacion();
-    }));
-    document.getElementById('teamGridSearch').addEventListener('input', e => { state.teamSearch = e.target.value; renderEquipos(); });
-    document.getElementById('showAllLeaguesTeams').addEventListener('change', e => { state.showAllLeagues = e.target.checked; renderEquipos(); });
-    document.getElementById('compareTeamA').addEventListener('change', e => { state.compareA = e.target.value; renderCompare(); });
-    document.getElementById('compareTeamB').addEventListener('change', e => { state.compareB = e.target.value; renderCompare(); });
-    document.getElementById('swapCompareBtn').addEventListener('click', () => { const tmp = state.compareA; state.compareA = state.compareB; state.compareB = tmp; renderCompare(); });
-    document.getElementById('compareThisTeamBtn').addEventListener('click', () => {
-      state.compareA = state.activeTeamName;
-      state.detailView = null;
-      state.mainTab = 'comparar';
-      renderAll();
-    });
-    document.getElementById('backFromMatchBtn').addEventListener('click', () => { state.detailView = null; renderAll(); });
-    document.getElementById('backFromTeamBtn').addEventListener('click', () => { state.detailView = null; renderAll(); });
-    document.querySelectorAll('.match-sub-btn').forEach(b => b.addEventListener('click', () => { state.matchSubTab = b.dataset.matchSub; renderMatchCenter(); }));
-    document.querySelectorAll('.chart-mode-btn').forEach(b => b.addEventListener('click', () => { state.matchChartMode = b.dataset.chartMode; renderMatchCenter(); }));
-
-    document.getElementById('countryZoneBar').addEventListener('click', (e) => {
-      const btn = e.target.closest('.country-btn');
-      if (!btn) return;
-      const code = btn.dataset.country;
-      state.country = code;
-      state.leagueId = COUNTRIES[code].defaultLeague;
-      state.detailView = null;
-      if (!COUNTRIES[code].hasCup && state.mainTab === 'copa') state.mainTab = 'clasificacion';
-      state.selectedRound = 'ALL';
-      state.filterTeam = '';
-      state.filterVenue = '';
-      state.compareA = '';
-      state.compareB = '';
-      renderTicker();
-      renderAll();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-
-    document.getElementById('copaMobileTabs').addEventListener('click', (e) => {
-      const btn = e.target.closest('.copa-stage-btn');
-      if (!btn) return;
-      state.copaMobileStage = btn.dataset.copaStage;
-      renderCopa();
-    });
-
-    window.addEventListener('DOMContentLoaded', () => {
-      if (window.lucide) lucide.createIcons();
-      renderTicker();
-      renderAll();
-    });
   </script>
 </body>
 </html>
