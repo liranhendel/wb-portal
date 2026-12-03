@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>כדורסל בכיסאות גלגלים - ישראל · פורטל תחרויות דינמי</title>
+  <meta name="description" content="טבלאות, תוצאות בזמן אמת, סטטיסטיקת שחקנים, גביע המדינה וליגות אירופה בכדורסל בכיסאות גלגלים." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="he_IL" />
+  <meta property="og:title" content="כדורסל בכיסאות גלגלים - ישראל · פורטל התחרויות" />
+  <meta property="og:description" content="טבלאות, תוצאות בזמן אמת, סטטיסטיקת שחקנים, גביע המדינה וליגות אירופה." />
+  <meta property="og:image" content="/backgrounds/bg-premier.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%230038b8'/%3E%3Ccircle cx='18' cy='18' r='9' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3Cpath d='M9 18h18M18 9v18' stroke='%2393c5fd' stroke-width='1.8'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -476,9 +484,9 @@
           <label class="block font-bold text-slate-700 mb-1">קישור ישיר לשידור (YouTube / Sporteurope.TV / Drive)</label>
           <input id="videoUrlInput" type="url" placeholder="https://www.youtube.com/watch?v=..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900" dir="ltr" />
         </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">קוד ניהול (קוד הדמו: ADMIN26)</label>
-          <input id="videoAdminCodeInput" type="password" placeholder="ADMIN26" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900" dir="ltr" />
+        <div id="videoAdminCodeRow" class="hidden">
+          <label class="block font-bold text-slate-700 mb-1">קוד ניהול</label>
+          <input id="videoAdminCodeInput" type="password" placeholder="הזן קוד ניהול..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900" dir="ltr" />
         </div>
         <div id="videoModalErr" class="hidden text-xs font-bold text-rose-600"></div>
       </div>
@@ -489,8 +497,9 @@
     </div>
   </div>
 
-  <footer id="portalFooterText" class="border-t border-slate-200 bg-white py-4 px-4 text-center text-xs text-slate-500">
-    פורטל תחרויות כדורסל בכיסאות גלגלים ישראל · נתוני אמת מ-Loglig (עונת 2026/27 · ליגת העל, לאומית א׳ ולאומית ב׳)
+  <footer class="border-t border-slate-200 bg-white py-4 px-4 text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
+    <span id="portalFooterText">פורטל תחרויות כדורסל בכיסאות גלגלים ישראל · נתוני אמת מ-Loglig (עונת 2026/27 · ליגת העל, לאומית א׳ ולאומית ב׳)</span>
+    <button id="footerAdminBtn" type="button" class="text-[11px] font-bold text-slate-400 hover:text-[#0038b8] transition cursor-pointer">🔐 כניסת מנהל</button>
   </footer>
 
   <script>
@@ -1099,6 +1108,7 @@
 
     const state = {
       country: 'IL',
+      isAdmin: false,
       leagueId: '15751',
       mainTab: 'calendario',
       detailView: null,
@@ -1510,7 +1520,7 @@
                     <span class="text-slate-500 truncate">${m.venue || ''}</span>
                     ${m.ended
                       ? `<button data-open-match="${m.id}" class="font-black text-[#0038b8] hover:underline shrink-0">מרכז משחק ‹</button>`
-                      : `<button data-add-live="${m.id}" data-add-label="${m.home} נגד ${m.away} (${m.date})" class="text-slate-500 hover:text-rose-600 font-bold shrink-0">${getMatchVideoUrl(m) ? 'ערוך קישור שידור' : '+ קישור שידור'}</button>`}
+                      : (state.isAdmin ? `<button data-add-live="${m.id}" data-add-label="${m.home} נגד ${m.away} (${m.date})" class="text-slate-500 hover:text-rose-600 font-bold shrink-0">${getMatchVideoUrl(m) ? 'ערוך קישור שידור' : '+ קישור שידור'}</button>` : '')}
                   </div>
                 </div>
               `;
@@ -4220,18 +4230,23 @@
     }
 
     function isSheetAdminUnlocked() {
-      try { return sessionStorage.getItem('wb_sheet_admin_unlocked') === '1'; } catch { return false; }
+      return Boolean(state.isAdmin);
     }
     function requireSheetAdmin() {
-      if (isSheetAdminUnlocked()) return true;
-      const code = window.prompt('הזן קוד ניהול לפתיחת עריכה ותיקון טופס:');
-      if (!code) return false;
-      if (code.trim().toUpperCase() === 'ADMIN26') {
-        try { sessionStorage.setItem('wb_sheet_admin_unlocked', '1'); } catch {}
-        return true;
-      }
-      alert('קוד ניהול שגוי');
+      if (state.isAdmin) return true;
+      alert('נדרשת התחברות מנהל (מהקישור בתחתית העמוד).');
       return false;
+    }
+    function updateAdminUiBadge() {
+      const btn = document.getElementById('footerAdminBtn');
+      if (btn) {
+        btn.textContent = state.isAdmin ? '🔓 מצב מנהל פעיל · התנתק' : '🔐 כניסת מנהל';
+        btn.className = state.isAdmin
+          ? 'text-[11px] font-bold text-emerald-700 hover:text-rose-600 transition cursor-pointer'
+          : 'text-[11px] font-bold text-slate-400 hover:text-[#0038b8] transition cursor-pointer';
+      }
+      const codeRow = document.getElementById('videoAdminCodeRow');
+      if (codeRow) codeRow.classList.toggle('hidden', Boolean(state.isAdmin));
     }
 
     let pendingScoresheetFile = null; // { dataUrl, mimeType, fileName }
@@ -4264,7 +4279,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2.5 shrink-0">
-              <button data-add-player="${sideKey}" class="text-[10px] font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded-full transition">+ שחקן</button>
+              ${state.isAdmin ? `<button data-add-player="${sideKey}" class="text-[10px] font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded-full transition">+ שחקן</button>` : ''}
               <div class="text-left">
                 <div class="text-sm font-black text-[#0038b8] tabular-nums">${teamObj?.totalScore ?? expectedScore} נק׳</div>
                 <div class="text-[10px] font-bold ${sumPts === (teamObj?.totalScore ?? expectedScore) ? 'text-emerald-600' : 'text-amber-600'}">סכום שחקנים: ${sumPts}</div>
@@ -4326,7 +4341,7 @@
                         <td class="py-2 px-1 text-center tabular-nums ${(Number(p.fouls) || 0) >= 5 ? 'text-rose-600 font-black' : 'text-slate-600'}">${p.fouls ?? '—'}</td>
                         ${hasShooting ? `<td class="py-2 px-2 text-center tabular-nums text-[10px] text-slate-600 hidden sm:table-cell" dir="ltr">${shotStr || '—'}</td>` : ''}
                         <td class="py-2 px-1.5 text-center">
-                          <button data-edit-player="${rowKey}" class="text-slate-400 hover:text-[#0038b8] text-[11px]" title="ערוך שם או נתוני שחקן">✏️</button>
+                          ${state.isAdmin ? `<button data-edit-player="${rowKey}" class="text-slate-400 hover:text-[#0038b8] text-[11px]" title="ערוך שם או נתוני שחקן">✏️</button>` : ''}
                         </td>
                       </tr>
                     `;
@@ -4468,11 +4483,10 @@
                 ${saved.mvp ? `<span class="text-xs font-black text-amber-700">⭐ מצטיין: ${saved.mvp}</span>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <button id="toggleSheetAdminBtn" class="text-[11px] font-extrabold ${isSheetAdminUnlocked() ? 'bg-blue-50 text-[#0038b8] border border-blue-200' : 'bg-slate-100 text-slate-700'} px-3 py-1.5 rounded-full transition">${isSheetAdminUnlocked() ? '🔓 עריכה פתוחה' : '🔒 עריכה (קוד)'}</button>
                 <button id="copySheetWaBtn" class="text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-full transition">📋 העתק לוואטסאפ</button>
-                <button id="importSheetJsonBtn" class="text-[11px] font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-1.5 rounded-full transition">📥 ייבא JSON</button>
                 <button id="exportSheetJsonBtn" class="text-[11px] font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-1.5 rounded-full transition">⬇ JSON</button>
-                <button id="clearSavedSheetBtn" class="text-[11px] font-bold text-rose-600 hover:underline px-2 py-1">נקה טופס</button>
+                ${state.isAdmin ? `<button id="importSheetJsonBtn" class="text-[11px] font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-1.5 rounded-full transition">📥 ייבא JSON</button>
+                <button id="clearSavedSheetBtn" class="text-[11px] font-bold text-rose-600 hover:underline px-2 py-1">נקה טופס</button>` : ''}
               </div>
             </div>
 
@@ -4493,6 +4507,12 @@
         `;
       }
 
+      if (!state.isAdmin) {
+        uploadCardHtml = '';
+        if (!saved) {
+          decodedHtml = '<div class="bg-white/95 border border-slate-200 rounded-2xl p-6 text-center text-xs font-bold text-slate-500">טרם פוענח טופס שחקנים למשחק זה.</div>';
+        }
+      }
       container.innerHTML = uploadCardHtml + decodedHtml;
 
       const handleFileObj = (file) => {
@@ -4865,7 +4885,7 @@
             </div>
             <div class="flex items-center gap-2">
               <a href="${vUrl}" target="_blank" rel="noopener noreferrer" class="bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm transition">פתח במקור השידור ↗</a>
-              <button id="mcEditVideoBtn" class="text-xs font-bold text-slate-500 hover:text-[#0038b8] underline">ערוך קישור</button>
+              ${state.isAdmin ? `<button id="mcEditVideoBtn" class="text-xs font-bold text-slate-500 hover:text-[#0038b8] underline">ערוך קישור</button>` : ''}
             </div>
           </div>
           ${ytId
@@ -4878,15 +4898,15 @@
                </div>`
           }
         `;
-        document.getElementById('mcEditVideoBtn').addEventListener('click', () => openVideoModal(g.id, `${g.home} — ${g.away} (${g.date})`, vUrl));
+        document.getElementById('mcEditVideoBtn')?.addEventListener('click', () => openVideoModal(g.id, `${g.home} — ${g.away} (${g.date})`, vUrl));
       } else {
         vBox.innerHTML = `
           <div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-3">
             <div class="text-sm font-bold text-slate-700">טרם שויך קישור שידור או צפייה חוזרת למשחק זה.</div>
-            <button id="mcAddVideoBtn" class="bg-[#0038b8] hover:bg-blue-700 text-white font-extrabold text-xs px-4 py-2 rounded-full shadow transition">+ הוסף קישור שידור למשחק</button>
+            ${state.isAdmin ? `<button id="mcAddVideoBtn" class="bg-[#0038b8] hover:bg-blue-700 text-white font-extrabold text-xs px-4 py-2 rounded-full shadow transition">+ הוסף קישור שידור למשחק</button>` : ''}
           </div>
         `;
-        document.getElementById('mcAddVideoBtn').addEventListener('click', () => openVideoModal(g.id, `${g.home} — ${g.away} (${g.date})`, ''));
+        document.getElementById('mcAddVideoBtn')?.addEventListener('click', () => openVideoModal(g.id, `${g.home} — ${g.away} (${g.date})`, ''));
       }
       document.getElementById('matchChartModeToggle').classList.toggle('hidden', state.matchSubTab !== 'resumen' || !hasQ);
 
@@ -5197,11 +5217,30 @@
     document.getElementById('toggleVideoOnly').addEventListener('change', e => { state.videoOnly = e.target.checked; renderCalendario(); });
     document.getElementById('closeVideoModalBtn').addEventListener('click', () => document.getElementById('videoLinkModal').classList.add('hidden'));
     document.getElementById('cancelVideoModalBtn').addEventListener('click', () => document.getElementById('videoLinkModal').classList.add('hidden'));
-    document.getElementById('saveVideoLinkBtn').addEventListener('click', () => {
+    document.getElementById('saveVideoLinkBtn').addEventListener('click', async () => {
       const url = document.getElementById('videoUrlInput').value.trim();
-      const code = document.getElementById('videoAdminCodeInput').value.trim().toUpperCase();
+      const code = document.getElementById('videoAdminCodeInput').value.trim();
       const err = document.getElementById('videoModalErr');
-      if (code !== 'ADMIN26') { err.textContent = 'קוד ניהול שגוי (קוד הדמו: ADMIN26)'; err.classList.remove('hidden'); return; }
+      if (!state.isAdmin) {
+        try {
+          const authRes = await fetch('/api/admin-auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code })
+          });
+          if (!authRes.ok) {
+            err.textContent = 'קוד ניהול שגוי';
+            err.classList.remove('hidden');
+            return;
+          }
+          state.isAdmin = true;
+          updateAdminUiBadge();
+        } catch {
+          err.textContent = 'לא ניתן לאמת קוד ניהול כרגע';
+          err.classList.remove('hidden');
+          return;
+        }
+      }
       if (url && !/^https?:\/\//i.test(url)) { err.textContent = 'יש להזין כתובת תקינה המתחילה ב-https://'; err.classList.remove('hidden'); return; }
       if (url) state.customVideos[state.editingVideoMatchKey] = url;
       else delete state.customVideos[state.editingVideoMatchKey];
@@ -5393,6 +5432,46 @@
       }
       hydrateFromApi(false);
       document.getElementById('refreshLiveSyncBtn')?.addEventListener('click', () => hydrateFromApi(true));
+
+      // Check server-side admin session & wire footer login/logout button
+      fetch('/api/admin-auth')
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+          if (d && typeof d.isAdmin === 'boolean') {
+            state.isAdmin = d.isAdmin;
+            updateAdminUiBadge();
+            renderAll();
+          }
+        })
+        .catch(() => {});
+
+      document.getElementById('footerAdminBtn')?.addEventListener('click', async () => {
+        if (state.isAdmin) {
+          await fetch('/api/admin-auth', { method: 'DELETE' }).catch(() => {});
+          state.isAdmin = false;
+          updateAdminUiBadge();
+          renderAll();
+          if (state.activeMatchId) openMatchCenter(state.activeMatchId, state.activeMatchLeagueId);
+          return;
+        }
+        const code = window.prompt('הזן קוד ניהול:');
+        if (!code) return;
+        try {
+          const res = await fetch('/api/admin-auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: code.trim() })
+          });
+          if (!res.ok) { alert('קוד ניהול שגוי'); return; }
+          state.isAdmin = true;
+          updateAdminUiBadge();
+          renderAll();
+          if (state.activeMatchId) openMatchCenter(state.activeMatchId, state.activeMatchLeagueId);
+        } catch {
+          alert('אימות מנהל זמין רק באתר המפורסם ב-Vercel.');
+        }
+      });
+
 
       // Desktop Ticker Controls: Arrow Buttons, Mouse Wheel & Drag-to-Scroll
       (function initTickerControls() {
