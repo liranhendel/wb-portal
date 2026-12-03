@@ -133,7 +133,12 @@ Important rules:
 3. Count crossed-out/X marks in the 1-5 foul boxes for each player's fouls.
 4. Never invent players or stats. Use null for fields not shown on the sheet.`;
 
-    const candidateModels = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+    const candidateModels = [
+      "gemini-3.5-flash-lite",
+      "gemini-3-flash-preview",
+      "gemini-2.5-flash",
+      "gemini-2.5-flash-lite"
+    ];
     let geminiRes: Response | null = null;
     let lastErrTxt = "";
     let lastStatus = 502;
@@ -158,20 +163,26 @@ Important rules:
       }
     });
 
-    for (const model of candidateModels) {
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(geminiUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: payloadBody
-      });
-      if (res.ok) {
-        geminiRes = res;
-        break;
+    for (let attempt = 0; attempt < 2 && !geminiRes; attempt++) {
+      if (attempt > 0) {
+        await new Promise(r => setTimeout(r, 1500));
       }
-      lastStatus = res.status;
-      lastErrTxt = await res.text();
-      if (res.status !== 404) break;
+      for (const model of candidateModels) {
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(geminiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payloadBody
+        });
+        if (res.ok) {
+          geminiRes = res;
+          break;
+        }
+        lastStatus = res.status;
+        lastErrTxt = await res.text();
+        // Continue to next model on 404 (not found), 503/500 (high demand), or 429 (rate limit)
+        if (![404, 429, 500, 503].includes(res.status)) break;
+      }
     }
 
     if (!geminiRes) {
