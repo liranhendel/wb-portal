@@ -61,11 +61,22 @@ const FETCH_HEADERS = {
 
 /** Official YouTube channels scanned daily (zero API key, public RSS + /streams) */
 export const AUTO_VIDEO_CHANNELS: { label: string; handle?: string; channelId?: string }[] = [
+  // Spain & Europe
   { label: "Sí Puedes TV (Spain BSR)", handle: "@sipuedestv", channelId: "UCpCrwlxCQE0jlJ-HG1PQa-A" },
+  { label: "IWBF Europe", handle: "@iwbfeurope2023", channelId: "UC68eItJhnqEceYQrHlzqS5A" },
+  // Germany RBBL1
   { label: "Hannover United (RBBL1)", handle: "@hannover_united", channelId: "UCfSrRnB0mlA-dAiTwThLL0Q" },
   { label: "RBC Köln 99ers (RBBL1)", handle: "@koeln99ersde", channelId: "UClJxFYTNrZbhRdMg5dSTYRg" },
   { label: "RSV Lahn-Dill (RBBL1)", handle: "@rsv-lahndill" },
-  { label: "IWBF Europe", handle: "@iwbfeurope2023", channelId: "UC68eItJhnqEceYQrHlzqS5A" }
+  // Italy Serie A FIPIC (club broadcast channels)
+  { label: "Briantea84 Cantù (Serie A)", handle: "@Briantea84It" },
+  { label: "Deco Amicacci Abruzzo (Serie A)", handle: "@AmicacciAbruzzo" },
+  { label: "TwinsSebastiani · S. Stefano (Serie A)", handle: "@twinssebastiani" },
+  { label: "Padova Millennium Basket (Serie A)", handle: "@PadovaMillenniumBasketOnlus" },
+  { label: "Menarini Volpi Rosse (Serie A)", handle: "@volpirosse172" },
+  { label: "SBS Special Bergamo Sport (Serie A)", handle: "@sbsbergamo" },
+  { label: "Reggio Calabria BIC (Serie A)", handle: "@ReggioBiC" },
+  { label: "Directa Sport Live TV (Serie A)", handle: "@DirectaSportLiveTV" }
 ];
 
 const IL_NAME_NORMALIZE: Record<string, string> = {
@@ -133,13 +144,13 @@ const TEAM_TOKENS: Record<string, string[]> = {
   "asinara waves e ambiente": ["asinara", "porto torres"],
   "unipol briantea 84 ets": ["briantea", "cantu"],
   "dinamo lab arl banco di sardegna": ["dinamo", "sassari"],
-  "s stefano kos group": ["stefano"],
-  "crich pdm treviso": ["treviso"],
+  "s stefano kos group": ["stefano", "s stefano"],
+  "crich pdm treviso": ["treviso", "trevso", "pdm"],
   "deco amicacci abruzzo": ["amicacci", "giulianova"],
   "padova millennium basket": ["padova", "millennium"],
-  "menarini volpi rosse": ["volpi rosse", "firenze"],
+  "menarini volpi rosse": ["volpi rosse", "firenze", "vr firenze"],
   "vumbaca mobility solutions rc": ["vumbaca", "reggio"],
-  "special bergamo sport montello": ["bergamo", "montello"]
+  "special bergamo sport montello": ["bergamo", "montello", "sbs"]
 };
 
 function teamMatchesTitle(teamName: string, normTitle: string): boolean {
@@ -201,7 +212,10 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
     try {
       const res = await fetch(`https://www.youtube.com/${ch.handle}/streams`, {
         next: { revalidate: DAILY_REVALIDATE },
-        headers: FETCH_HEADERS
+        headers: {
+          ...FETCH_HEADERS,
+          Cookie: "SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg"
+        }
       });
       if (res.ok) {
         const html = await res.text();
@@ -468,7 +482,7 @@ function parseItalianDate(raw: string): string {
 
 export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
   try {
-    const [standingsRes, resP1, resP2, calRes] = await Promise.all([
+    const [standingsRes, resP0, resP10, resP20, resP30, resP40, calRes] = await Promise.all([
       fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/classifica-serie-a", {
         next: { revalidate: DAILY_REVALIDATE },
         headers: FETCH_HEADERS
@@ -477,7 +491,19 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
         next: { revalidate: DAILY_REVALIDATE },
         headers: FETCH_HEADERS
       }),
+      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=10", {
+        next: { revalidate: DAILY_REVALIDATE },
+        headers: FETCH_HEADERS
+      }),
       fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=20", {
+        next: { revalidate: DAILY_REVALIDATE },
+        headers: FETCH_HEADERS
+      }),
+      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=30", {
+        next: { revalidate: DAILY_REVALIDATE },
+        headers: FETCH_HEADERS
+      }),
+      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=40", {
         next: { revalidate: DAILY_REVALIDATE },
         headers: FETCH_HEADERS
       }),
@@ -514,7 +540,7 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
 
     const seen = new Set<string>();
     const results: GameResult[] = [];
-    for (const r of [resP1, resP2]) {
+    for (const r of [resP0, resP10, resP20, resP30, resP40]) {
       if (!r.ok) continue;
       const $ = cheerio.load(await r.text());
       let curDate = "";

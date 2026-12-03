@@ -52,9 +52,12 @@ export async function GET() {
     if (lg.results && lg.results.length) {
       const { results, matchedByKey } = attachAutoVideosToResults(lg.results, discoveredVideos);
       Object.assign(videosByMatchKey, matchedByKey);
-      // Also export any directly scraped videoUrl (e.g. FIPIC RIVEDI)
+      // Also export any directly scraped videoUrl (e.g. FIPIC RIVEDI) into both map and feed
       results.forEach(g => {
-        if (g.videoUrl) videosByMatchKey[`${g.home}|${g.away}|${g.date}`] = g.videoUrl;
+        if (g.videoUrl) {
+          videosByMatchKey[`${g.home}|${g.away}|${g.date}`] = g.videoUrl;
+          discoveredVideos.push({ title: `${g.home} vs ${g.away}`, url: g.videoUrl, source: g.source });
+        }
       });
       leagues[key] = { ...lg, results, lastSync: nowStr };
     } else {
@@ -88,6 +91,6 @@ export async function GET() {
     videos,
     videosByMatchKey,
     teamLogos,
-    discoveredFeed: discoveredVideos.slice(0, 60)
+    discoveredFeed: discoveredVideos.slice(0, 150)
   });
 }

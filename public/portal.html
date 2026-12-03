@@ -2117,14 +2117,19 @@
                 });
               }
               if (Array.isArray(liveLg.results) && liveLg.results.length) {
-                const prevVideos = new Map();
+                const prevByKey = new Map();
                 (LEAGUES[id].results || []).forEach(g => {
-                  if (g.videoUrl) prevVideos.set(`${g.home}|${g.away}|${g.date}`, g.videoUrl);
+                  prevByKey.set(`${g.home}|${g.away}|${g.date}`, g);
                 });
-                LEAGUES[id].results = liveLg.results.map(g => ({
-                  ...g,
-                  videoUrl: g.videoUrl || prevVideos.get(`${g.home}|${g.away}|${g.date}`) || undefined
-                }));
+                LEAGUES[id].results = liveLg.results.map(g => {
+                  const prev = prevByKey.get(`${g.home}|${g.away}|${g.date}`);
+                  return {
+                    ...g,
+                    qHome: g.qHome || (prev && prev.qHome) || null,
+                    qAway: g.qAway || (prev && prev.qAway) || null,
+                    videoUrl: g.videoUrl || (prev && prev.videoUrl) || undefined
+                  };
+                });
               }
               if (Array.isArray(liveLg.upcoming) && liveLg.upcoming.length) LEAGUES[id].upcoming = liveLg.upcoming;
               if (liveLg.lastSync) LEAGUES[id].lastSync = liveLg.lastSync;
@@ -2157,10 +2162,10 @@
               'rhine river rhinos': ['rhinos', 'wiesbaden'], 'rbc koln 99ers': ['koln', 'koeln', '99ers'],
               'rbb munchen iguanas': ['munchen', 'munich', 'iguanas'], 'asinara waves e ambiente': ['asinara'],
               'unipol briantea 84 ets': ['briantea', 'cantu'], 'dinamo lab arl banco di sardegna': ['dinamo', 'sassari'],
-              's stefano kos group': ['stefano'], 'crich pdm treviso': ['treviso'],
-              'deco amicacci abruzzo': ['amicacci'], 'padova millennium basket': ['padova'],
-              'menarini volpi rosse': ['volpi rosse', 'firenze'], 'vumbaca mobility solutions rc': ['vumbaca', 'reggio'],
-              'special bergamo sport montello': ['bergamo', 'montello']
+              's stefano kos group': ['stefano', 's stefano'], 'crich pdm treviso': ['treviso', 'trevso', 'pdm'],
+              'deco amicacci abruzzo': ['amicacci', 'giulianova'], 'padova millennium basket': ['padova', 'millennium'],
+              'menarini volpi rosse': ['volpi rosse', 'firenze', 'vr firenze'], 'vumbaca mobility solutions rc': ['vumbaca', 'reggio'],
+              'special bergamo sport montello': ['bergamo', 'montello', 'sbs']
             };
             const hasTeam = (team, nt) => {
               const a = ALIASES[norm(team)];
