@@ -191,7 +191,9 @@ Return strictly valid JSON:
     const candidateModels = [
       "gemini-3-flash-preview",
       "gemini-2.5-flash",
-      "gemini-3.5-flash-lite"
+      "gemini-2.5-flash-lite",
+      "gemini-3.5-flash-lite",
+      "gemini-2.0-flash"
     ];
     let geminiRes: Response | null = null;
     let lastErrTxt = "";

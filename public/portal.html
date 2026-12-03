@@ -4449,28 +4449,46 @@
           statusEl.classList.remove('hidden');
 
           try {
-            const resp = await fetch('/api/decode-scoresheet', {
+            const reqPayload = JSON.stringify({
+              fileDataUrl: pendingScoresheetFile.dataUrl,
+              mimeType: pendingScoresheetFile.mimeType,
+              fileName: pendingScoresheetFile.fileName,
+              matchContext: {
+                home: g.home,
+                away: g.away,
+                date: g.date,
+                homeScore: g.homeScore,
+                awayScore: g.awayScore,
+                leagueName: l.name,
+                homeRoster,
+                awayRoster
+              }
+            });
+            let resp = await fetch('/api/decode-scoresheet', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                fileDataUrl: pendingScoresheetFile.dataUrl,
-                mimeType: pendingScoresheetFile.mimeType,
-                fileName: pendingScoresheetFile.fileName,
-                matchContext: {
-                  home: g.home,
-                  away: g.away,
-                  date: g.date,
-                  homeScore: g.homeScore,
-                  awayScore: g.awayScore,
-                  leagueName: l.name,
-                  homeRoster,
-                  awayRoster
-                }
-              })
+              body: reqPayload
             });
-            const json = await resp.json();
-            if (!resp.ok || !json.ok) {
-              throw new Error(json.error || 'הפענוח נכשל');
+            let rawBody = await resp.text();
+            let json = null;
+            try { json = JSON.parse(rawBody); } catch {}
+            if ((!resp.ok || !json || !json.ok) && (resp.status === 502 || resp.status === 503 || (rawBody && rawBody.includes('503')))) {
+              statusEl.textContent = 'עומס זמני בשרתי AI — מבצע ניסיון נוסף אוטומטית...';
+              await new Promise(r => setTimeout(r, 2000));
+              resp = await fetch('/api/decode-scoresheet', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: reqPayload
+              });
+              rawBody = await resp.text();
+              json = null;
+              try { json = JSON.parse(rawBody); } catch {}
+            }
+            if (!resp.ok || !json || !json.ok) {
+              const fallbackErr = resp.status === 504
+                ? 'הפענוח לקח יותר מדי זמן (Timeout). נסה שוב או העלה תמונה ברזולוציה בינונית.'
+                : (rawBody ? rawBody.slice(0, 140) : 'הפענוח נכשל');
+              throw new Error((json && json.error) || fallbackErr);
             }
             saveDecodedScoresheet(mKey, json.data);
             if (json.data?.homeTeam?.players) saveTeamRoster(g.home, json.data.homeTeam.players);
