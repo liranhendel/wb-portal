@@ -223,6 +223,7 @@ Return strictly valid JSON:
 
     // Strict high-accuracy models ONLY — never fall back to flash-lite which hallucinates scoresheet numbers
     const candidateModels = [
+      "gemini-3.8-flash",
       "gemini-3-flash-preview",
       "gemini-2.5-flash",
       "gemini-2.5-pro"
