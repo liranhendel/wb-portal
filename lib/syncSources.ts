@@ -741,13 +741,14 @@ export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "l
    =================================================== */
 const CLUB_HOMEPAGES: Record<string, string> = {
   // Spain
-  "BSR AMIAB ALBACETE": "https://www.amiab.com/",
+  "BSR AMIAB ALBACETE": "https://www.youtube.com/channel/UCD0luvKnlV3o10YrLum5wHw",
+  "FUNDACION ALIADOS": "https://www.youtube.com/channel/UCtjjAmshy3dft4Pfnk1jEdw",
   "MIDEBA EXTREMADURA": "https://midebaextremadura.es/",
   "CD ILUNION": "https://www.cdilunion.com/",
   // Italy
-  "Crich Pdm Treviso": "https://pdmtreviso.it/",
+  "Crich PDM Treviso": "https://www.youtube.com/@pdmtreviso3687",
   "Menarini Volpi Rosse": "https://www.volpirosse.it/",
-  "Vumbaca Mobility Solutions Rc": "https://reggiobic.it/"
+  "Vumbaca Mobility Solutions RC": "https://reggiobic.it/"
 };
 
 function extractSiteLogoFromHtml(html: string, baseUrl: string): string | null {

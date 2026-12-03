@@ -1040,14 +1040,13 @@
       // 🇪🇸 ספרד — SuperLiga BSR (verified static + live club-site extraction)
       'BBK BILBAO BSR': 'https://yt3.googleusercontent.com/ytc/AIdro_m9coWMQZiFGkqcDXZEzQA-FwrNXAtWg0wiBqy7Nz2oF3o=s900-c-k-c0x00ffffff-no-rj',
       'ECONY GRAN CANARIA': 'https://baloncestoecony.com/wp-content/uploads/2025/10/adm-econy-logo-2025.png',
-      'FUNDACION ALIADOS': 'https://www.bsrvalladolid.com/wp-content/uploads/2024/05/BSR-Valladolid-escudo.svg',
       'MENARINI JOVENTUT': 'https://upload.wikimedia.org/wikipedia/commons/b/b3/Club_Joventut_de_Badalona_%28logo%29.svg',
       'CD ILUNION': 'https://api.clupik.com/clubs/7785/images/splash.png',
       // 🇮🇹 איטליה — Serie A FIPIC (7/10 verified static + 3/10 live club-site extraction)
       'Asinara Waves E-Ambiente': 'https://asinarawaves.it/wp-content/uploads/2025/04/logo-asinara-waves-892x1024.png',
       'Unipol Briantea 84 Ets': 'https://upload.wikimedia.org/wikipedia/it/4/44/Briantea-84-Logo.png',
       'Dinamo Lab Arl Banco di Sardegna': 'https://upload.wikimedia.org/wikipedia/commons/3/3d/Logo_dinamo.png',
-      'S. Stefano Kos Group': 'https://www.disabilinews.com/wp-content/uploads/2023/09/ASD-Santo-Stefano-Sport-1024x578.png',
+      'S. Stefano Kos Group': 'https://www.sstefanosport.it/wp-content/uploads/2025/02/Logo_rotondo-300x300.png',
       'Deco Amicacci Abruzzo': 'https://upload.wikimedia.org/wikipedia/commons/0/02/Amicacci_Abruzzo_Logo.png',
       'Padova Millennium Basket': 'https://yt3.googleusercontent.com/eW47SuP80GkNdBkVRvyv0nJ50djJVODGwXWqjZ2Dt5NTAxDuAijDo57OaJRjly_SOcA_m9ao=s160-c-k-c0x00ffffff-no-rj',
       'Special Bergamo Sport Montello': 'https://yt3.googleusercontent.com/ytc/AIdro_k6ZYrRiAxanzTvfkCfEYWQpoTt8fvOBlzLbAwws1zncA=s900-c-k-c0x00ffffff-no-rj'
@@ -1069,7 +1068,7 @@
       const mono = getMonogram(name);
       if (url) {
         return `<span class="relative ${sizeCls} rounded-full bg-white shadow-md overflow-hidden inline-flex items-center justify-center shrink-0" style="border: 2px solid ${col}44;">
-          <img src="${url}" alt="${name}" class="w-full h-full object-contain scale-[1.12] p-0.5" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+          <img src="${url}" alt="${name}" class="w-full h-full object-contain ${/thuringia|bulls|stefano/i.test(name) ? 'scale-[1.45]' : 'scale-[1.12] p-0.5'}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
           <span style="display:none;background:${col}" class="w-full h-full rounded-full text-white ${textCls} font-black items-center justify-center">${mono}</span>
         </span>`;
       }
@@ -2137,8 +2136,12 @@
           }
           if (payload.teamLogos && typeof payload.teamLogos === 'object') {
             Object.entries(payload.teamLogos).forEach(([teamName, logoUrl]) => {
-              if (logoUrl && !getTeamLogoUrl(teamName)) {
+              if (!logoUrl) return;
+              const existingKey = Object.keys(TEAM_LOGOS).find(k => k.trim().toLowerCase() === teamName.trim().toLowerCase());
+              if (!existingKey) {
                 TEAM_LOGOS[teamName] = logoUrl;
+              } else if (!/^1575/.test(state.leagueId) && !TEAM_LOGOS[existingKey]) {
+                TEAM_LOGOS[existingKey] = logoUrl;
               }
             });
           }
