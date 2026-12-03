@@ -60,6 +60,7 @@ export interface DiscoveredVideo {
 }
 
 const DAILY_REVALIDATE = 86400; // 24 hours
+const LOGLIG_REVALIDATE = 900; // 15 minutes for live Israeli results & standings
 const FETCH_HEADERS = {
   "User-Agent": "Mozilla/5.0 (compatible; WheelchairHoopsPortal/2.1; +https://vercel.app)",
   "Accept-Language": "he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7"
@@ -354,7 +355,7 @@ export function attachAutoVideosToResults(
 export async function fetchLogligStandings(leagueId: string): Promise<StandingRow[] | null> {
   try {
     const url = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&seasonId=1795&union=31`;
-    const res = await fetch(url, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
+    const res = await fetch(url, { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
     if (!res.ok) return null;
     const $ = cheerio.load(await res.text());
     const rows: StandingRow[] = [];
@@ -391,7 +392,7 @@ export async function fetchLogligStandings(leagueId: string): Promise<StandingRo
 export async function fetchLogligGames(leagueId: string): Promise<{ results: GameResult[]; upcoming: UpcomingGame[] } | null> {
   try {
     const url = `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=1795`;
-    const res = await fetch(url, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
+    const res = await fetch(url, { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
     if (!res.ok) return null;
     const $ = cheerio.load(await res.text());
     const results: GameResult[] = [];
@@ -408,9 +409,9 @@ export async function fetchLogligGames(leagueId: string): Promise<{ results: Gam
       const time = timeMatch ? timeMatch[1] : "19:30";
       if (!date) return;
 
-      const scoreIdx = cells.findIndex(c => /^\d{1,3}\s*[-:]\s*\d{1,3}$/.test(c));
+      const scoreIdx = cells.findIndex((c, idx) => idx >= 2 && /^\d{1,3}\s*[-–]\s*\d{1,3}$/.test(c));
       if (scoreIdx >= 2 && scoreIdx < cells.length - 1) {
-        const [hs, as] = cells[scoreIdx].split(/[-:]/).map(n => parseInt(n.trim(), 10));
+        const [hs, as] = cells[scoreIdx].split(/[-–]/).map(n => parseInt(n.trim(), 10));
         const home = normalizeIlTeam(cells[scoreIdx - 1] || "");
         const away = normalizeIlTeam(cells[scoreIdx + 1] || "");
         const venue = cells[cells.length - 1] || "";

@@ -506,13 +506,14 @@
           { id: 's_sharks', name: 'כרישי חדרה', gp: 4, w: 3, l: 1, tech: 0, pf: 272, pa: 227, pts: 7 },
           { id: 's_tlv', name: 'בית הלוחם תל-אביב', gp: 3, w: 3, l: 0, tech: 0, pf: 211, pa: 155, pts: 6 },
           { id: 's_lions', name: 'אריות חיפה', gp: 4, w: 2, l: 2, tech: 0, pf: 254, pa: 242, pts: 6 },
-          { id: 's_majd', name: 'מג׳ד אל כרום', gp: 2, w: 1, l: 1, tech: 0, pf: 103, pa: 132, pts: 3 },
+          { id: 's_majd', name: 'מג׳ד אל כרום', gp: 3, w: 2, l: 1, tech: 0, pf: 174, pa: 192, pts: 5 },
           { id: 's_erez', name: 'ארז ספיבק ר״ג', gp: 3, w: 0, l: 3, tech: 0, pf: 95, pa: 229, pts: 3 },
           { id: 's_idf', name: 'צה״ל תל אביב', gp: 2, w: 0, l: 2, tech: 0, pf: 120, pa: 137, pts: 2 },
-          { id: 's_hezi', name: 'חזי ראשל״צ', gp: 2, w: 0, l: 2, tech: 0, pf: 99, pa: 161, pts: 2 },
+          { id: 's_hezi', name: 'חזי ראשל״צ', gp: 3, w: 0, l: 3, tech: 0, pf: 159, pa: 232, pts: 3 },
           { id: 's_hosen', name: 'חוסן ב״ש', gp: 2, w: 0, l: 1, tech: 1, pf: 60, pa: 95, pts: 1 }
         ],
         results: [
+          { id: 'p0', date: '02/12/2026', time: '20:30', home: 'מג׳ד אל כרום', away: 'חזי ראשל״צ', homeScore: 71, awayScore: 60, venue: 'מג׳ד אל כרום', source: "Loglig · מאומת", qHome: [14, 22, 17, 18], qAway: [16, 20, 13, 11] },
           { id: 'p1', date: '24/11/2026', time: '20:15', home: 'אילן ספיבק רמת גן', away: 'מג׳ד אל כרום', homeScore: 92, awayScore: 39, venue: 'ספיבק רמת גן - רוקח 123 רמת גן', source: "Loglig · מאומת", qHome: [20, 22, 28, 22], qAway: [10, 12, 4, 13] },
           { id: 'p2', date: '24/11/2026', time: '19:15', home: 'כרישי חדרה', away: 'חזי ראשל״צ', homeScore: 74, awayScore: 49, venue: 'עין הים חדרה', source: "Loglig · מאומת", qHome: [18, 20, 19, 17], qAway: [11, 18, 10, 10] },
           { id: 'p3', date: '22/11/2026', time: '20:30', home: 'חוסן ב״ש', away: 'אריות חיפה', homeScore: 60, awayScore: 75, venue: 'חוסן באר שבע - תיכון רגר', source: "Loglig · מאומת", qHome: [15, 6, 23, 16], qAway: [12, 16, 20, 27] },
@@ -530,7 +531,6 @@
         upcoming: [
           { date: '01/12/2026', time: '18:30', home: 'בית הלוחם תל-אביב', away: 'ארז ספיבק ר״ג', venue: 'ביה״ל תל אביב שמואל ברקאי 49' },
           { date: '01/12/2026', time: '20:15', home: 'צה״ל תל אביב', away: 'חוסן ב״ש', venue: 'ביה״ל תל אביב שמואל ברקאי 49' },
-          { date: '02/12/2026', time: '20:30', home: 'מג׳ד אל כרום', away: 'חזי ראשל״צ', venue: 'מג׳ד אל כרום' },
           { date: '06/12/2026', time: '19:15', home: 'צה״ל תל אביב', away: 'חזי ראשל״צ', venue: 'ביה״ל תל אביב שמואל ברקאי 49' },
           { date: '06/12/2026', time: '20:30', home: 'חוסן ב״ש', away: 'בית הלוחם תל-אביב', venue: 'חוסן באר שבע - תיכון רגר' },
           { date: '08/12/2026', time: '18:30', home: 'אילן ספיבק רמת גן', away: 'צה״ל תל אביב', venue: 'ספיבק רמת גן - רוקח 123' },
@@ -5124,8 +5124,11 @@
                 (LEAGUES[id].results || []).forEach(g => {
                   prevByKey.set(`${g.home}|${g.away}|${g.date}`, g);
                 });
-                LEAGUES[id].results = liveLg.results.map(g => {
-                  const prev = prevByKey.get(`${g.home}|${g.away}|${g.date}`);
+                const seenLiveKeys = new Set();
+                const mergedResults = liveLg.results.map(g => {
+                  const k = `${g.home}|${g.away}|${g.date}`;
+                  seenLiveKeys.add(k);
+                  const prev = prevByKey.get(k);
                   return {
                     ...g,
                     qHome: g.qHome || (prev && prev.qHome) || null,
@@ -5133,8 +5136,17 @@
                     videoUrl: g.videoUrl || (prev && prev.videoUrl) || undefined
                   };
                 });
+                prevByKey.forEach((prev, k) => {
+                  if (!seenLiveKeys.has(k) && prev.source && prev.source.includes('מאומת')) {
+                    mergedResults.unshift(prev);
+                  }
+                });
+                LEAGUES[id].results = mergedResults;
               }
-              if (Array.isArray(liveLg.upcoming) && liveLg.upcoming.length) LEAGUES[id].upcoming = liveLg.upcoming;
+              if (Array.isArray(liveLg.upcoming) && liveLg.upcoming.length) {
+                const playedKeys = new Set((LEAGUES[id].results || []).map(r => `${r.home}|${r.away}|${r.date}`));
+                LEAGUES[id].upcoming = liveLg.upcoming.filter(u => !playedKeys.has(`${u.home}|${u.away}|${u.date}`));
+              }
               if (liveLg.lastSync) LEAGUES[id].lastSync = liveLg.lastSync;
             });
           }

@@ -15,7 +15,7 @@ import {
   type RosterPlayer
 } from "@/lib/syncSources";
 
-export const revalidate = 3600; // Daily full sync (24h ISR + Vercel Cron)
+export const revalidate = 900; // Daily full sync (24h ISR + Vercel Cron)
 
 export async function GET() {
   const nowStr = new Date().toLocaleDateString("he-IL");
