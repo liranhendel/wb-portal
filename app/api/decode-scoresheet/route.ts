@@ -133,35 +133,50 @@ Important rules:
 3. Count crossed-out/X marks in the 1-5 foul boxes for each player's fouls.
 4. Never invent players or stats. Use null for fields not shown on the sheet.`;
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const geminiRes = await fetch(geminiUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: systemPrompt },
-              {
-                inline_data: {
-                  mime_type: mimeType,
-                  data: base64Data
-                }
+    const candidateModels = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+    let geminiRes: Response | null = null;
+    let lastErrTxt = "";
+    let lastStatus = 502;
+
+    const payloadBody = JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: systemPrompt },
+            {
+              inline_data: {
+                mime_type: mimeType,
+                data: base64Data
               }
-            ]
-          }
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json"
+            }
+          ]
         }
-      })
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: "application/json"
+      }
     });
 
-    if (!geminiRes.ok) {
-      const errTxt = await geminiRes.text();
+    for (const model of candidateModels) {
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(geminiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payloadBody
+      });
+      if (res.ok) {
+        geminiRes = res;
+        break;
+      }
+      lastStatus = res.status;
+      lastErrTxt = await res.text();
+      if (res.status !== 404) break;
+    }
+
+    if (!geminiRes) {
       return NextResponse.json(
-        { error: `שגיאה מ-Gemini API (${geminiRes.status}): ${errTxt.slice(0, 220)}` },
+        { error: `שגיאה מ-Gemini API (${lastStatus}): ${lastErrTxt.slice(0, 220)}` },
         { status: 502 }
       );
     }
