@@ -157,37 +157,13 @@
 
 
 
-    .country-btn {
-      position: relative;
-      overflow: hidden;
-      background-size: cover;
-      background-position: center;
-      min-height: 34px;
-    }
-    .country-btn[data-country="IL"] {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 160'%3E%3Crect width='220' height='160' fill='%23ffffff'/%3E%3Crect y='15' width='220' height='25' fill='%230038b8'/%3E%3Crect y='120' width='220' height='25' fill='%230038b8'/%3E%3Cpolygon points='110,48 136,93 84,93' fill='none' stroke='%230038b8' stroke-width='6'/%3E%3Cpolygon points='110,112 136,67 84,67' fill='none' stroke='%230038b8' stroke-width='6'/%3E%3C/svg%3E");
-    }
-    .country-btn[data-country="ES"] {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 160'%3E%3Crect width='220' height='40' fill='%23aa151b'/%3E%3Crect y='40' width='220' height='80' fill='%23f1bf00'/%3E%3Crect y='120' width='220' height='40' fill='%23aa151b'/%3E%3Ccircle cx='66' cy='80' r='18' fill='%23aa151b' opacity='0.85'/%3E%3C/svg%3E");
-    }
-    .country-btn[data-country="IT"] {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 140'%3E%3Crect width='70' height='140' fill='%23009246'/%3E%3Crect x='70' width='70' height='140' fill='%23ffffff'/%3E%3Crect x='140' width='70' height='140' fill='%23ce2b37'/%3E%3C/svg%3E");
-    }
-    .country-btn[data-country="DE"] {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 150'%3E%3Crect width='220' height='50' fill='%23000000'/%3E%3Crect y='50' width='220' height='50' fill='%23dd0000'/%3E%3Crect y='100' width='220' height='50' fill='%23ffce00'/%3E%3C/svg%3E");
-    }
-    .country-btn-label {
-      background: rgba(15, 23, 42, 0.72);
-      color: #ffffff;
-      padding: 2px 10px;
-      border-radius: 9999px;
-      text-shadow: 0 1px 2px rgba(0,0,0,0.6);
-      backdrop-filter: blur(2px);
-      line-height: 1.25;
-    }
-    .country-btn.is-active .country-btn-label {
-      background: rgba(15, 23, 42, 0.88);
-      box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+    .flag-ico {
+      width: 20px;
+      height: 14px;
+      border-radius: 3px;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.16);
+      flex-shrink: 0;
+      display: inline-block;
     }
   </style>
 </head>
@@ -236,18 +212,18 @@
     <!-- Country Zone Switcher (🇮🇱 Israel · 🇪🇸 Spain · 🇮🇹 Italy · 🇩🇪 Germany) -->
     <div class="bg-white/95 backdrop-blur-md border-b border-slate-200">
       <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-        <div class="grid grid-cols-4 sm:inline-flex gap-2 w-full sm:w-auto" id="countryZoneBar">
-          <button data-country="IL" class="country-btn flex items-center justify-center px-2 sm:px-4 py-1.5 rounded-full text-xs font-black border-2 transition shrink-0">
-            <span class="country-btn-label">ישראל</span>
+        <div class="grid grid-cols-2 sm:inline-flex gap-2 w-full sm:w-auto" id="countryZoneBar">
+          <button data-country="IL" class="country-btn flex items-center justify-center gap-2 px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-black border-2 transition shrink-0 min-w-[110px] sm:min-w-[125px]">
+            <svg class="flag-ico" viewBox="0 0 220 160" aria-hidden="true"><rect width="220" height="160" fill="#fff"/><rect y="15" width="220" height="25" fill="#0038b8"/><rect y="120" width="220" height="25" fill="#0038b8"/><polygon points="110,48 136,93 84,93" fill="none" stroke="#0038b8" stroke-width="7"/><polygon points="110,112 136,67 84,67" fill="none" stroke="#0038b8" stroke-width="7"/></svg><span>ישראל</span>
           </button>
-          <button data-country="ES" class="country-btn flex items-center justify-center px-2 sm:px-4 py-1.5 rounded-full text-xs font-black border-2 transition shrink-0">
-            <span class="country-btn-label">ספרד</span>
+          <button data-country="ES" class="country-btn flex items-center justify-center gap-2 px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-black border-2 transition shrink-0 min-w-[110px] sm:min-w-[125px]">
+            <svg class="flag-ico" viewBox="0 0 220 160" aria-hidden="true"><rect width="220" height="40" fill="#aa151b"/><rect y="40" width="220" height="80" fill="#f1bf00"/><rect y="120" width="220" height="40" fill="#aa151b"/><circle cx="68" cy="80" r="18" fill="#aa151b"/></svg><span>ספרד</span>
           </button>
-          <button data-country="IT" class="country-btn flex items-center justify-center px-2 sm:px-4 py-1.5 rounded-full text-xs font-black border-2 transition shrink-0">
-            <span class="country-btn-label">איטליה</span>
+          <button data-country="IT" class="country-btn flex items-center justify-center gap-2 px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-black border-2 transition shrink-0 min-w-[110px] sm:min-w-[125px]">
+            <svg class="flag-ico" viewBox="0 0 210 140" aria-hidden="true"><rect width="70" height="140" fill="#009246"/><rect x="70" width="70" height="140" fill="#fff"/><rect x="140" width="70" height="140" fill="#ce2b37"/></svg><span>איטליה</span>
           </button>
-          <button data-country="DE" class="country-btn flex items-center justify-center px-2 sm:px-4 py-1.5 rounded-full text-xs font-black border-2 transition shrink-0">
-            <span class="country-btn-label">גרמניה</span>
+          <button data-country="DE" class="country-btn flex items-center justify-center gap-2 px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-black border-2 transition shrink-0 min-w-[110px] sm:min-w-[125px]">
+            <svg class="flag-ico" viewBox="0 0 220 150" aria-hidden="true"><rect width="220" height="50" fill="#000"/><rect y="50" width="220" height="50" fill="#dd0000"/><rect y="100" width="220" height="50" fill="#ffce00"/></svg><span>גרמניה</span>
           </button>
         </div>
         <span id="countrySourceBadge" class="hidden md:inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 shrink-0"></span>
@@ -1245,13 +1221,12 @@
 
       document.querySelectorAll('.country-btn').forEach(btn => {
         const act = btn.dataset.country === state.country;
+        btn.style.backgroundColor = act ? 'var(--theme-primary)' : '#f8fafc';
+        btn.style.color = act ? '#ffffff' : '#1e293b';
         btn.style.borderColor = act ? 'var(--theme-primary)' : '#cbd5e1';
-        btn.style.opacity = act ? '1' : '0.78';
-        btn.style.transform = act ? 'scale(1.03)' : 'scale(1)';
-        btn.classList.toggle('is-active', act);
+        btn.style.opacity = '1';
+        btn.style.transform = 'scale(1)';
         btn.classList.toggle('shadow-md', act);
-        btn.classList.toggle('ring-2', act);
-        btn.classList.toggle('ring-offset-1', act);
       });
 
       // Toggle Cup tab visibility (Israel only)
