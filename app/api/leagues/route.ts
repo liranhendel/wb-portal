@@ -6,6 +6,7 @@ import {
   fetchSpainFullSync,
   fetchFipicItalyFullSync,
   fetchGermanyFullSync,
+  fetchSpainTeamLogos,
   discoverAutoVideos,
   attachAutoVideosToResults,
   type LeagueSyncPayload
@@ -23,7 +24,8 @@ export async function GET() {
     esFull,
     itFull,
     deFull,
-    discoveredVideos
+    discoveredVideos,
+    spainLogos
   ] = await Promise.all([
     fetchLogligStandings("15751"),
     fetchLogligGames("15751"),
@@ -34,11 +36,16 @@ export async function GET() {
     fetchSpainFullSync(),
     fetchFipicItalyFullSync(),
     fetchGermanyFullSync(),
-    discoverAutoVideos()
+    discoverAutoVideos(),
+    fetchSpainTeamLogos()
   ]);
 
   const leagues: Record<string, LeagueSyncPayload> = {};
   const videosByMatchKey: Record<string, string> = {};
+  const teamLogos: Record<string, string> = {
+    ...(spainLogos || {}),
+    ...(itFull?.teamLogos || {})
+  };
 
   const attach = (lg: Omit<LeagueSyncPayload, "lastSync"> | null, key: string) => {
     if (!lg) return;
@@ -80,6 +87,7 @@ export async function GET() {
     leagues,
     videos,
     videosByMatchKey,
+    teamLogos,
     discoveredFeed: discoveredVideos.slice(0, 60)
   });
 }

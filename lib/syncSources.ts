@@ -42,6 +42,7 @@ export interface LeagueSyncPayload {
   standings?: StandingRow[];
   results?: GameResult[];
   upcoming?: UpcomingGame[];
+  teamLogos?: Record<string, string>;
   lastSync: string;
 }
 
@@ -487,6 +488,7 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
     ]);
 
     const standings: StandingRow[] = [];
+    const teamLogos: Record<string, string> = {};
     if (standingsRes.ok) {
       const $ = cheerio.load(await standingsRes.text());
       $("table tbody tr").each((idx, tr) => {
@@ -501,6 +503,12 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
         const w = Math.floor(pts / 2);
         const l = Math.max(0, gp - w);
         standings.push({ id: `it_${idx}`, name, gp, w, l, pf: Number.isNaN(pf) ? 0 : pf, pa: Number.isNaN(pa) ? 0 : pa, pts });
+        const imgSrc = $(tr).find("img").first().attr("src")?.trim();
+        if (imgSrc && !imgSrc.startsWith("data:")) {
+          try {
+            teamLogos[name] = new URL(imgSrc, "https://www.federipic.it/").toString();
+          } catch {}
+        }
       });
     }
 
@@ -581,7 +589,8 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
     return {
       ...(standings.length >= 6 ? { standings } : {}),
       ...(results.length >= 10 ? { results } : {}),
-      ...(upcoming.length >= 5 ? { upcoming } : {})
+      ...(upcoming.length >= 5 ? { upcoming } : {}),
+      ...(Object.keys(teamLogos).length ? { teamLogos } : {})
     };
   } catch {
     return null;
@@ -650,4 +659,68 @@ export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "l
   } catch {
     return null;
   }
+}
+
+/* ============================================
+   5. EUROPEAN TEAM LOGOS LIVE SCRAPER (SPAIN)
+   ============================================ */
+const ES_LOGO_PAGES = [
+  "https://www.bsrvalladolid.com/clasificacion/",
+  "https://www.bilbaobsr.com/calendar-2025-26-2/"
+];
+
+const ES_LOGO_KEYWORDS: [string, string[]][] = [
+  ["BSR AMIAB ALBACETE", ["albacete", "amiab"]],
+  ["CD ILUNION", ["ilunion"]],
+  ["AMIVEL REYES GUTIÉRREZ", ["amivel", "velez"]],
+  ["BBK BILBAO BSR", ["bilbao", "bidaideak"]],
+  ["FUNDACION ALIADOS", ["aliados", "valladolid"]],
+  ["ECONY GRAN CANARIA", ["econy", "canaria"]],
+  ["MENARINI JOVENTUT", ["joventut", "badalona"]],
+  ["MIDEBA EXTREMADURA", ["mideba", "extremadura", "badajoz"]]
+];
+
+function matchEsClubFromMeta(text: string): string | null {
+  const low = normalizeForMatch(text);
+  for (const [club, keys] of ES_LOGO_KEYWORDS) {
+    if (keys.some(k => low.includes(k))) return club;
+  }
+  return null;
+}
+
+export async function fetchSpainTeamLogos(): Promise<Record<string, string>> {
+  const logos: Record<string, string> = {};
+  const pages = await Promise.allSettled(
+    ES_LOGO_PAGES.map(async (url) => {
+      const res = await fetch(url, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
+      if (!res.ok) return null;
+      return { url, html: await res.text() };
+    })
+  );
+
+  for (const p of pages) {
+    if (p.status !== "fulfilled" || !p.value) continue;
+    const { url, html } = p.value;
+    const $ = cheerio.load(html);
+    $("tr, .sp-data-table tr, .team, .equipo, .match, img").each((_, el) => {
+      const $el = $(el);
+      const $img = $el.is("img") ? $el : $el.find("img").first();
+      if (!$img.length) return;
+      const rawSrc = ($img.attr("data-src") || $img.attr("src") || "").trim();
+      if (!rawSrc || rawSrc.startsWith("data:") || /sprite|icon|arrow|flag|facebook|twitter|instagram|youtube/i.test(rawSrc)) return;
+      const meta = [
+        $img.attr("alt") || "",
+        $img.attr("title") || "",
+        rawSrc,
+        $el.is("img") ? "" : $el.text().slice(0, 140)
+      ].join(" ");
+      const club = matchEsClubFromMeta(meta);
+      if (club && !logos[club]) {
+        try {
+          logos[club] = new URL(rawSrc, url).toString();
+        } catch {}
+      }
+    });
+  }
+  return logos;
 }

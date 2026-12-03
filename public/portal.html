@@ -161,8 +161,8 @@
 <body class="min-h-screen flex flex-col">
   <!-- Dynamic Per-League Background Layer (Cross-fades smoothly on league switch) -->
   <div class="page-action-bg" aria-hidden="true">
-    <img id="bg-15751" src="/backgrounds/bg-premier.jpg" alt="" style="opacity:0;" />
-    <img id="bg-15752" src="/backgrounds/bg-leumit-a.jpg" alt="" style="opacity:0.95;" />
+    <img id="bg-15751" src="/backgrounds/bg-premier.jpg" alt="" style="opacity:0.95;" />
+    <img id="bg-15752" src="/backgrounds/bg-leumit-a.jpg" alt="" style="opacity:0;" />
     <img id="bg-15753" src="/backgrounds/bg-leumit-b.jpg" alt="" style="opacity:0;" />
   </div>
 
@@ -192,7 +192,7 @@
             <i data-lucide="search" class="w-3.5 h-3.5 text-blue-100 absolute right-2.5 top-2 pointer-events-none"></i>
             <div id="globalSearchDropdown" class="hidden absolute top-10 right-0 w-72 bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-200 overflow-hidden z-50"></div>
           </div>
-          <a id="headerLogligLink" href="https://loglig.com:2053/LeagueTable/Index?id=15752&seasonId=1795&union=31" target="_blank" rel="noopener noreferrer" class="text-[11px] sm:text-xs font-bold bg-white/15 hover:bg-white/25 border border-white/30 px-3 py-1.5 rounded-full transition">Loglig ↗</a>
+          <a id="headerLogligLink" href="https://loglig.com:2053/LeagueTable/Index?id=15751&seasonId=1795&union=31" target="_blank" rel="noopener noreferrer" class="text-[11px] sm:text-xs font-bold bg-white/15 hover:bg-white/25 border border-white/30 px-3 py-1.5 rounded-full transition">Loglig ↗</a>
         </div>
       </div>
     </div>
@@ -231,6 +231,22 @@
         <div id="broadcastTicker" class="flex items-center gap-2 overflow-x-auto no-scrollbar text-[11px]"></div>
       </div>
     </div>
+    <!-- Permanently Sticky Main Navigation Bar (לוח / טבלה / גביע / קבוצות / השוואה) -->
+    <div class="bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+      <div class="max-w-6xl mx-auto px-3 sm:px-6 py-1.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2.5">
+        <div class="hidden sm:flex items-center gap-2 shrink-0">
+          <span class="text-[11px] font-black px-2.5 py-1 rounded-full bg-[#0038b8]/10 text-[#0038b8] border border-[#0038b8]/20" id="activeLeaguePill">ליגת העל</span>
+          <span class="text-[11px] font-bold text-slate-500">עונת 2026/27</span>
+        </div>
+        <div id="mainTabsBar" class="grid grid-cols-5 sm:inline-flex gap-1 bg-slate-100 p-1 rounded-xl w-full sm:w-auto">
+          <button data-main-tab="calendario" class="main-tab-btn px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition">לוח</button>
+          <button data-main-tab="clasificacion" class="main-tab-btn px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition">טבלה</button>
+          <button id="tabBtnCopa" data-main-tab="copa" class="main-tab-btn px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition">🏆 גביע</button>
+          <button data-main-tab="equipos" class="main-tab-btn px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition">קבוצות</button>
+          <button data-main-tab="comparar" class="main-tab-btn px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition">השוואה</button>
+        </div>
+      </div>
+    </div>
   </header>
 
   <main class="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
@@ -245,20 +261,7 @@
       <!-- Dynamic League Spotlight Strip (Auto-computed from real Loglig data!) -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3" id="leagueSpotlightStrip"></div>
 
-      <!-- Navigation Bar (4 Dynamic Views: Calendario / Clasificación / Equipos / Comparar) -->
-      <div class="bg-white/95 backdrop-blur border border-slate-200/90 rounded-2xl p-2 sm:p-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div class="flex items-center gap-2 px-1">
-          <span class="text-[11px] font-black px-2.5 py-1 rounded-full bg-[#0038b8]/10 text-[#0038b8] border border-[#0038b8]/20" id="activeLeaguePill">ליגה לאומית א׳</span>
-          <span class="text-xs font-bold text-slate-500">שלב 1 · עונת 2026/27</span>
-        </div>
-        <div id="mainTabsBar" class="grid grid-cols-5 sm:inline-flex gap-1 bg-slate-100 p-1 rounded-xl">
-          <button data-main-tab="calendario" class="main-tab-btn px-1.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition">לוח</button>
-          <button data-main-tab="clasificacion" class="main-tab-btn px-1.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition">טבלה</button>
-          <button id="tabBtnCopa" data-main-tab="copa" class="main-tab-btn px-1.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition">🏆 גביע</button>
-          <button data-main-tab="equipos" class="main-tab-btn px-1.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition">קבוצות</button>
-          <button data-main-tab="comparar" class="main-tab-btn px-1.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition">השוואה</button>
-        </div>
-      </div>
+
     </div>
 
     <!-- VIEW A: CALENDARIO -->
@@ -760,7 +763,7 @@
 
 
     const COUNTRIES = {
-      IL: { code: 'IL', flag: '🇮🇱', name: 'ישראל', title: 'כדורסל גלגלים ישראל', sub: 'ליגת העל · לאומית א׳ · לאומית ב׳ · גביע המדינה (Loglig)', leagues: ['15751', '15752', '15753'], defaultLeague: '15752', hasCup: true, sourceLabel: 'Loglig · איגוד 31' },
+      IL: { code: 'IL', flag: '🇮🇱', name: 'ישראל', title: 'כדורסל גלגלים ישראל', sub: 'ליגת העל · לאומית א׳ · לאומית ב׳ · גביע המדינה (Loglig)', leagues: ['15751', '15752', '15753'], defaultLeague: '15751', hasCup: true, sourceLabel: 'Loglig · איגוד 31' },
       ES: { code: 'ES', flag: '🇪🇸', name: 'ספרד', title: 'SuperLiga BSR — ספרד', sub: 'הליגה הספרדית הראשונה (בית A) · נתונים מ-BSR España', leagues: ['ES_SL'], defaultLeague: 'ES_SL', hasCup: false, sourceLabel: 'bsrespana.es' },
       IT: { code: 'IT', flag: '🇮🇹', name: 'איטליה', title: 'Serie A FIPIC — איטליה', sub: 'הליגה האיטלקית הראשונה · מאור לסרי, שי ברביבאי ונתן בוז׳נה', leagues: ['IT_SA'], defaultLeague: 'IT_SA', hasCup: false, sourceLabel: 'federipic.it' },
       DE: { code: 'DE', flag: '🇩🇪', name: 'גרמניה', title: 'RBBL1 Bundesliga — גרמניה', sub: 'הבונדסליגה הגרמנית הראשונה · עמית ויגודה (Hannover United)', leagues: ['DE_RBBL1'], defaultLeague: 'DE_RBBL1', hasCup: false, sourceLabel: 'rollstuhlbasketball.de' }
@@ -1023,16 +1026,43 @@
       'שלום ראשל״צ': 'https://loglig.com/assets/teams/logo_25012026155300765.png',
       'כרמיאל': 'https://loglig.com/assets/teams/logo_02092025125947174.png',
       'עדי נגב - נחלת ערן': 'https://loglig.com/assets/teams/logo_20112025073421916.jpg',
-      'חוסן באר שבע': 'https://loglig.com/assets/teams/logo_25012026155336641.png'
+      'חוסן באר שבע': 'https://loglig.com/assets/teams/logo_25012026155336641.png',
+      // 🇩🇪 גרמניה — RBBL1 Bundesliga (9/9)
+      'RSB Thuringia Bulls': 'https://thbulls.com/fileadmin/user_upload/Startseite/SliderLogo.png',
+      'RSV Lahn-Dill': 'https://rsvlahndill.de/wp-content/uploads/2023/06/2023_rsv_logo_ohne-claim-border.png',
+      'Spinto Münsterland': 'https://bbc-muensterland.de/wp-content/uploads/2020/07/SpintoLogo-scaled.png',
+      'Hannover United': 'https://yt3.googleusercontent.com/0VWKeFCUa72MijUdsmRpWcMw9e_886rsCUm2gCzfVXIyQgO4DkaFotA0O_LaUzglNdsmXsvIbw=s900-c-k-c0x00ffffff-no-rj',
+      'Doneck Dolphins Trier': 'https://bbc-muensterland.de/wp-content/uploads/2024/07/doneck-Dolphins.png',
+      'RB Zwickau e.V.': 'https://rbzwickau.de/wp-content/uploads/1Logos_Verein/RB-Zwickau-Logo-Vollfarbe.png',
+      'Rhine River Rhinos': 'https://bbc-muensterland.de/wp-content/uploads/2024/07/RRRlogo.png',
+      'RBC Köln 99ers': 'https://upload.wikimedia.org/wikipedia/de/d/d4/Koeln99er.svg',
+      'RBB München Iguanas': 'https://rbb-muenchen.de/wp-content/uploads/2019/08/rbb_logo_cmyk_pos_small-scaled.png',
+      // 🇪🇸 ספרד — SuperLiga BSR (verified static + live scraped)
+      'BBK BILBAO BSR': 'https://back.scored.es//srv/static/1791381883192-Logo%20Bilbao%20BSR_27.png',
+      'ECONY GRAN CANARIA': 'https://baloncestoecony.com/wp-content/uploads/2025/10/adm-econy-logo-2025.png',
+      'FUNDACION ALIADOS': 'https://www.bsrvalladolid.com/wp-content/uploads/2024/05/BSR-Valladolid-escudo.svg',
+      // 🇮🇹 איטליה — Serie A FIPIC (verified static + all 10 live scraped from federipic.it)
+      'Unipol Briantea 84 Ets': 'https://upload.wikimedia.org/wikipedia/it/4/44/Briantea-84-Logo.png',
+      'Deco Amicacci Abruzzo': 'https://upload.wikimedia.org/wikipedia/commons/0/02/Amicacci_Abruzzo_Logo.png'
     };
+
+    function getTeamLogoUrl(name) {
+      if (!name) return '';
+      if (TEAM_LOGOS[name]) return TEAM_LOGOS[name];
+      const low = String(name).trim().toLowerCase();
+      for (const [k, v] of Object.entries(TEAM_LOGOS)) {
+        if (k.trim().toLowerCase() === low) return v;
+      }
+      return '';
+    }
 
     function renderTeamBadge(name, sizeCls, textCls) {
       const col = getTeamColor(name);
-      const url = TEAM_LOGOS[name];
+      const url = getTeamLogoUrl(name);
       const mono = getMonogram(name);
       if (url) {
         return `<span class="relative ${sizeCls} rounded-full bg-white shadow-md overflow-hidden inline-flex items-center justify-center shrink-0" style="border: 2px solid ${col}44;">
-          <img src="${url}" alt="${name}" class="w-full h-full object-contain scale-[1.18]" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+          <img src="${url}" alt="${name}" class="w-full h-full object-contain scale-[1.12] p-0.5" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
           <span style="display:none;background:${col}" class="w-full h-full rounded-full text-white ${textCls} font-black items-center justify-center">${mono}</span>
         </span>`;
       }
@@ -1042,7 +1072,7 @@
 
     const state = {
       country: 'IL',
-      leagueId: '15752',
+      leagueId: '15751',
       mainTab: 'calendario',
       detailView: null,
       selectedRound: 'ALL',
@@ -1959,7 +1989,7 @@
       document.addEventListener('click', e => { if (!gSearch.contains(e.target) && !gDrop.contains(e.target)) gDrop.classList.add('hidden'); });
     }
 
-    document.querySelectorAll('.main-tab-btn').forEach(b => b.addEventListener('click', () => { state.detailView = null; state.mainTab = b.dataset.mainTab; renderAll(); }));
+    document.querySelectorAll('.main-tab-btn').forEach(b => b.addEventListener('click', () => { state.detailView = null; state.mainTab = b.dataset.mainTab; renderAll(); if (window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'smooth' }); }));
     document.getElementById('brandResetBtn').addEventListener('click', () => { state.detailView = null; state.mainTab = 'calendario'; renderAll(); });
     document.getElementById('filterTeamSelect').addEventListener('change', e => { state.filterTeam = e.target.value; renderCalendario(); });
     document.getElementById('filterVenueSelect').addEventListener('change', e => { state.filterVenue = e.target.value; renderCalendario(); });
@@ -2065,6 +2095,13 @@
               }
               if (Array.isArray(liveLg.upcoming) && liveLg.upcoming.length) LEAGUES[id].upcoming = liveLg.upcoming;
               if (liveLg.lastSync) LEAGUES[id].lastSync = liveLg.lastSync;
+            });
+          }
+          if (payload.teamLogos && typeof payload.teamLogos === 'object') {
+            Object.entries(payload.teamLogos).forEach(([teamName, logoUrl]) => {
+              if (logoUrl && !getTeamLogoUrl(teamName)) {
+                TEAM_LOGOS[teamName] = logoUrl;
+              }
             });
           }
           if (payload.videosByMatchKey && typeof payload.videosByMatchKey === 'object') {
