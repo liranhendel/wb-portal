@@ -235,7 +235,7 @@
       <div class="max-w-6xl mx-auto px-3 sm:px-6 py-1.5 flex items-center gap-2.5">
         <span class="shrink-0 inline-flex items-center gap-1.5 text-[10px] font-black bg-[#1d5bf2] text-white px-2 py-0.5 rounded uppercase tracking-wide">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
-          תוצאות אחרונות
+          <span id="tickerBadgeText">תוצאות אחרונות</span>
         </span>
         <div id="broadcastTicker" class="flex items-center gap-2 overflow-x-auto no-scrollbar text-[11px]"></div>
       </div>
@@ -307,7 +307,7 @@
 
     <!-- VIEW B: CLASIFICACIÓN (11-COLUMN SORTABLE + FORM DOTS + VISUAL BAR) -->
     <section id="view-clasificacion" class="hidden space-y-4 anim-in">
-      <div class="flex flex-wrap items-center justify-between gap-2 bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl p-2 shadow-sm">
+      <div id="standingsModeBar" class="flex flex-wrap items-center justify-between gap-2 bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl p-2 shadow-sm">
         <div class="inline-flex gap-1 bg-slate-100 p-1 rounded-xl">
           <button id="standingsModeTableBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-[#0038b8] shadow-sm transition">🏆 טבלת דירוג</button>
           <button id="standingsModePlayersBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition">📊 סטטיסטיקת שחקנים ומובילים</button>
@@ -1186,17 +1186,31 @@
 
     // ===================== BROADCAST TICKER =====================
     function renderTicker() {
-      const c = COUNTRIES[state.country];
-      const items = [];
-      c.leagues.forEach(lid => {
-        const lg = LEAGUES[lid];
-        lg.results.slice(0, c.leagues.length === 1 ? 6 : 3).forEach(r => items.push({ ...r, lid, lName: lg.name }));
-      });
-      items.sort((a, b) => parseDateKey(b.date).localeCompare(parseDateKey(a.date)));
+      const lg = getLeague();
+      const badgeText = document.getElementById('tickerBadgeText');
+      if (badgeText) badgeText.textContent = `תוצאות · ${lg.name.replace('ליגה ', '')}`;
+
+      const items = [...(lg.results || [])]
+        .sort((a, b) => parseDateKey(b.date).localeCompare(parseDateKey(a.date)))
+        .slice(0, 10)
+        .map(r => ({ ...r, lid: lg.id }));
+
       const el = document.getElementById('broadcastTicker');
-      el.innerHTML = items.slice(0, 8).map(r => `
+      if (!items.length && (lg.upcoming || []).length) {
+        el.innerHTML = lg.upcoming.slice(0, 6).map(u => `
+          <span class="shrink-0 inline-flex items-center gap-1.5 bg-white/8 border border-white/12 px-2.5 py-1 rounded-full">
+            <span class="text-sky-300 font-bold">${u.date.slice(0, 5)}</span>
+            <span class="text-white/90">${u.home}</span>
+            <span class="text-white/50">–</span>
+            <span class="text-white/90">${u.away}</span>
+          </span>
+        `).join('');
+        return;
+      }
+
+      el.innerHTML = items.map(r => `
         <button data-tick-match="${r.id}" data-tick-league="${r.lid}" class="shrink-0 inline-flex items-center gap-1.5 bg-white/8 hover:bg-white/18 border border-white/12 px-2.5 py-1 rounded-full transition">
-          <span class="text-sky-300 font-bold">${r.lName.replace('ליגה ', '')}</span>
+          <span class="text-sky-300 font-bold tabular-nums">${(r.date || '').slice(0, 5)}</span>
           <span class="text-white/90">${r.home}</span>
           <span class="tabular-nums font-black text-amber-300">${r.homeScore}:${r.awayScore}</span>
           ${getMatchVideoUrl(r) ? '<span class="text-rose-400 font-black" title="זמין לצפייה">▶</span>' : ''}
@@ -1515,12 +1529,17 @@
       const badgeEl = document.getElementById('standingsDecodedBadge');
       if (badgeEl) badgeEl.textContent = decodedGamesCount ? `${decodedGamesCount} משחקים עם נתוני שחקנים` : 'העלה טופס משחק לחישוב מובילים';
 
+      const isIL = /^1575/.test(String(l.id));
+      const modeBar = document.getElementById('standingsModeBar');
+      if (modeBar) modeBar.classList.toggle('hidden', !isIL);
+      if (!isIL) state.standingsMode = 'table';
+
       const tblBtn = document.getElementById('standingsModeTableBtn');
       const plsBtn = document.getElementById('standingsModePlayersBtn');
       const tblWrap = document.getElementById('standingsTableWrap');
       const plsWrap = document.getElementById('leaguePlayersStatsWrap');
       if (tblBtn && plsBtn && tblWrap && plsWrap) {
-        const isPlayers = state.standingsMode === 'players';
+        const isPlayers = isIL && state.standingsMode === 'players';
         tblWrap.classList.toggle('hidden', isPlayers);
         plsWrap.classList.toggle('hidden', !isPlayers);
         tblBtn.className = `px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${!isPlayers ? 'bg-white text-[#0038b8] shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
@@ -4693,7 +4712,7 @@
     }
 
     document.addEventListener('paste', (e) => {
-      if (state.detailView !== 'match' || state.matchSubTab !== 'estadisticas') return;
+      if (state.detailView !== 'match' || state.matchSubTab !== 'estadisticas' || !/^1575/.test(String(state.activeMatchLeagueId || state.leagueId))) return;
       const item = Array.from(e.clipboardData?.items || []).find(it => it.type.startsWith('image/'));
       if (!item) return;
       const file = item.getAsFile();
@@ -4781,8 +4800,11 @@
       const isILMatch = /^1575/.test(String(l.id));
       const estTabBtn = document.querySelector('[data-match-sub="estadisticas"]');
       if (estTabBtn) {
-        estTabBtn.classList.remove('hidden');
-        estTabBtn.style.display = '';
+        estTabBtn.classList.toggle('hidden', !isILMatch);
+        estTabBtn.style.display = isILMatch ? '' : 'none';
+      }
+      if (!isILMatch && state.matchSubTab === 'estadisticas') {
+        state.matchSubTab = 'resumen';
       }
       const chartSubEl = document.getElementById('matchChartSub');
       if (chartSubEl) {
@@ -4804,9 +4826,10 @@
       document.getElementById('matchSubResumen').classList.toggle('hidden', state.matchSubTab !== 'resumen');
       document.getElementById('matchSubVideo').classList.toggle('hidden', state.matchSubTab !== 'video');
       const estPanelEl = document.getElementById('matchSubEstadisticas');
-      estPanelEl.classList.toggle('hidden', state.matchSubTab !== 'estadisticas');
-      estPanelEl.style.display = state.matchSubTab === 'estadisticas' ? '' : 'none';
-      renderMatchScoresheetPanel(g, l);
+      estPanelEl.classList.toggle('hidden', !isILMatch || state.matchSubTab !== 'estadisticas');
+      estPanelEl.style.display = (isILMatch && state.matchSubTab === 'estadisticas') ? '' : 'none';
+      if (isILMatch) renderMatchScoresheetPanel(g, l);
+      else estPanelEl.innerHTML = '';
 
       const vBox = document.getElementById('matchSubVideo');
       const vUrl = getMatchVideoUrl(g);
@@ -5017,7 +5040,9 @@
       });
 
       const rosterCard = document.getElementById('teamRosterStatsCard');
-      if (rosterCard) {
+      if (rosterCard && !/^1575/.test(String(l.id))) {
+        rosterCard.innerHTML = '';
+      } else if (rosterCard) {
         const { players: allLeaguePlayers } = aggregateLeaguePlayerStats(l);
         const teamPlayed = allLeaguePlayers.filter(p => p.team === t.name);
         const playedMap = new Map(teamPlayed.map(p => [normPlayerName(p.name), p]));
@@ -5098,6 +5123,7 @@
 
     // ===================== MASTER RENDER & EVENTS =====================
     function renderAll() {
+      renderTicker();
       renderHeaderAndLeagueCards();
       document.getElementById('compHeaderSection').classList.toggle('hidden', !!state.detailView);
       ['calendario', 'clasificacion', 'copa', 'equipos', 'comparar', 'match', 'team'].forEach(v => document.getElementById('view-' + v).classList.add('hidden'));
