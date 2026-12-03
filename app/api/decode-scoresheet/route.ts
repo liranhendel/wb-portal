@@ -255,12 +255,40 @@ Return strictly valid JSON:
       });
     }
 
-    // Only use active models available to new API keys (avoid deprecated 2.5-flash / 2.5-pro 404s)
-    const candidateModels = ["gemini-3.8-flash", "gemini-3.8-flash"];
+    // Discover active generateContent models on this key, prioritizing strongest Flash/Pro models
+    let candidateModels = [
+      "gemini-3.8-flash",
+      "gemini-3-flash-preview",
+      "gemini-2.5-flash",
+      "gemini-3.5-flash-lite"
+    ];
+    try {
+      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+      if (listRes.ok) {
+        const listJson = await listRes.json();
+        const avail = (listJson?.models || [])
+          .filter((m: { name?: string; supportedGenerationMethods?: string[] }) =>
+            m?.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent")
+          )
+          .map((m: { name: string }) => m.name.replace(/^models\//, ""))
+          .filter((n: string) => /gemini-(3|2\.5)/i.test(n) && !/embedding|tts|image|audio|live|thinking/i.test(n));
+        if (avail.length) {
+          // Put preferred order first, then any other discovered gemini-3 / 2.5 models
+          const preferred = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-3.0-flash", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.5-flash-lite"];
+          const ordered = [
+            ...preferred.filter(p => avail.includes(p)),
+            ...avail.filter((a: string) => !preferred.includes(a))
+          ];
+          if (ordered.length) candidateModels = ordered.slice(0, 5);
+        }
+      }
+    } catch {}
+
     let geminiRes: Response | null = null;
     let modelUsed = "";
     let lastErrTxt = "";
     let lastStatus = 502;
+    const attemptsLog: string[] = [];
 
     const payloadBody = JSON.stringify({
       contents: [{ parts: contentParts }],
@@ -270,11 +298,9 @@ Return strictly valid JSON:
       }
     });
 
-    for (let i = 0; i < candidateModels.length; i++) {
-      const model = candidateModels[i];
-      if (i > 0) await new Promise(r => setTimeout(r, 1500));
+    for (const model of candidateModels) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 24000);
+      const timer = setTimeout(() => controller.abort(), 16000);
       try {
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const res = await fetch(geminiUrl, {
@@ -291,19 +317,21 @@ Return strictly valid JSON:
         }
         lastStatus = res.status;
         lastErrTxt = await res.text();
-        if (![429, 500, 503].includes(res.status)) break;
+        attemptsLog.push(`${model}:${res.status}`);
+        if (![400, 404, 429, 500, 503].includes(res.status)) break;
       } catch (e: unknown) {
         clearTimeout(timer);
         lastStatus = 504;
         lastErrTxt = e instanceof Error ? e.message : "Timeout";
+        attemptsLog.push(`${model}:timeout`);
       }
     }
 
     if (!geminiRes) {
       const friendly =
         lastStatus === 503 || lastStatus === 429
-          ? "המודל המדויק נמצא כרגע בעומס זמני (503). המתן כחצי דקה ונסה שוב."
-          : `שגיאה מ-Gemini API (${lastStatus}): ${lastErrTxt.slice(0, 220)}`;
+          ? `עומס זמני בשרתי Google AI (${attemptsLog.join(", ")}). נסה שוב בעוד דקה או השתמש בייבוא JSON.`
+          : `שגיאה מ-Gemini API (${attemptsLog.join(", ")}): ${lastErrTxt.slice(0, 180)}`;
       return NextResponse.json({ error: friendly }, { status: 502 });
     }
 
