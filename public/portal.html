@@ -5264,8 +5264,10 @@
     });
   
 
-      // Auto-hydrate live synced data from Next.js /api/leagues (Loglig + FIPIC + videos.json)
-      fetch('/api/leagues')
+      function hydrateFromApi(fresh = false) {
+        const btn = document.getElementById('refreshLiveSyncBtn');
+        if (btn && fresh) { btn.disabled = true; btn.textContent = 'מרענן... ⏳'; }
+        return fetch(fresh ? '/api/leagues?fresh=1&t=' + Date.now() : '/api/leagues')
         .then(r => r.ok ? r.json() : null)
         .then(payload => {
           if (!payload) return;
@@ -5377,7 +5379,14 @@
           renderTicker();
           renderAll();
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          const btn = document.getElementById('refreshLiveSyncBtn');
+          if (btn) { btn.disabled = false; btn.textContent = '🔄 רענן נתונים'; }
+        });
+      }
+      hydrateFromApi(false);
+      document.getElementById('refreshLiveSyncBtn')?.addEventListener('click', () => hydrateFromApi(true));
   </script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import videosData from "@/data/videos.json";
 import rostersData from "@/data/rosters.json";
 import {
@@ -17,7 +17,8 @@ import {
 
 export const revalidate = 300; // Daily full sync (24h ISR + Vercel Cron)
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const fresh = req.nextUrl.searchParams.get("fresh") === "1";
   const nowStr = new Date().toLocaleDateString("he-IL");
 
   const [
@@ -30,14 +31,14 @@ export async function GET() {
     discoveredVideos,
     spainLogos
   ] = await Promise.all([
-    fetchLogligStandings("15751"),
-    fetchLogligGames("15751"),
+    fetchLogligStandings("15751", fresh),
+    fetchLogligGames("15751", fresh),
     fetchLogligTeamRosters("15751"),
-    fetchLogligStandings("15752"),
-    fetchLogligGames("15752"),
+    fetchLogligStandings("15752", fresh),
+    fetchLogligGames("15752", fresh),
     fetchLogligTeamRosters("15752"),
-    fetchLogligStandings("15753"),
-    fetchLogligGames("15753"),
+    fetchLogligStandings("15753", fresh),
+    fetchLogligGames("15753", fresh),
     fetchLogligTeamRosters("15753"),
     fetchSpainFullSync(),
     fetchFipicItalyFullSync(),
