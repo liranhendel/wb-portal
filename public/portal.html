@@ -201,6 +201,7 @@
             <i data-lucide="search" class="w-3.5 h-3.5 text-blue-100 absolute right-2.5 top-2 pointer-events-none"></i>
             <div id="globalSearchDropdown" class="hidden absolute top-10 right-0 w-72 bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-200 overflow-hidden z-50"></div>
           </div>
+          <button id="refreshLiveSyncBtn" type="button" title="סנכרון חי מלוגליג" class="text-[11px] sm:text-xs font-extrabold bg-emerald-400 hover:bg-emerald-300 text-slate-950 border border-emerald-200 px-2.5 sm:px-3 py-1.5 rounded-full transition shadow-sm cursor-pointer shrink-0">🔄 רענן נתונים</button>
           <a id="headerLogligLink" href="https://loglig.com:2053/LeagueTable/Index?id=15751&seasonId=1795&union=31" target="_blank" rel="noopener noreferrer" class="text-[11px] sm:text-xs font-bold bg-white/15 hover:bg-white/25 border border-white/30 px-3 py-1.5 rounded-full transition">Loglig ↗</a>
         </div>
       </div>
@@ -5270,7 +5271,10 @@
         return fetch(fresh ? '/api/leagues?fresh=1&t=' + Date.now() : '/api/leagues')
         .then(r => r.ok ? r.json() : null)
         .then(payload => {
-          if (!payload) return;
+          if (!payload) {
+            if (fresh) alert('סנכרון חי מול לוגליג זמין באתר המפורסם ב-Vercel (לא בתצוגת קובץ מקומי).');
+            return;
+          }
           if (payload.leagues) {
             Object.entries(payload.leagues).forEach(([id, liveLg]) => {
               if (!LEAGUES[id]) return;

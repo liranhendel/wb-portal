@@ -403,26 +403,28 @@ export async function fetchLogligGames(leagueId: string, fresh = false): Promise
       if (cells.length < 5) return;
       const roundMatch = (cells[0] || "").match(/\d+/);
       const round = roundMatch ? parseInt(roundMatch[0], 10) : 1;
-      const dateIdx = cells.findIndex(c => /\d{2}\/\d{2}\/\d{4}/.test(c));
-      const timeIdx = cells.findIndex(c => /^\d{2}:\d{2}$/.test(c));
-      const dateMatch = cells.join(" ").match(/(\d{2}\/\d{2}\/\d{4})/);
-      const timeMatch = cells.join(" ").match(/(\d{2}:\d{2})/);
-      const date = dateMatch ? dateMatch[1] : "";
+      const dateIdx = cells.findIndex(c => /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(c));
+      const timeIdx = cells.findIndex(c => /^\d{1,2}:\d{2}$/.test(c));
+      const dateMatch = cells.join(" ").match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+      const timeMatch = cells.join(" ").match(/(\d{1,2}:\d{2})/);
+      const date = dateMatch
+        ? `${dateMatch[1].padStart(2, "0")}/${dateMatch[2].padStart(2, "0")}/${dateMatch[3].length === 2 ? "20" + dateMatch[3] : dateMatch[3]}`
+        : "";
       const time = timeMatch ? timeMatch[1] : "19:30";
       if (!date) return;
 
       const scoreIdx = cells.findIndex((c, idx) =>
-        idx >= 2 &&
+        idx >= 1 &&
         idx < cells.length - 1 &&
         idx !== dateIdx &&
         idx !== timeIdx &&
         /(\d{1,3})\s*[-–:]\s*(\d{1,3})/.test(c)
       );
-      if (scoreIdx >= 2 && scoreIdx < cells.length - 1) {
+      if (scoreIdx >= 1 && scoreIdx < cells.length - 1) {
         const sm = cells[scoreIdx].match(/(\d{1,3})\s*[-–:]\s*(\d{1,3})/);
         const hs = sm ? parseInt(sm[1], 10) : NaN;
         const as = sm ? parseInt(sm[2], 10) : NaN;
-        const rawHome = cells.slice(0, scoreIdx).reverse().find(x => /[\u0590-\u05ffA-Za-z]/.test(x) && !/\d{2}\/\d{2}\/\d{4}/.test(x)) || "";
+        const rawHome = cells.slice(0, scoreIdx).reverse().find(x => /[\u0590-\u05ffA-Za-z]/.test(x) && !/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(x)) || "";
         const rawAway = cells.slice(scoreIdx + 1).find(x => /[\u0590-\u05ffA-Za-z]/.test(x)) || "";
         const home = normalizeIlTeam(rawHome);
         const away = normalizeIlTeam(rawAway);
