@@ -12,7 +12,7 @@ import {
   type LeagueSyncPayload
 } from "@/lib/syncSources";
 
-export const revalidate = 86400; // Daily full sync (24h ISR + Vercel Cron)
+export const revalidate = 3600; // Daily full sync (24h ISR + Vercel Cron)
 
 export async function GET() {
   const nowStr = new Date().toLocaleDateString("he-IL");
@@ -91,6 +91,6 @@ export async function GET() {
     videos,
     videosByMatchKey,
     teamLogos,
-    discoveredFeed: discoveredVideos.slice(0, 150)
+    discoveredFeed: discoveredVideos.slice(0, 200)
   });
 }

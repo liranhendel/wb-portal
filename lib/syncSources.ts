@@ -76,7 +76,10 @@ export const AUTO_VIDEO_CHANNELS: { label: string; handle?: string; channelId?: 
   { label: "Menarini Volpi Rosse (Serie A)", handle: "@volpirosse172" },
   { label: "SBS Special Bergamo Sport (Serie A)", handle: "@sbsbergamo" },
   { label: "Reggio Calabria BIC (Serie A)", handle: "@ReggioBiC" },
-  { label: "Directa Sport Live TV (Serie A)", handle: "@DirectaSportLiveTV" }
+  { label: "Directa Sport Live TV (Serie A)", handle: "@DirectaSportLiveTV" },
+  { label: "PDM Treviso (Serie A)", handle: "@pdmtreviso3687" },
+  { label: "FIPIC Official (Serie A)", handle: "@federazioneitalianapallaca5456" },
+  { label: "DINAMO TV · Sassari (Serie A)", handle: "@dinamosassaritv", channelId: "UCvrE_CVvoh--qoB_1rrOZgA" }
 ];
 
 const IL_NAME_NORMALIZE: Record<string, string> = {
@@ -220,11 +223,13 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
       if (res.ok) {
         const html = await res.text();
         if (!channelId) {
-          const cid = html.match(/"channelId":"(UC[a-zA-Z0-9_-]{20,})"/);
+          const cid =
+            html.match(/"(?:externalId|channelId|browseId)":"(UC[a-zA-Z0-9_-]{20,})"/) ||
+            html.match(/youtube\.com\/channel\/(UC[a-zA-Z0-9_-]{20,})/);
           if (cid) channelId = cid[1];
         }
-        // Extract videoId + title pairs from YouTube initial data JSON
-        const regex = /"videoId":"([a-zA-Z0-9_-]{11})"[\s\S]{0,400}?"title":\{"runs":\[\{"text":"([^"]+)"\}/g;
+        // Extract videoId + title pairs from YouTube initial data JSON (wide window for thumbnails)
+        const regex = /"videoId":"([a-zA-Z0-9_-]{11})"[\s\S]{0,1800}?"title":\{"runs":\[\{"text":"([^"]+)"\}/g;
         let m: RegExpExecArray | null;
         while ((m = regex.exec(html)) !== null && found.length < 35) {
           const vid = m[1];
@@ -268,9 +273,53 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
   return found;
 }
 
+async function fetchFipicRisultatiVideos(): Promise<DiscoveredVideo[]> {
+  const pages = [
+    "https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati",
+    "https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=10",
+    "https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=20",
+    "https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=30",
+    "https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=40",
+    "https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=60",
+    "https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=80",
+    "https://www.federipic.it/attivita-sportiva/campionati/serie-a/calendario-serie-a"
+  ];
+  const found: DiscoveredVideo[] = [];
+  const seen = new Set<string>();
+  const responses = await Promise.allSettled(
+    pages.map(u => fetch(u, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS }))
+  );
+  for (const r of responses) {
+    if (r.status !== "fulfilled" || !r.value.ok) continue;
+    const $ = cheerio.load(await r.value.text());
+    $('a[href*="youtube.com"], a[href*="youtu.be"]').each((_, el) => {
+      const href = ($(el).attr("href") || "").trim();
+      if (!href || seen.has(href)) return;
+      if (!/(watch\?v=|youtu\.be\/|youtube\.com\/live\/)/i.test(href)) return;
+      const rowText = $(el).closest("tr, li, .match, .row, div").text().replace(/\s+/g, " ").trim();
+      const parentText = rowText.length >= 12 ? rowText : $(el).parent().parent().text().replace(/\s+/g, " ").trim();
+      if (parentText && parentText.length >= 10) {
+        seen.add(href);
+        found.push({ title: parentText.slice(0, 180), url: href, source: "FIPIC · Serie A" });
+      }
+    });
+  }
+  return found;
+}
+
 export async function discoverAutoVideos(): Promise<DiscoveredVideo[]> {
-  const batches = await Promise.all(AUTO_VIDEO_CHANNELS.map(fetchChannelVideos));
-  return batches.flat();
+  const [batches, fipicVideos] = await Promise.all([
+    Promise.all(AUTO_VIDEO_CHANNELS.map(fetchChannelVideos)),
+    fetchFipicRisultatiVideos()
+  ]);
+  const dedup = new Map<string, DiscoveredVideo>();
+  for (const v of fipicVideos) {
+    if (!dedup.has(v.url)) dedup.set(v.url, v);
+  }
+  for (const v of batches.flat()) {
+    if (!dedup.has(v.url)) dedup.set(v.url, v);
+  }
+  return Array.from(dedup.values());
 }
 
 export function attachAutoVideosToResults(
