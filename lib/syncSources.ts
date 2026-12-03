@@ -13,7 +13,45 @@ export interface StandingRow {
   pts: number;
 }
 
-const NAME_NORMALIZE: Record<string, string> = {
+export interface GameResult {
+  id: string;
+  round: number;
+  date: string;
+  time: string;
+  home: string;
+  away: string;
+  homeScore: number;
+  awayScore: number;
+  venue: string;
+  source: string;
+  qHome: number[] | null;
+  qAway: number[] | null;
+  videoUrl?: string;
+}
+
+export interface UpcomingGame {
+  round: number;
+  date: string;
+  time: string;
+  home: string;
+  away: string;
+  venue: string;
+}
+
+export interface LeagueSyncPayload {
+  standings?: StandingRow[];
+  results?: GameResult[];
+  upcoming?: UpcomingGame[];
+  lastSync: string;
+}
+
+const DAILY_REVALIDATE = 86400; // 24 hours
+const FETCH_HEADERS = {
+  "User-Agent": "WheelchairHoopsPortal/2.0 (+https://vercel.app)",
+  "Accept-Language": "he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7"
+};
+
+const IL_NAME_NORMALIZE: Record<string, string> = {
   'חצי ראשון לציון': 'חזי ראשל״צ',
   'חזי ראשון לציון': 'חזי ראשל״צ',
   'צה"ל ת"א -בית הלוחם ת"א': 'צה״ל תל אביב',
@@ -22,26 +60,78 @@ const NAME_NORMALIZE: Record<string, string> = {
   'Bet Halochem Beer Sheva': 'בית הלוחם באר שבע',
 };
 
-function normalizeTeamName(raw: string): string {
-  const trimmed = raw.trim();
-  if (NAME_NORMALIZE[trimmed]) return NAME_NORMALIZE[trimmed];
+function normalizeIlTeam(raw: string): string {
+  const trimmed = raw.replace(/\s+/g, " ").trim();
+  if (IL_NAME_NORMALIZE[trimmed]) return IL_NAME_NORMALIZE[trimmed];
   if (trimmed.includes('עתודה') && trimmed.includes('ספיבק')) return '(עתודה) אלון ספיבק ר״ג';
   return trimmed.replace(/"/g, '״').replace(/'/g, '׳');
 }
 
+function normalizeEsTeam(raw: string): string {
+  const s = raw.replace(/\s+/g, " ").trim().toUpperCase();
+  if (s.includes("AMIAB ALBACETE")) return "BSR AMIAB ALBACETE";
+  if (s.includes("ILUNION")) return "CD ILUNION";
+  if (s.includes("AMIVEL")) return "AMIVEL REYES GUTIÉRREZ";
+  if (s.includes("BILBAO") || s.includes("BIDAIDEAK")) return "BBK BILBAO BSR";
+  if (s.includes("ALIADOS")) return "FUNDACION ALIADOS";
+  if (s.includes("ECONY")) return "ECONY GRAN CANARIA";
+  if (s.includes("JOVENTUT")) return "MENARINI JOVENTUT";
+  if (s.includes("MIDEBA")) return "MIDEBA EXTREMADURA";
+  return s;
+}
+
+function slugId(prefix: string, home: string, away: string, date: string): string {
+  const clean = `${home}_${away}_${date}`.toLowerCase().replace(/[^a-z0-9\u0590-\u05ff]+/g, "_").slice(0, 48);
+  return `${prefix}_${clean}`;
+}
+
+function computeStandingsFromResults(
+  prefix: string,
+  results: GameResult[],
+  ptsWin: number,
+  ptsLoss: number
+): StandingRow[] {
+  const map = new Map<string, { gp: number; w: number; l: number; pf: number; pa: number }>();
+  for (const g of results) {
+    if (!map.has(g.home)) map.set(g.home, { gp: 0, w: 0, l: 0, pf: 0, pa: 0 });
+    if (!map.has(g.away)) map.set(g.away, { gp: 0, w: 0, l: 0, pf: 0, pa: 0 });
+    const h = map.get(g.home)!;
+    const a = map.get(g.away)!;
+    h.gp += 1; h.pf += g.homeScore; h.pa += g.awayScore;
+    a.gp += 1; a.pf += g.awayScore; a.pa += g.homeScore;
+    if (g.homeScore >= g.awayScore) { h.w += 1; a.l += 1; }
+    else { a.w += 1; h.l += 1; }
+  }
+  return Array.from(map.entries())
+    .map(([name, s], idx) => ({
+      id: `${prefix}_${idx}`,
+      name,
+      gp: s.gp,
+      w: s.w,
+      l: s.l,
+      pf: s.pf,
+      pa: s.pa,
+      diff: s.pf - s.pa,
+      pts: s.w * ptsWin + s.l * ptsLoss
+    }))
+    .sort((a, b) => (b.pts - a.pts) || ((b.diff ?? 0) - (a.diff ?? 0)) || ((b.pf ?? 0) - (a.pf ?? 0)));
+}
+
+/* ===========================
+   1. ISRAEL — LOGLIG (FULL)
+   =========================== */
 export async function fetchLogligStandings(leagueId: string): Promise<StandingRow[] | null> {
   try {
     const url = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&seasonId=1795&union=31`;
-    const res = await fetch(url, { next: { revalidate: 14400 }, headers: { "User-Agent": "WheelchairHoopsPortal/1.0" } });
+    const res = await fetch(url, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
     if (!res.ok) return null;
-    const html = await res.text();
-    const $ = cheerio.load(html);
+    const $ = cheerio.load(await res.text());
     const rows: StandingRow[] = [];
 
     $("table tbody tr").each((idx, tr) => {
       const cells = $(tr).find("td").map((_, td) => $(td).text().trim()).get();
       if (cells.length < 8) return;
-      const name = normalizeTeamName(cells[1] || "");
+      const name = normalizeIlTeam(cells[1] || "");
       const gp = parseInt(cells[2], 10);
       const w = parseInt(cells[3], 10);
       const l = parseInt(cells[4], 10);
@@ -51,8 +141,8 @@ export async function fetchLogligStandings(leagueId: string): Promise<StandingRo
       const ratioStr = hasTech ? cells[6] : cells[5];
       const pts = parseInt(cells[cells.length - 1], 10) || 0;
       const parts = ratioStr.split(/[-:]/).map(x => parseInt(x.trim(), 10));
-      const pf = parts.length === 2 && !Number.isNaN(parts[0]) ? Math.max(parts[0], parts[1]) : 0;
-      const pa = parts.length === 2 && !Number.isNaN(parts[1]) ? Math.min(parts[0], parts[1]) : 0;
+      const pf = parts.length === 2 && !Number.isNaN(parts[0]) ? parts[0] : 0;
+      const pa = parts.length === 2 && !Number.isNaN(parts[1]) ? parts[1] : 0;
       rows.push({ id: `${leagueId}_${idx}`, name, gp, w, l, tech, pf, pa, pts });
     });
     return rows.length >= 6 ? rows : null;
@@ -61,31 +151,332 @@ export async function fetchLogligStandings(leagueId: string): Promise<StandingRo
   }
 }
 
-export async function fetchFipicItalyStandings(): Promise<StandingRow[] | null> {
+export async function fetchLogligGames(leagueId: string): Promise<{ results: GameResult[]; upcoming: UpcomingGame[] } | null> {
   try {
-    const res = await fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/classifica-serie-a", {
-      next: { revalidate: 14400 },
-      headers: { "User-Agent": "WheelchairHoopsPortal/1.0" }
-    });
+    const url = `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=1795`;
+    const res = await fetch(url, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
     if (!res.ok) return null;
-    const html = await res.text();
-    const $ = cheerio.load(html);
-    const rows: StandingRow[] = [];
+    const $ = cheerio.load(await res.text());
+    const results: GameResult[] = [];
+    const upcoming: UpcomingGame[] = [];
 
     $("table tbody tr").each((idx, tr) => {
-      const cells = $(tr).find("td").map((_, td) => $(td).text().trim()).get();
-      if (cells.length < 9) return;
-      const name = (cells[1] || "").trim();
-      const gp = parseInt(cells[2], 10);
-      const pts = parseInt(cells[3], 10);
-      const pf = parseInt(cells[7], 10);
-      const pa = parseInt(cells[8], 10);
-      if (!name || Number.isNaN(gp) || Number.isNaN(pts)) return;
-      const w = Math.floor(pts / 2);
-      const l = Math.max(0, gp - w);
-      rows.push({ id: `it_${idx}`, name, gp, w, l, pf: Number.isNaN(pf) ? 0 : pf, pa: Number.isNaN(pa) ? 0 : pa, pts });
+      const cells = $(tr).find("td").map((_, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
+      if (cells.length < 6) return;
+      const roundMatch = (cells[0] || "").match(/\d+/);
+      const round = roundMatch ? parseInt(roundMatch[0], 10) : 1;
+      const dateMatch = cells.join(" ").match(/(\d{2}\/\d{2}\/\d{4})/);
+      const timeMatch = cells.join(" ").match(/(\d{2}:\d{2})/);
+      const date = dateMatch ? dateMatch[1] : "";
+      const time = timeMatch ? timeMatch[1] : "19:30";
+      if (!date) return;
+
+      // Locate score cell (e.g. "68 - 54" or "68:54")
+      const scoreIdx = cells.findIndex(c => /^\d{1,3}\s*[-:]\s*\d{1,3}$/.test(c));
+      if (scoreIdx >= 2 && scoreIdx < cells.length - 1) {
+        const [hs, as] = cells[scoreIdx].split(/[-:]/).map(n => parseInt(n.trim(), 10));
+        const home = normalizeIlTeam(cells[scoreIdx - 1] || "");
+        const away = normalizeIlTeam(cells[scoreIdx + 1] || "");
+        const venue = cells[cells.length - 1] || "";
+        if (home && away && !Number.isNaN(hs) && !Number.isNaN(as)) {
+          results.push({
+            id: slugId(`il${leagueId}`, home, away, date),
+            round,
+            date,
+            time,
+            home,
+            away,
+            homeScore: hs,
+            awayScore: as,
+            venue,
+            source: `Loglig · מחזור ${round}`,
+            qHome: null,
+            qAway: null
+          });
+        }
+      } else {
+        // Upcoming row without score
+        const home = normalizeIlTeam(cells[2] || "");
+        const away = normalizeIlTeam(cells[4] || cells[3] || "");
+        const venue = cells[cells.length - 1] || "";
+        if (home && away && home !== away) {
+          upcoming.push({ round, date, time, home, away, venue });
+        }
+      }
     });
-    return rows.length >= 6 ? rows : null;
+
+    if (results.length + upcoming.length < 10) return null;
+    return { results, upcoming };
+  } catch {
+    return null;
+  }
+}
+
+/* ===========================
+   2. SPAIN — SUPERLIGA BSR (FULL)
+   =========================== */
+export async function fetchSpainFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
+  try {
+    const res = await fetch("https://www.bilbaobsr.com/calendar-2025-26-2/", {
+      next: { revalidate: DAILY_REVALIDATE },
+      headers: FETCH_HEADERS
+    });
+    if (!res.ok) return null;
+    const $ = cheerio.load(await res.text());
+    const results: GameResult[] = [];
+    const upcoming: UpcomingGame[] = [];
+
+    let currentRound = 1;
+    let currentDate = "";
+
+    $("table tr").each((_, tr) => {
+      const cells = $(tr).find("th, td").map((__, c) => $(c).text().replace(/\s+/g, " ").trim()).get();
+      if (!cells.length) return;
+      const joined = cells.join(" ");
+      const rMatch = joined.match(/Jornada\s*(\d+)/i);
+      const dMatch = joined.match(/(\d{2}\/\d{2}\/\d{4})/);
+      if (rMatch) currentRound = parseInt(rMatch[1], 10);
+      if (dMatch) currentDate = dMatch[1];
+
+      if (cells.length >= 3 && !rMatch) {
+        const home = normalizeEsTeam(cells[0]);
+        const mid = cells[1];
+        const away = normalizeEsTeam(cells[2]);
+        const scoreMatch = mid.match(/^(\d{1,3})\s*[-–:]\s*(\d{1,3})$/);
+        if (home && away && scoreMatch) {
+          results.push({
+            id: slugId("es", home, away, currentDate || `r${currentRound}`),
+            round: currentRound,
+            date: currentDate || "",
+            time: "18:00",
+            home,
+            away,
+            homeScore: parseInt(scoreMatch[1], 10),
+            awayScore: parseInt(scoreMatch[2], 10),
+            venue: "SuperLiga BSR",
+            source: `BSR España · מחזור ${currentRound}`,
+            qHome: null,
+            qAway: null
+          });
+        } else if (home && away && home.length > 3 && away.length > 3 && !/resultados/i.test(home)) {
+          upcoming.push({
+            round: currentRound,
+            date: currentDate || "",
+            time: "18:00",
+            home,
+            away,
+            venue: "SuperLiga BSR"
+          });
+        }
+      }
+    });
+
+    if (results.length < 16) return null;
+    results.sort((a, b) => b.round - a.round);
+    const standings = computeStandingsFromResults("es", results, 2, 1);
+    return { standings, results, upcoming };
+  } catch {
+    return null;
+  }
+}
+
+/* ===========================
+   3. ITALY — SERIE A FIPIC (FULL)
+   =========================== */
+const IT_MONTHS: Record<string, string> = {
+  gennaio: "01", febbraio: "02", marzo: "03", aprile: "04", maggio: "05", giugno: "06",
+  luglio: "07", agosto: "08", settembre: "09", ottobre: "10", novembre: "11", dicembre: "12",
+  gen: "01", feb: "02", mar: "03", apr: "04", mag: "05", giu: "06",
+  lug: "07", ago: "08", set: "09", ott: "10", nov: "11", dic: "12"
+};
+
+function parseItalianDate(raw: string): string {
+  const m = raw.toLowerCase().match(/(\d{1,2})\s+([a-zà]+)\s*(\d{4})?/);
+  if (!m) return "";
+  const day = m[1].padStart(2, "0");
+  const mon = IT_MONTHS[m[2]] || "";
+  if (!mon) return "";
+  const year = m[3] || (parseInt(mon, 10) >= 9 ? "2026" : "2027");
+  return `${day}/${mon}/${year}`;
+}
+
+export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
+  try {
+    const [standingsRes, resP1, resP2, calRes] = await Promise.all([
+      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/classifica-serie-a", {
+        next: { revalidate: DAILY_REVALIDATE },
+        headers: FETCH_HEADERS
+      }),
+      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati", {
+        next: { revalidate: DAILY_REVALIDATE },
+        headers: FETCH_HEADERS
+      }),
+      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=20", {
+        next: { revalidate: DAILY_REVALIDATE },
+        headers: FETCH_HEADERS
+      }),
+      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/calendario-serie-a", {
+        next: { revalidate: DAILY_REVALIDATE },
+        headers: FETCH_HEADERS
+      })
+    ]);
+
+    const standings: StandingRow[] = [];
+    if (standingsRes.ok) {
+      const $ = cheerio.load(await standingsRes.text());
+      $("table tbody tr").each((idx, tr) => {
+        const cells = $(tr).find("td").map((_, td) => $(td).text().trim()).get();
+        if (cells.length < 9) return;
+        const name = (cells[1] || "").trim();
+        const gp = parseInt(cells[2], 10);
+        const pts = parseInt(cells[3], 10);
+        const pf = parseInt(cells[7], 10);
+        const pa = parseInt(cells[8], 10);
+        if (!name || Number.isNaN(gp) || Number.isNaN(pts)) return;
+        const w = Math.floor(pts / 2);
+        const l = Math.max(0, gp - w);
+        standings.push({ id: `it_${idx}`, name, gp, w, l, pf: Number.isNaN(pf) ? 0 : pf, pa: Number.isNaN(pa) ? 0 : pa, pts });
+      });
+    }
+
+    const seen = new Set<string>();
+    const results: GameResult[] = [];
+    for (const r of [resP1, resP2]) {
+      if (!r.ok) continue;
+      const $ = cheerio.load(await r.text());
+      let curDate = "";
+      $("h3, h4, tr").each((_, el) => {
+        const txt = $(el).text().replace(/\s+/g, " ").trim();
+        const d = parseItalianDate(txt);
+        if (d && $(el).is("h3, h4")) { curDate = d; return; }
+        if (!$(el).is("tr")) return;
+        const cells = $(el).find("td").map((__, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
+        const scoreIdx = cells.findIndex(c => /^\d{1,3}\s*:\s*\d{1,3}$/.test(c));
+        if (scoreIdx < 1 || scoreIdx >= cells.length - 1) return;
+        const [hs, as] = cells[scoreIdx].split(":").map(n => parseInt(n.trim(), 10));
+        const home = cells[scoreIdx - 1];
+        const away = cells[scoreIdx + 1];
+        const timeMatch = (cells[0] || "").match(/\d{2}:\d{2}/);
+        const date = parseItalianDate(cells[0] || "") || curDate;
+        const key = `${home}|${away}|${hs}|${as}`;
+        if (!home || !away || seen.has(key)) return;
+        seen.add(key);
+        results.push({
+          id: slugId("it", home, away, date),
+          round: Math.max(1, Math.ceil(results.length / 5)),
+          date,
+          time: timeMatch ? timeMatch[0] : "15:30",
+          home,
+          away,
+          homeScore: hs,
+          awayScore: as,
+          venue: (cells[scoreIdx + 2] || "Italia").replace(/RIVEDI|LIVE/gi, "").trim(),
+          source: "FIPIC · Serie A",
+          qHome: null,
+          qAway: null
+        });
+      });
+    }
+
+    const upcoming: UpcomingGame[] = [];
+    if (calRes.ok) {
+      const $ = cheerio.load(await calRes.text());
+      let curDate = "";
+      $("h3, h4, tr").each((_, el) => {
+        const txt = $(el).text().replace(/\s+/g, " ").trim();
+        const d = parseItalianDate(txt);
+        if (d && $(el).is("h3, h4")) { curDate = d; return; }
+        if (!$(el).is("tr")) return;
+        const cells = $(el).find("td").map((__, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
+        const vsIdx = cells.findIndex(c => /^(- : -|vs)$/i.test(c));
+        if (vsIdx < 1 || vsIdx >= cells.length - 1) return;
+        const home = cells[vsIdx - 1];
+        const away = cells[vsIdx + 1];
+        const timeMatch = (cells[0] || "").match(/\d{2}:\d{2}/);
+        const date = parseItalianDate(cells[0] || "") || curDate;
+        if (home && away && upcoming.length < 25) {
+          upcoming.push({
+            round: 6,
+            date,
+            time: timeMatch ? timeMatch[0] : "16:00",
+            home,
+            away,
+            venue: cells[vsIdx + 2] || "Italia"
+          });
+        }
+      });
+    }
+
+    if (standings.length < 6 && results.length < 10) return null;
+    return {
+      ...(standings.length >= 6 ? { standings } : {}),
+      ...(results.length >= 10 ? { results } : {}),
+      ...(upcoming.length >= 5 ? { upcoming } : {})
+    };
+  } catch {
+    return null;
+  }
+}
+
+/* ===========================
+   4. GERMANY — RBBL1 (FULL)
+   =========================== */
+const EN_MONTHS: Record<string, string> = {
+  jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+  jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12"
+};
+
+function parseGeniusDate(raw: string): { date: string; time: string } {
+  const m = raw.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2}),\s*(\d{4}),\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (!m) return { date: "", time: "18:00" };
+  const mon = EN_MONTHS[m[1].toLowerCase()] || "01";
+  const day = m[2].padStart(2, "0");
+  let hr = parseInt(m[4], 10);
+  if (m[6].toUpperCase() === "PM" && hr < 12) hr += 12;
+  if (m[6].toUpperCase() === "AM" && hr === 12) hr = 0;
+  return { date: `${day}/${mon}/${m[3]}`, time: `${String(hr).padStart(2, "0")}:${m[5]}` };
+}
+
+export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
+  try {
+    const res = await fetch("https://rollstuhlbasketball.de/ergebnisse/", {
+      next: { revalidate: DAILY_REVALIDATE },
+      headers: FETCH_HEADERS
+    });
+    if (!res.ok) return null;
+    const $ = cheerio.load(await res.text());
+    const results: GameResult[] = [];
+    const upcoming: UpcomingGame[] = [];
+
+    $(".match-wrap, .fixture-item, .wh-match").each((idx, el) => {
+      const dateTxt = $(el).find(".match-time, .fixture-date, .date").text().trim();
+      const { date, time } = parseGeniusDate(dateTxt);
+      const teams = $(el).find(".team-name, .team-name-full").map((_, t) => $(t).text().trim()).get();
+      const scores = $(el).find(".score, .team-score").map((_, s) => parseInt($(s).text().trim(), 10)).get();
+      if (teams.length < 2 || !date) return;
+      if (scores.length >= 2 && !Number.isNaN(scores[0]) && !Number.isNaN(scores[1])) {
+        results.push({
+          id: slugId("de", teams[0], teams[1], date),
+          round: Math.max(1, Math.ceil((idx + 1) / 4)),
+          date,
+          time,
+          home: teams[0],
+          away: teams[1],
+          homeScore: scores[0],
+          awayScore: scores[1],
+          venue: "RBBL1",
+          source: "RBBL Germany",
+          qHome: null,
+          qAway: null
+        });
+      } else {
+        upcoming.push({ round: 8, date, time, home: teams[0], away: teams[1], venue: "RBBL1" });
+      }
+    });
+
+    if (results.length < 15) return null;
+    const standings = computeStandingsFromResults("de", results, 2, 0);
+    return { standings, results, upcoming };
   } catch {
     return null;
   }
