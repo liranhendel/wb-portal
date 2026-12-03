@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAdminRequest } from "@/app/api/admin-auth/route";
+import { isAdminRequest } from "@/lib/adminAuth";
 
 export const maxDuration = 60;
 
