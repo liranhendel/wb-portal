@@ -309,18 +309,18 @@
         <div class="overflow-x-auto">
           <table class="w-full text-xs sm:text-sm text-right border-collapse">
             <thead>
-              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-600 select-none">
-                <th class="py-3 px-2 text-center">#</th>
-                <th class="py-3 px-2 min-w-[145px]">קבוצה</th>
-                <th data-sort="pts" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">נק׳</th>
-                <th data-sort="gp" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">מש׳</th>
-                <th data-sort="w" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">נצ׳</th>
-                <th data-sort="winPct" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">נצ׳%</th>
-                <th data-sort="l" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">הפ׳</th>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[10px] sm:text-[11px] font-extrabold text-slate-600 select-none">
+                <th class="py-2.5 sm:py-3 px-1 sm:px-2 text-center">#</th>
+                <th class="py-2.5 sm:py-3 px-1.5 sm:px-2 sm:min-w-[145px]">קבוצה</th>
+                <th data-sort="pts" class="sort-th cursor-pointer hover:text-[#0038b8] py-2.5 sm:py-3 px-1 sm:px-2 text-center">נק׳</th>
+                <th data-sort="gp" class="sort-th cursor-pointer hover:text-[#0038b8] py-2.5 sm:py-3 px-1 sm:px-2 text-center">מש׳</th>
+                <th data-sort="w" class="sort-th cursor-pointer hover:text-[#0038b8] py-2.5 sm:py-3 px-1 sm:px-2 text-center">נצ׳</th>
+                <th data-sort="l" class="sort-th cursor-pointer hover:text-[#0038b8] py-2.5 sm:py-3 px-1 sm:px-2 text-center">הפ׳</th>
+                <th data-sort="winPct" class="sort-th hidden sm:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">נצ׳%</th>
                 <th data-sort="tech" class="sort-th hidden md:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">טכני</th>
                 <th data-sort="pf" class="sort-th hidden sm:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">זכות</th>
                 <th data-sort="pa" class="sort-th hidden sm:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">חובה</th>
-                <th data-sort="diff" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">הפרש</th>
+                <th data-sort="diff" class="sort-th cursor-pointer hover:text-[#0038b8] py-2.5 sm:py-3 px-1 sm:px-2 text-center">הפרש</th>
                 <th data-sort="ppg" class="sort-th hidden lg:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">ז׳ למש׳</th>
                 <th data-sort="papg" class="sort-th hidden lg:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">ח׳ למש׳</th>
                 <th class="hidden xl:table-cell py-3 px-2 text-center">רצף</th>
@@ -1507,18 +1507,18 @@
         const rankPill = idx === 0 ? 'bg-amber-100 text-amber-800 border border-amber-300' : idx < 3 ? 'bg-blue-50 text-[#0038b8]' : 'text-slate-600';
         return `
           <tr data-row-team="${s.name}" class="cursor-pointer hover:bg-blue-50/70 transition" style="border-right: 4px solid ${col};">
-            <td class="py-3 px-2 text-center"><span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-black tabular-nums ${rankPill}">${idx + 1}</span></td>
-            <td class="py-3 px-2">
-              <div class="flex items-center gap-2.5">
-                ${renderTeamBadge(s.name, 'w-9 h-9 sm:w-10 sm:h-10', 'text-xs')}
-                <span class="font-extrabold text-slate-900">${s.name}</span>
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center"><span class="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[11px] sm:text-xs font-black tabular-nums ${rankPill}">${idx + 1}</span></td>
+            <td class="py-2.5 sm:py-3 px-1.5 sm:px-2">
+              <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                ${renderTeamBadge(s.name, 'w-7 h-7 sm:w-10 sm:h-10', 'text-[10px] sm:text-xs')}
+                <span class="font-extrabold text-slate-900 text-[11px] sm:text-sm leading-tight">${s.name}</span>
               </div>
             </td>
-            <td class="py-3 px-2 text-center font-black tabular-nums text-[#0038b8] text-sm">${s.pts}</td>
-            <td class="py-3 px-2 text-center tabular-nums text-slate-700">${s.gp}</td>
-            <td class="py-3 px-2 text-center tabular-nums font-bold text-emerald-700">${s.w}</td>
-            <td class="py-3 px-2 text-center tabular-nums text-slate-600">${s.winPct.toFixed(0)}%</td>
-            <td class="py-3 px-2 text-center tabular-nums text-rose-700">${s.l}</td>
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center font-black tabular-nums text-[#0038b8] text-xs sm:text-sm">${s.pts}</td>
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums text-slate-700">${s.gp}</td>
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums font-bold text-emerald-700">${s.w}</td>
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums font-bold text-rose-700">${s.l}</td>
+            <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-600">${s.winPct.toFixed(0)}%</td>
             <td class="hidden md:table-cell py-3 px-2 text-center tabular-nums ${s.tech > 0 ? 'font-bold text-amber-700' : 'text-slate-400'}">${s.tech}</td>
             <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-700">${s.hasPF ? s.pf : '—'}</td>
             <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-700">${s.hasPF ? s.pa : '—'}</td>
