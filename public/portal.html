@@ -1052,12 +1052,16 @@
       'Special Bergamo Sport Montello': 'https://yt3.googleusercontent.com/ytc/AIdro_k6ZYrRiAxanzTvfkCfEYWQpoTt8fvOBlzLbAwws1zncA=s900-c-k-c0x00ffffff-no-rj'
     };
 
+    function isValidClubLogoUrl(u) {
+      return !!u && !/youtube\.com\/img|yt_1200|ytimg\.com/i.test(u);
+    }
+
     function getTeamLogoUrl(name) {
       if (!name) return '';
-      if (TEAM_LOGOS[name]) return TEAM_LOGOS[name];
+      if (isValidClubLogoUrl(TEAM_LOGOS[name])) return TEAM_LOGOS[name];
       const low = String(name).trim().toLowerCase();
       for (const [k, v] of Object.entries(TEAM_LOGOS)) {
-        if (k.trim().toLowerCase() === low) return v;
+        if (k.trim().toLowerCase() === low && isValidClubLogoUrl(v)) return v;
       }
       return '';
     }
@@ -1068,7 +1072,7 @@
       const mono = getMonogram(name);
       if (url) {
         return `<span class="relative ${sizeCls} rounded-full bg-white shadow-md overflow-hidden inline-flex items-center justify-center shrink-0" style="border: 2px solid ${col}44;">
-          <img src="${url}" alt="${name}" class="w-full h-full object-contain ${/thuringia|bulls|stefano/i.test(name) ? 'scale-[1.45]' : 'scale-[1.12] p-0.5'}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+          <img src="${url}" alt="${name}" class="w-full h-full object-contain ${/thuringia|bulls/i.test(name) ? 'scale-[2.2]' : /stefano/i.test(name) ? 'scale-[1.28]' : 'scale-[1.12] p-0.5'}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
           <span style="display:none;background:${col}" class="w-full h-full rounded-full text-white ${textCls} font-black items-center justify-center">${mono}</span>
         </span>`;
       }

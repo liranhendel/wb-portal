@@ -737,21 +737,34 @@ export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "l
 }
 
 /* ===================================================
-   5. EUROPEAN CLUB SITE LOGOS LIVE EXTRACTOR (ES + IT)
+   5. EUROPEAN CLUB SITE LOGOS LIVE EXTRACTOR (ES + IT + DE)
    =================================================== */
-const CLUB_HOMEPAGES: Record<string, string> = {
+const CLUB_HOMEPAGES: Record<string, string[]> = {
   // Spain
-  "BSR AMIAB ALBACETE": "https://www.youtube.com/channel/UCD0luvKnlV3o10YrLum5wHw",
-  "FUNDACION ALIADOS": "https://www.youtube.com/channel/UCtjjAmshy3dft4Pfnk1jEdw",
-  "MIDEBA EXTREMADURA": "https://midebaextremadura.es/",
-  "CD ILUNION": "https://www.cdilunion.com/",
+  "BSR AMIAB ALBACETE": ["https://www.amiab.com/", "https://www.youtube.com/channel/UCD0luvKnlV3o10YrLum5wHw"],
+  "FUNDACION ALIADOS": ["https://www.bsrvalladolid.com/", "https://www.youtube.com/channel/UCtjjAmshy3dft4Pfnk1jEdw"],
+  "MIDEBA EXTREMADURA": ["https://midebaextremadura.es/"],
+  "CD ILUNION": ["https://www.cdilunion.com/"],
   // Italy
-  "Crich PDM Treviso": "https://www.youtube.com/@pdmtreviso3687",
-  "Menarini Volpi Rosse": "https://www.volpirosse.it/",
-  "Vumbaca Mobility Solutions RC": "https://reggiobic.it/"
+  "Crich PDM Treviso": ["https://www.youtube.com/@pdmtreviso3687", "https://pdmtreviso.it/"],
+  "Menarini Volpi Rosse": ["https://www.volpirosse.it/"],
+  "Vumbaca Mobility Solutions RC": ["https://reggiobic.it/"],
+  // Germany
+  "RSB Thuringia Bulls": ["https://www.youtube.com/@rsbthuringiabulls", "https://thbulls.com/"]
 };
 
+function isGenericPlatformLogo(url: string): boolean {
+  return /youtube\.com\/img|yt_1200|ytimg\.com|gstatic\.com|google\.com\/favicon/i.test(url);
+}
+
 function extractSiteLogoFromHtml(html: string, baseUrl: string): string | null {
+  // Special safe extractor for YouTube channel pages: ONLY accept yt3.googleusercontent.com avatar!
+  if (/youtube\.com/i.test(baseUrl)) {
+    const ytAvatar = html.match(/https:\/\/yt3\.googleusercontent\.com\/[a-zA-Z0-9_=-]+/);
+    if (ytAvatar) return ytAvatar[0];
+    return null;
+  }
+
   const $ = cheerio.load(html);
   const candidates: string[] = [];
 
@@ -775,7 +788,8 @@ function extractSiteLogoFromHtml(html: string, baseUrl: string): string | null {
 
   for (const c of candidates) {
     try {
-      return new URL(c, baseUrl).toString();
+      const abs = new URL(c, baseUrl).toString();
+      if (!isGenericPlatformLogo(abs)) return abs;
     } catch {}
   }
   return null;
@@ -784,14 +798,25 @@ function extractSiteLogoFromHtml(html: string, baseUrl: string): string | null {
 export async function fetchSpainTeamLogos(): Promise<Record<string, string>> {
   const logos: Record<string, string> = {};
 
-  // 1. Fetch official club homepages in parallel
+  // 1. Fetch official club homepages / YouTube channel avatars in parallel
   const entries = Object.entries(CLUB_HOMEPAGES);
   const siteResults = await Promise.allSettled(
-    entries.map(async ([teamName, url]) => {
-      const res = await fetch(url, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
-      if (!res.ok) return null;
-      const logo = extractSiteLogoFromHtml(await res.text(), url);
-      return logo ? ([teamName, logo] as const) : null;
+    entries.map(async ([teamName, urls]) => {
+      for (const url of urls) {
+        try {
+          const isYt = /youtube\.com/i.test(url);
+          const res = await fetch(url, {
+            next: { revalidate: DAILY_REVALIDATE },
+            headers: isYt
+              ? { ...FETCH_HEADERS, Cookie: "SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg" }
+              : FETCH_HEADERS
+          });
+          if (!res.ok) continue;
+          const logo = extractSiteLogoFromHtml(await res.text(), url);
+          if (logo) return [teamName, logo] as const;
+        } catch {}
+      }
+      return null;
     })
   );
   for (const r of siteResults) {
@@ -824,7 +849,10 @@ export async function fetchSpainTeamLogos(): Promise<Record<string, string>> {
         const meta = normalizeForMatch(`${$(el).attr("alt") || ""} ${$(el).attr("title") || ""} ${raw}`);
         for (const [club, keys] of esKeys) {
           if (!logos[club] && keys.some(k => meta.includes(k))) {
-            try { logos[club] = new URL(raw, "https://www.bilbaobsr.com/").toString(); } catch {}
+            try {
+              const abs = new URL(raw, "https://www.bilbaobsr.com/").toString();
+              if (!isGenericPlatformLogo(abs)) logos[club] = abs;
+            } catch {}
           }
         }
       });
