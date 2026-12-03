@@ -8,10 +8,17 @@ interface RosterHint {
   classification?: string;
 }
 
+interface ImagePartInput {
+  label?: string;
+  mimeType: string;
+  data: string;
+}
+
 interface DecodeRequestBody {
   fileDataUrl?: string;
   mimeType?: string;
   fileName?: string;
+  imageParts?: ImagePartInput[];
   matchContext?: {
     home?: string;
     away?: string;
@@ -108,14 +115,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = (await req.json()) as DecodeRequestBody;
-    const rawUrl = body.fileDataUrl || "";
-    const match = rawUrl.match(/^data:([^;]+);base64,(.+)$/);
-    const mimeType = body.mimeType || (match ? match[1] : "image/jpeg");
-    const base64Data = match ? match[2] : rawUrl.replace(/^data:[^,]+,/, "");
-
-    if (!base64Data || base64Data.length < 100) {
-      return NextResponse.json({ error: "קובץ הטופס לא תקין או ריק." }, { status: 400 });
-    }
+    const contentParts: Record<string, unknown>[] = [];
 
     const ctx = body.matchContext || {};
     const contextHint = [
@@ -134,16 +134,21 @@ export async function POST(req: NextRequest) {
     const rosterBlock = [homeRosterHint, awayRosterHint].filter(Boolean).join("\n");
 
     const systemPrompt = `You are an expert wheelchair basketball (Israeli Basketball Association / FIBA / IWBF) official scoresheet OCR analyst.
-Carefully inspect the uploaded scoresheet image or PDF. Do NOT guess or hallucinate numbers or names.
+You are given the full scoresheet AND zoomed-in high-resolution crops of:
+- Crop 1: Home Team Table ("קבוצה א'")
+- Crop 2: Away Team Table ("קבוצה ב'")
+- Crop 3: Running Score ("רישום שוטף") & Quarter Scores ("תוצאות")
+
+Do NOT guess or hallucinate numbers or names.
 ${contextHint ? `Context: ${contextHint}` : ""}
 ${rosterBlock ? `\n${rosterBlock}\n` : ""}
 CRITICAL RULES FOR ACCURACY:
 1. STRICT TEAM SEPARATION:
-   - Top-Left table ("קבוצה א' מארחת") belongs EXCLUSIVELY to ${ctx.home || "Home Team"}. Match handwritten names ONLY to OFFICIAL HOME ROSTER (never pick a name from the Away roster!). If a player written on the sheet is NOT in the Home roster (e.g. a new player), transcribe their handwritten name accurately.
-   - Bottom-Left table ("קבוצה ב' אורחת") belongs EXCLUSIVELY to ${ctx.away || "Away Team"}. Match handwritten names ONLY to OFFICIAL AWAY ROSTER (never pick a name from the Home roster!).
+   - Use Crop 1 ("קבוצה א' מארחת") EXCLUSIVELY for ${ctx.home || "Home Team"}. Match handwritten names ONLY to OFFICIAL HOME ROSTER (never pick a name from the Away roster!). If a player written on the sheet is NOT in the Home roster (e.g. a new/guest player), transcribe their handwritten name accurately.
+   - Use Crop 2 ("קבוצה ב' אורחת") EXCLUSIVELY for ${ctx.away || "Away Team"}. Match handwritten names ONLY to OFFICIAL AWAY ROSTER (never pick a name from the Home roster!).
    - Read each player's exact handwritten jersey number ("מס' שחקן"), classification ("ניקוד"), and count the X/slash marks in the 5 foul boxes ("עבירות").
-2. COMPACT RUNNING SCORE LOG ("רישום שוטף"):
-   - Trace the center running-score columns ("א" = Home, "ב" = Away) from 1 up to final score (${ctx.homeScore ?? "total"} Home, ${ctx.awayScore ?? "total"} Away).
+2. COMPACT RUNNING SCORE LOG ("רישום שוטף" in Crop 3):
+   - Trace column "א" (Home) from 1 up to ${ctx.homeScore ?? "total"} and column "ב" (Away) from 1 up to ${ctx.awayScore ?? "total"}.
    - Output compact strings "<jerseyNum>:<pts>" (pts is 1, 2, or 3) in "homeLog" and "awayLog" in chronological order (e.g. ["0:2", "22:2", "24:3"]).
    - "/" slash = 2 pts, single dot/mark = 1 pt, circled number = 3 pts.
 3. QUARTER SCORES ("תוצאות"): Column "א" = Home, Column "ב" = Away. Verify Q1+Q2+Q3+Q4 == totalScore.
@@ -187,32 +192,48 @@ Return strictly valid JSON:
   "confidenceNote": "string in Hebrew noting any uncertain handwriting (or null if clear)"
 }`;
 
-    // Fast high-accuracy Flash vision models first (prevents Vercel 10s-15s timeout), with fallback
+    contentParts.push({ text: systemPrompt });
+
+    if (Array.isArray(body.imageParts) && body.imageParts.length) {
+      for (const part of body.imageParts.slice(0, 4)) {
+        if (!part?.data || part.data.length < 100) continue;
+        if (part.label) contentParts.push({ text: part.label });
+        contentParts.push({
+          inline_data: {
+            mime_type: part.mimeType || "image/jpeg",
+            data: part.data
+          }
+        });
+      }
+    } else {
+      const rawUrl = body.fileDataUrl || "";
+      const match = rawUrl.match(/^data:([^;]+);base64,(.+)$/);
+      const mimeType = body.mimeType || (match ? match[1] : "image/jpeg");
+      const base64Data = match ? match[2] : rawUrl.replace(/^data:[^,]+,/, "");
+      if (!base64Data || base64Data.length < 100) {
+        return NextResponse.json({ error: "קובץ הטופס לא תקין או ריק." }, { status: 400 });
+      }
+      contentParts.push({
+        inline_data: {
+          mime_type: mimeType,
+          data: base64Data
+        }
+      });
+    }
+
+    // Strict high-accuracy models ONLY — never fall back to flash-lite which hallucinates scoresheet numbers
     const candidateModels = [
       "gemini-3-flash-preview",
       "gemini-2.5-flash",
-      "gemini-2.5-flash-lite",
-      "gemini-3.5-flash-lite",
-      "gemini-2.0-flash"
+      "gemini-2.5-pro"
     ];
     let geminiRes: Response | null = null;
+    let modelUsed = "";
     let lastErrTxt = "";
     let lastStatus = 502;
 
     const payloadBody = JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: systemPrompt },
-            {
-              inline_data: {
-                mime_type: mimeType,
-                data: base64Data
-              }
-            }
-          ]
-        }
-      ],
+      contents: [{ parts: contentParts }],
       generationConfig: {
         temperature: 0.1,
         responseMimeType: "application/json"
@@ -221,7 +242,7 @@ Return strictly valid JSON:
 
     for (const model of candidateModels) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 18000);
+      const timer = setTimeout(() => controller.abort(), 22000);
       try {
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const res = await fetch(geminiUrl, {
@@ -233,6 +254,7 @@ Return strictly valid JSON:
         clearTimeout(timer);
         if (res.ok) {
           geminiRes = res;
+          modelUsed = model;
           break;
         }
         lastStatus = res.status;
@@ -246,10 +268,11 @@ Return strictly valid JSON:
     }
 
     if (!geminiRes) {
-      return NextResponse.json(
-        { error: `שגיאה מ-Gemini API (${lastStatus}): ${lastErrTxt.slice(0, 220)}` },
-        { status: 502 }
-      );
+      const friendly =
+        lastStatus === 503 || lastStatus === 429
+          ? "המודל המדויק נמצא כרגע בעומס זמני (503). המתן כחצי דקה ונסה שוב — המערכת נמנעת משימוש במודל קל כדי לשמור על דיוק הנתונים."
+          : `שגיאה מ-Gemini API (${lastStatus}): ${lastErrTxt.slice(0, 220)}`;
+      return NextResponse.json({ error: friendly }, { status: 502 });
     }
 
     const geminiJson = await geminiRes.json();
@@ -265,6 +288,7 @@ Return strictly valid JSON:
     reconcileTeamFromCompactLog(parsed.awayTeam, parsed.awayLog, ctx.awayScore);
     delete parsed.homeLog;
     delete parsed.awayLog;
+    parsed.modelUsed = modelUsed;
 
     return NextResponse.json({ ok: true, data: parsed });
   } catch (err: unknown) {
