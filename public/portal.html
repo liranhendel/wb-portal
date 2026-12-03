@@ -238,7 +238,9 @@
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
           <span id="tickerBadgeText">תוצאות אחרונות</span>
         </span>
-        <div id="broadcastTicker" class="flex items-center gap-2 overflow-x-auto no-scrollbar text-[11px]"></div>
+        <button id="tickerScrollRight" type="button" aria-label="גלול ימינה" class="shrink-0 w-6 h-6 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center text-xs font-black transition cursor-pointer">›</button>
+        <div id="broadcastTicker" class="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar text-[11px] cursor-grab active:cursor-grabbing select-none"></div>
+        <button id="tickerScrollLeft" type="button" aria-label="גלול שמאלה" class="shrink-0 w-6 h-6 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center text-xs font-black transition cursor-pointer">‹</button>
       </div>
     </div>
     <!-- Permanently Sticky Main Navigation Bar (לוח / טבלה / גביע / קבוצות / השוואה) -->
@@ -5391,6 +5393,38 @@
       }
       hydrateFromApi(false);
       document.getElementById('refreshLiveSyncBtn')?.addEventListener('click', () => hydrateFromApi(true));
+
+      // Desktop Ticker Controls: Arrow Buttons, Mouse Wheel & Drag-to-Scroll
+      (function initTickerControls() {
+        const ticker = document.getElementById('broadcastTicker');
+        const btnR = document.getElementById('tickerScrollRight');
+        const btnL = document.getElementById('tickerScrollLeft');
+        if (!ticker) return;
+        if (btnR) btnR.addEventListener('click', () => ticker.scrollBy({ left: 280, behavior: 'smooth' }));
+        if (btnL) btnL.addEventListener('click', () => ticker.scrollBy({ left: -280, behavior: 'smooth' }));
+        ticker.addEventListener('wheel', (e) => {
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            e.preventDefault();
+            ticker.scrollLeft -= e.deltaY;
+          }
+        }, { passive: false });
+        let isDown = false, startX = 0, startScroll = 0, moved = false;
+        ticker.addEventListener('mousedown', (e) => {
+          isDown = true; moved = false;
+          startX = e.pageX; startScroll = ticker.scrollLeft;
+        });
+        window.addEventListener('mousemove', (e) => {
+          if (!isDown) return;
+          const dx = e.pageX - startX;
+          if (Math.abs(dx) > 5) moved = true;
+          ticker.scrollLeft = startScroll - dx;
+        });
+        window.addEventListener('mouseup', () => { isDown = false; });
+        ticker.addEventListener('click', (e) => {
+          if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+        }, true);
+      })();
+
   </script>
 </body>
 </html>
