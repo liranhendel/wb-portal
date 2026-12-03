@@ -4412,7 +4412,10 @@
               <span class="w-7 h-7 rounded-lg bg-[#0038b8]/10 text-[#0038b8] inline-flex items-center justify-center">✨</span>
               <span>פענוח טופס משחק באמצעות AI</span>
             </div>
-            <span class="text-[11px] font-bold text-slate-500">תומך בתמונות (JPG/PNG) ובקבצי PDF · הדבקה ישירה עם Ctrl+V</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="importSheetJsonTopBtn" class="text-[11px] font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-1.5 rounded-full transition">📥 ייבא JSON מאומת</button>
+              <span class="text-[11px] font-bold text-slate-500 hidden sm:inline">תמונות (JPG/PNG) / PDF · Ctrl+V</span>
+            </div>
           </div>
 
           <label id="scoresheetDropZone" class="block border-2 border-dashed border-slate-300 hover:border-[#0038b8] bg-slate-50/70 hover:bg-blue-50/40 rounded-2xl p-4 text-center cursor-pointer transition">
@@ -4584,6 +4587,24 @@
             runBtn.innerHTML = '<span>פענח טופס עם AI ✨</span>';
             statusEl.className = 'text-xs font-bold rounded-xl px-3.5 py-2.5 bg-rose-50 text-rose-700 border border-rose-200';
             statusEl.textContent = err.message || 'אירעה שגיאה בפענוח הטופס';
+          }
+        });
+      }
+
+      const impTopBtn = document.getElementById('importSheetJsonTopBtn');
+      if (impTopBtn) {
+        impTopBtn.addEventListener('click', () => {
+          if (!requireSheetAdmin()) return;
+          const raw = window.prompt('הדבק כאן JSON מאומת של טופס המשחק:');
+          if (!raw) return;
+          try {
+            const obj = JSON.parse(raw);
+            saveDecodedScoresheet(mKey, obj);
+            if (obj.homeTeam?.players) saveTeamRoster(`${l.id}::${g.home}`, obj.homeTeam.players);
+            if (obj.awayTeam?.players) saveTeamRoster(`${l.id}::${g.away}`, obj.awayTeam.players);
+            renderMatchCenter();
+          } catch {
+            alert('ה-JSON שהודבק אינו תקין.');
           }
         });
       }
