@@ -24,12 +24,6 @@ interface DecodeRequestBody {
   };
 }
 
-interface ScoreLogEntry {
-  to?: number;
-  num?: string;
-  pts?: number;
-}
-
 interface DecodedPlayer {
   number?: string | null;
   name: string;
@@ -55,20 +49,21 @@ function formatRosterHint(label: string, roster?: RosterHint[]): string {
   return items.length ? `${label}: ${items.join(", ")}` : "";
 }
 
-function reconcileTeamFromLog(
+function reconcileTeamFromCompactLog(
   team: { totalScore?: number | null; players?: DecodedPlayer[] } | undefined,
-  log: ScoreLogEntry[] | undefined,
+  compactLog: string[] | undefined,
   expectedScore?: number
 ) {
-  if (!team || !Array.isArray(team.players) || !Array.isArray(log) || !log.length) return;
+  if (!team || !Array.isArray(team.players) || !Array.isArray(compactLog) || !compactLog.length) return;
   const target = typeof expectedScore === "number" ? expectedScore : team.totalScore;
   if (typeof target !== "number" || target <= 0) return;
 
   const tally = new Map<string, { pts: number; fg2: number; fg3: number; ft: number }>();
   let logSum = 0;
-  for (const ev of log) {
-    const num = String(ev?.num ?? "").trim().replace(/^#/, "");
-    const pts = Number(ev?.pts) || 0;
+  for (const entry of compactLog) {
+    const [rawNum, rawPts] = String(entry || "").split(":");
+    const num = (rawNum || "").trim().replace(/^#/, "");
+    const pts = parseInt(rawPts || "0", 10);
     if (!num || pts <= 0 || pts > 3) continue;
     logSum += pts;
     const cur = tally.get(num) || { pts: 0, fg2: 0, fg3: 0, ft: 0 };
@@ -79,7 +74,6 @@ function reconcileTeamFromLog(
     tally.set(num, cur);
   }
 
-  // Only override player totals from runningScoreLog when the log matches the official final score
   if (logSum === target) {
     for (const p of team.players) {
       const pNum = String(p.number ?? "").trim().replace(/^#/, "");
@@ -145,30 +139,23 @@ ${contextHint ? `Context: ${contextHint}` : ""}
 ${rosterBlock ? `\n${rosterBlock}\n` : ""}
 CRITICAL RULES FOR ACCURACY:
 1. STRICT TEAM SEPARATION:
-   - Top-Left player table ("קבוצה א' מארחת") belongs EXCLUSIVELY to ${ctx.home || "Home Team"}. Match handwritten names ONLY to OFFICIAL HOME ROSTER (never pick a name from the Away roster!). If a player is clearly written on the sheet (e.g. a new/guest player) and is NOT in the Home roster, transcribe their actual handwritten name instead of forcing a wrong roster name!
-   - Bottom-Left player table ("קבוצה ב' אורחת") belongs EXCLUSIVELY to ${ctx.away || "Away Team"}. Match handwritten names ONLY to OFFICIAL AWAY ROSTER (never pick a name from the Home roster!).
-   - Read each player's exact handwritten jersey number ("מס' שחקן"), classification ("ניקוד", e.g. 1.0, 1.5, 2.0, 2.5, 3.0, 4.5), and count the X/slash marks in the 5 foul boxes ("עבירות 1 2 3 4 5").
-2. STEP-BY-STEP RUNNING SCORE TRACING ("רישום שוטף"):
-   - Before filling player point totals, trace the center running-score columns ("א" = Home, "ב" = Away) from 1 up to the final score (${ctx.homeScore ?? "total"} for Home, ${ctx.awayScore ?? "total"} for Away).
-   - For EVERY scored increment in column "א" (Home), record { "to": <cumulative_score>, "num": "<jersey_number>", "pts": <1|2|3> } in "runningScoreLog.home".
-   - For EVERY scored increment in column "ב" (Away), record { "to": <cumulative_score>, "num": "<jersey_number>", "pts": <1|2|3> } in "runningScoreLog.away".
-   - Note: "/" (diagonal slash) across a number = 2 pts (fg2Made), a dot/single mark = 1 pt (ftMade), a circled number = 3 pts (fg3Made).
-   - Sum of "pts" in runningScoreLog.home MUST equal homeTeam.totalScore, and sum of "pts" in runningScoreLog.away MUST equal awayTeam.totalScore!
-3. QUARTER SCORES ("תוצאות: רבע ראשון..רבע רביעי"):
-   - Column "א" = Home, Column "ב" = Away. Verify Q1+Q2+Q3+Q4 == totalScore.
+   - Top-Left table ("קבוצה א' מארחת") belongs EXCLUSIVELY to ${ctx.home || "Home Team"}. Match handwritten names ONLY to OFFICIAL HOME ROSTER (never pick a name from the Away roster!). If a player written on the sheet is NOT in the Home roster (e.g. a new player), transcribe their handwritten name accurately.
+   - Bottom-Left table ("קבוצה ב' אורחת") belongs EXCLUSIVELY to ${ctx.away || "Away Team"}. Match handwritten names ONLY to OFFICIAL AWAY ROSTER (never pick a name from the Home roster!).
+   - Read each player's exact handwritten jersey number ("מס' שחקן"), classification ("ניקוד"), and count the X/slash marks in the 5 foul boxes ("עבירות").
+2. COMPACT RUNNING SCORE LOG ("רישום שוטף"):
+   - Trace the center running-score columns ("א" = Home, "ב" = Away) from 1 up to final score (${ctx.homeScore ?? "total"} Home, ${ctx.awayScore ?? "total"} Away).
+   - Output compact strings "<jerseyNum>:<pts>" (pts is 1, 2, or 3) in "homeLog" and "awayLog" in chronological order (e.g. ["0:2", "22:2", "24:3"]).
+   - "/" slash = 2 pts, single dot/mark = 1 pt, circled number = 3 pts.
+3. QUARTER SCORES ("תוצאות"): Column "א" = Home, Column "ב" = Away. Verify Q1+Q2+Q3+Q4 == totalScore.
 
-Return strictly valid JSON matching this schema:
+Return strictly valid JSON:
 {
-  "runningScoreLog": {
-    "home": [{ "to": 2, "num": "0", "pts": 2 }],
-    "away": [{ "to": 2, "num": "22", "pts": 2 }]
-  },
+  "homeLog": ["0:2", "22:2"],
+  "awayLog": ["22:2", "76:2"],
   "homeTeam": {
     "name": "string",
     "coach": "string or null",
     "totalScore": number or null,
-    "teamFoulsPerQuarter": [number] or null,
-    "timeouts": number or null,
     "players": [
       {
         "number": "string or null",
@@ -178,9 +165,7 @@ Return strictly valid JSON matching this schema:
         "fouls": number or null,
         "fg2Made": number or null,
         "fg3Made": number or null,
-        "ftMade": number or null,
-        "ftAttempted": number or null,
-        "starter": boolean or null
+        "ftMade": number or null
       }
     ]
   },
@@ -188,8 +173,6 @@ Return strictly valid JSON matching this schema:
     "name": "string",
     "coach": "string or null",
     "totalScore": number or null,
-    "teamFoulsPerQuarter": [number] or null,
-    "timeouts": number or null,
     "players": [ ...same structure... ]
   },
   "quarterScores": {
@@ -200,13 +183,12 @@ Return strictly valid JSON matching this schema:
   "venue": "string or null",
   "date": "string or null",
   "mvp": "string or null",
-  "summaryHe": "2-3 sentences in natural Hebrew summarizing the key performers and quarter momentum strictly from the extracted data",
+  "summaryHe": "2-3 sentences in natural Hebrew summarizing key performers and quarter momentum",
   "confidenceNote": "string in Hebrew noting any uncertain handwriting (or null if clear)"
 }`;
 
-    // Prefer full-reasoning vision models first (Pro / Flash), fallback to Lite only if needed
+    // Fast high-accuracy Flash vision models first (prevents Vercel 10s-15s timeout), with fallback
     const candidateModels = [
-      "gemini-2.5-pro",
       "gemini-3-flash-preview",
       "gemini-2.5-flash",
       "gemini-3.5-flash-lite"
@@ -235,17 +217,18 @@ Return strictly valid JSON matching this schema:
       }
     });
 
-    for (let attempt = 0; attempt < 2 && !geminiRes; attempt++) {
-      if (attempt > 0) {
-        await new Promise(r => setTimeout(r, 1200));
-      }
-      for (const model of candidateModels) {
+    for (const model of candidateModels) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 18000);
+      try {
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const res = await fetch(geminiUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: payloadBody
+          body: payloadBody,
+          signal: controller.signal
         });
+        clearTimeout(timer);
         if (res.ok) {
           geminiRes = res;
           break;
@@ -253,6 +236,10 @@ Return strictly valid JSON matching this schema:
         lastStatus = res.status;
         lastErrTxt = await res.text();
         if (![400, 404, 429, 500, 503].includes(res.status)) break;
+      } catch (e: unknown) {
+        clearTimeout(timer);
+        lastStatus = 504;
+        lastErrTxt = e instanceof Error ? e.message : "Timeout";
       }
     }
 
@@ -272,10 +259,10 @@ Return strictly valid JSON matching this schema:
     const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
     const parsed = JSON.parse(cleaned);
 
-    // Mathematically reconcile player points from runningScoreLog when log matches team total
-    reconcileTeamFromLog(parsed.homeTeam, parsed.runningScoreLog?.home, ctx.homeScore);
-    reconcileTeamFromLog(parsed.awayTeam, parsed.runningScoreLog?.away, ctx.awayScore);
-    delete parsed.runningScoreLog;
+    reconcileTeamFromCompactLog(parsed.homeTeam, parsed.homeLog, ctx.homeScore);
+    reconcileTeamFromCompactLog(parsed.awayTeam, parsed.awayLog, ctx.awayScore);
+    delete parsed.homeLog;
+    delete parsed.awayLog;
 
     return NextResponse.json({ ok: true, data: parsed });
   } catch (err: unknown) {
