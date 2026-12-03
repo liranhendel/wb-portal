@@ -60,8 +60,9 @@ const FETCH_HEADERS = {
 
 /** Official YouTube channels scanned daily (zero API key, public RSS + /streams) */
 export const AUTO_VIDEO_CHANNELS: { label: string; handle?: string; channelId?: string }[] = [
-  { label: "Sí Puedes TV (Spain BSR)", handle: "@sipuedestv" },
-  { label: "Hannover United (RBBL1)", handle: "@hannover_united" },
+  { label: "Sí Puedes TV (Spain BSR)", handle: "@sipuedestv", channelId: "UCpCrwlxCQE0jlJ-HG1PQa-A" },
+  { label: "Hannover United (RBBL1)", handle: "@hannover_united", channelId: "UCfSrRnB0mlA-dAiTwThLL0Q" },
+  { label: "RBC Köln 99ers (RBBL1)", handle: "@koeln99ersde", channelId: "UClJxFYTNrZbhRdMg5dSTYRg" },
   { label: "RSV Lahn-Dill (RBBL1)", handle: "@rsv-lahndill" },
   { label: "IWBF Europe", handle: "@iwbfeurope2023", channelId: "UC68eItJhnqEceYQrHlzqS5A" }
 ];
