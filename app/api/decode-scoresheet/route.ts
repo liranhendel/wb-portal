@@ -45,6 +45,14 @@ interface DecodedPlayer {
   notes?: string | null;
 }
 
+function normName(s: string): string {
+  return String(s || "")
+    .replace(/["״׳']/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
 function formatRosterHint(label: string, roster?: RosterHint[]): string {
   if (!Array.isArray(roster) || !roster.length) return "";
   const items = roster
@@ -54,6 +62,32 @@ function formatRosterHint(label: string, roster?: RosterHint[]): string {
       return parts.join(" ");
     });
   return items.length ? `${label}: ${items.join(", ")}` : "";
+}
+
+/**
+ * Hard server-side boundary: NEVER allow a player from the opponent's roster
+ * to leak into this team's box score.
+ */
+function enforceTeamRosterBoundary(
+  players: DecodedPlayer[] | undefined,
+  ownRoster?: RosterHint[],
+  otherRoster?: RosterHint[]
+): DecodedPlayer[] {
+  if (!Array.isArray(players)) return [];
+  const ownSet = new Set((ownRoster || []).map(r => normName(r.name)).filter(Boolean));
+  const otherSet = new Set((otherRoster || []).map(r => normName(r.name)).filter(Boolean));
+
+  return players.map(p => {
+    const n = normName(p.name || "");
+    // If name exists in opponent roster and NOT in own roster -> blocked!
+    if (n && otherSet.has(n) && !ownSet.has(n)) {
+      return {
+        ...p,
+        name: p.number ? `שחקן #${p.number} (בדוק שם)` : "שחקן לא מזוהה (בדוק שם)"
+      };
+    }
+    return p;
+  });
 }
 
 function reconcileTeamFromCompactLog(
@@ -195,7 +229,7 @@ Return strictly valid JSON:
     contentParts.push({ text: systemPrompt });
 
     if (Array.isArray(body.imageParts) && body.imageParts.length) {
-      for (const part of body.imageParts.slice(0, 4)) {
+      for (const part of body.imageParts.slice(0, 5)) {
         if (!part?.data || part.data.length < 100) continue;
         if (part.label) contentParts.push({ text: part.label });
         contentParts.push({
@@ -221,7 +255,6 @@ Return strictly valid JSON:
       });
     }
 
-    // Strict high-accuracy models ONLY — never fall back to flash-lite which hallucinates scoresheet numbers
     const candidateModels = [
       "gemini-3.8-flash",
       "gemini-3-flash-preview",
@@ -271,7 +304,7 @@ Return strictly valid JSON:
     if (!geminiRes) {
       const friendly =
         lastStatus === 503 || lastStatus === 429
-          ? "המודל המדויק נמצא כרגע בעומס זמני (503). המתן כחצי דקה ונסה שוב — המערכת נמנעת משימוש במודל קל כדי לשמור על דיוק הנתונים."
+          ? "המודל המדויק נמצא כרגע בעומס זמני (503). המתן כחצי דקה ונסה שוב."
           : `שגיאה מ-Gemini API (${lastStatus}): ${lastErrTxt.slice(0, 220)}`;
       return NextResponse.json({ error: friendly }, { status: 502 });
     }
@@ -285,10 +318,26 @@ Return strictly valid JSON:
     const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
     const parsed = JSON.parse(cleaned);
 
+    // 1. Hard team boundary: block any player name that leaked from the opponent's roster
+    if (parsed.homeTeam) {
+      parsed.homeTeam.players = enforceTeamRosterBoundary(parsed.homeTeam.players, ctx.homeRoster, ctx.awayRoster);
+    }
+    if (parsed.awayTeam) {
+      parsed.awayTeam.players = enforceTeamRosterBoundary(parsed.awayTeam.players, ctx.awayRoster, ctx.homeRoster);
+    }
+
+    // 2. Reconcile points mathematically from compact log if it sums cleanly to target
     reconcileTeamFromCompactLog(parsed.homeTeam, parsed.homeLog, ctx.homeScore);
     reconcileTeamFromCompactLog(parsed.awayTeam, parsed.awayLog, ctx.awayScore);
     delete parsed.homeLog;
     delete parsed.awayLog;
+
+    // 3. Validation gate metadata
+    const hSum = (parsed.homeTeam?.players || []).reduce((s: number, p: DecodedPlayer) => s + (Number(p.points) || 0), 0);
+    const aSum = (parsed.awayTeam?.players || []).reduce((s: number, p: DecodedPlayer) => s + (Number(p.points) || 0), 0);
+    const hExp = typeof ctx.homeScore === "number" ? ctx.homeScore : parsed.homeTeam?.totalScore;
+    const aExp = typeof ctx.awayScore === "number" ? ctx.awayScore : parsed.awayTeam?.totalScore;
+    parsed.mathVerified = (typeof hExp === "number" ? hSum === hExp : true) && (typeof aExp === "number" ? aSum === aExp : true);
     parsed.modelUsed = modelUsed;
 
     return NextResponse.json({ ok: true, data: parsed });
