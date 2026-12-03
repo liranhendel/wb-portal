@@ -1,0 +1,2009 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>כדורסל גלגלים ישראל · פורטל תחרויות דינמי</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --fed-navy: #0a142f;
+      --fed-blue: #0038b8;
+      --fed-royal: #1d5bf2;
+      --theme-primary: #0038b8;
+      --theme-secondary: #1d5bf2;
+      --theme-dark: #071436;
+      --theme-accent: #facc15;
+      --theme-soft: #eff6ff;
+      --theme-border: #bfdbfe;
+      --theme-header-grad: linear-gradient(115deg, #1d5bf2 0%, #0038b8 48%, #071436 100%);
+      --theme-stripe-grad: linear-gradient(90deg, #0038b8 0%, #ffffff 50%, #0038b8 100%);
+      --theme-page-bg: linear-gradient(135deg, #0a1938 0%, #eff4fb 55%, #ffffff 100%);
+      --surface: #f5f7fb;
+    }
+
+    body[data-country="ES"] {
+      --theme-primary: #aa151b;
+      --theme-secondary: #c81e24;
+      --theme-dark: #5c0a0e;
+      --theme-accent: #f1bf00;
+      --theme-soft: #fef2f2;
+      --theme-border: #fecaca;
+      --theme-header-grad: linear-gradient(115deg, #aa151b 0%, #c81e24 45%, #7a1015 80%, #b45309 100%);
+      --theme-stripe-grad: linear-gradient(90deg, #aa151b 0%, #f1bf00 28%, #f1bf00 72%, #aa151b 100%);
+      --theme-page-bg: linear-gradient(135deg, #7f1217 0%, #c81e24 22%, #fef9e7 60%, #fff7ed 100%);
+    }
+
+    body[data-country="IT"] {
+      --theme-primary: #008c45;
+      --theme-secondary: #059669;
+      --theme-dark: #064e3b;
+      --theme-accent: #cd212a;
+      --theme-soft: #ecfdf5;
+      --theme-border: #a7f3d0;
+      --theme-header-grad: linear-gradient(115deg, #008c45 0%, #046c4e 52%, #063b2d 85%, #991b1b 100%);
+      --theme-stripe-grad: linear-gradient(90deg, #008c45 0%, #008c45 33%, #ffffff 33.5%, #ffffff 66.5%, #cd212a 67%, #cd212a 100%);
+      --theme-page-bg: linear-gradient(135deg, #006b35 0%, #e6f6ee 42%, #ffffff 65%, #fdecec 100%);
+    }
+
+    body[data-country="DE"] {
+      --theme-primary: #18181b;
+      --theme-secondary: #dd0000;
+      --theme-dark: #09090b;
+      --theme-accent: #ffce00;
+      --theme-soft: #fefce8;
+      --theme-border: #fde047;
+      --theme-header-grad: linear-gradient(115deg, #111827 0%, #27272a 48%, #991b1b 82%, #b45309 100%);
+      --theme-stripe-grad: linear-gradient(90deg, #111827 0%, #111827 33%, #dd0000 33.5%, #dd0000 66.5%, #ffce00 67%, #ffce00 100%);
+      --theme-page-bg: linear-gradient(135deg, #111827 0%, #27272a 24%, #fef2f2 62%, #fefce8 100%);
+    }
+
+    .theme-text { color: var(--theme-primary) !important; }
+    .theme-bg { background-color: var(--theme-primary) !important; }
+    .theme-soft-bg { background-color: var(--theme-soft) !important; border-color: var(--theme-border) !important; color: var(--theme-primary) !important; }
+    .flag-ribbon { height: 4px; background: var(--theme-stripe-grad); }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      color: #0f172a;
+      font-family: 'Heebo', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: clip;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, a { touch-action: manipulation; }
+    .tabular-nums {
+      font-family: 'Inter', 'Heebo', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Elegant Federation Broadcast Header */
+    .fed-header-bg {
+      background-color: var(--theme-primary);
+      background-image:
+        radial-gradient(circle at 0% 50%, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.11) 22%, transparent 22.5%),
+        radial-gradient(circle at 100% 50%, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.08) 18%, transparent 18.5%),
+        var(--theme-header-grad);
+      transition: background 0.35s ease;
+    }
+
+    /* Dynamic subtle entrance */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .anim-in {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Elegant elevated card hover */
+    .dyn-card {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .dyn-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px -10px rgba(10, 20, 47, 0.16);
+    }
+
+    .scored-tab-active {
+      background: var(--theme-dark);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(10, 20, 47, 0.22);
+    }
+    .scored-pill-active {
+      background: var(--theme-primary);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+    }
+
+    .page-action-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      overflow: hidden;
+      background: var(--theme-page-bg);
+      transition: background 0.45s ease;
+    }
+    .page-action-bg img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      transition: opacity 0.45s ease;
+      filter: saturate(1.05) contrast(1.04);
+    }
+    #bg-15751, #bg-15752 {
+      object-fit: fill;
+    }
+    .page-action-bg::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(8,19,46,0.14) 0%, rgba(241,245,249,0.18) 55%, rgba(248,250,252,0.36) 100%);
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Dynamic Per-League Background Layer (Cross-fades smoothly on league switch) -->
+  <div class="page-action-bg" aria-hidden="true">
+    <img id="bg-15751" src="/backgrounds/bg-premier.jpg" alt="" style="opacity:0;" />
+    <img id="bg-15752" src="/backgrounds/bg-leumit-a.jpg" alt="" style="opacity:0.95;" />
+    <img id="bg-15753" src="/backgrounds/bg-leumit-b.jpg" alt="" style="opacity:0;" />
+  </div>
+
+  <!-- Elegant Sticky Federation Header + Interactive Results Ticker -->
+  <header class="sticky top-0 z-40 shadow-lg">
+    <div class="fed-header-bg text-white court-pattern">
+      <div class="max-w-6xl mx-auto px-3.5 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <button id="brandResetBtn" class="flex items-center gap-3 text-right min-w-0 group">
+          <div class="w-10 h-10 rounded-xl bg-white text-[#0038b8] flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition">
+            <svg viewBox="0 0 36 36" class="w-6 h-6" fill="none" aria-hidden="true">
+              <rect x="3" y="5" width="30" height="2.8" rx="1.4" fill="#0038b8"/>
+              <rect x="3" y="28.2" width="30" height="2.8" rx="1.4" fill="#0038b8"/>
+              <circle cx="18" cy="18" r="7.5" stroke="#0038b8" stroke-width="2.4"/>
+              <path d="M12 18h12M18 10.5v15" stroke="#1d5bf2" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div id="brandMainTitle" class="font-black text-base sm:text-lg tracking-tight leading-tight truncate">כדורסל גלגלים ישראל</div>
+            <div id="brandSubTitle" class="text-[11px] text-white/85 truncate">פורטל הליגות · ישראל · ספרד · איטליה · גרמניה</div>
+          </div>
+        </button>
+
+        <!-- Quick Global Search (Desktop) + Loglig Link -->
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="relative hidden md:block">
+            <input id="globalQuickSearch" type="text" placeholder="חיפוש מהיר לקבוצה..." class="w-48 lg:w-56 bg-white/12 hover:bg-white/18 focus:bg-white focus:text-slate-900 text-white placeholder-blue-100/80 focus:placeholder-slate-400 text-xs font-semibold rounded-full pr-8 pl-3 py-1.5 border border-white/25 outline-none transition" />
+            <i data-lucide="search" class="w-3.5 h-3.5 text-blue-100 absolute right-2.5 top-2 pointer-events-none"></i>
+            <div id="globalSearchDropdown" class="hidden absolute top-10 right-0 w-72 bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-200 overflow-hidden z-50"></div>
+          </div>
+          <a id="headerLogligLink" href="https://loglig.com:2053/LeagueTable/Index?id=15752&seasonId=1795&union=31" target="_blank" rel="noopener noreferrer" class="text-[11px] sm:text-xs font-bold bg-white/15 hover:bg-white/25 border border-white/30 px-3 py-1.5 rounded-full transition">Loglig ↗</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- National Flag Accent Ribbon -->
+    <div class="flag-ribbon"></div>
+
+    <!-- Country Zone Switcher (🇮🇱 Israel · 🇪🇸 Spain · 🇮🇹 Italy · 🇩🇪 Germany) -->
+    <div class="bg-white/95 backdrop-blur-md border-b border-slate-200">
+      <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+        <div class="grid grid-cols-4 sm:inline-flex gap-1.5 w-full sm:w-auto" id="countryZoneBar">
+          <button data-country="IL" class="country-btn flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-xs font-black border-2 transition shrink-0">
+            <span>🇮🇱</span><span>ישראל</span>
+          </button>
+          <button data-country="ES" class="country-btn flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-xs font-black border-2 transition shrink-0">
+            <span>🇪🇸</span><span>ספרד</span>
+          </button>
+          <button data-country="IT" class="country-btn flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-xs font-black border-2 transition shrink-0">
+            <span>🇮🇹</span><span>איטליה</span>
+          </button>
+          <button data-country="DE" class="country-btn flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-xs font-black border-2 transition shrink-0">
+            <span>🇩🇪</span><span>גרמניה</span>
+          </button>
+        </div>
+        <span id="countrySourceBadge" class="hidden md:inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 shrink-0"></span>
+      </div>
+    </div>
+
+    <!-- Live Interactive Broadcast Ticker Strip -->
+    <div class="bg-[#071026] text-white border-b border-blue-500/30">
+      <div class="max-w-6xl mx-auto px-3 sm:px-6 py-1.5 flex items-center gap-2.5">
+        <span class="shrink-0 inline-flex items-center gap-1.5 text-[10px] font-black bg-[#1d5bf2] text-white px-2 py-0.5 rounded uppercase tracking-wide">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
+          תוצאות אחרונות
+        </span>
+        <div id="broadcastTicker" class="flex items-center gap-2 overflow-x-auto no-scrollbar text-[11px]"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
+
+    <!-- COMPETITION HEADER + FEATURED LEAGUE CARDS + SPOTLIGHT -->
+    <div id="compHeaderSection" class="space-y-4">
+
+      <!-- League Selector Cards (Israel: 3 leagues; Europe: Country Hero Card + Israeli Players Strip) -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5" id="leagueCardsGrid"></div>
+      <div id="euroIsraeliPlayersBar" class="hidden"></div>
+
+      <!-- Dynamic League Spotlight Strip (Auto-computed from real Loglig data!) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3" id="leagueSpotlightStrip"></div>
+
+      <!-- Navigation Bar (4 Dynamic Views: Calendario / Clasificación / Equipos / Comparar) -->
+      <div class="bg-white/95 backdrop-blur border border-slate-200/90 rounded-2xl p-2 sm:p-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 px-1">
+          <span class="text-[11px] font-black px-2.5 py-1 rounded-full bg-[#0038b8]/10 text-[#0038b8] border border-[#0038b8]/20" id="activeLeaguePill">ליגה לאומית א׳</span>
+          <span class="text-xs font-bold text-slate-500">שלב 1 · עונת 2026/27</span>
+        </div>
+        <div id="mainTabsBar" class="grid grid-cols-5 sm:inline-flex gap-1 bg-slate-100 p-1 rounded-xl">
+          <button data-main-tab="calendario" class="main-tab-btn px-1.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition">לוח</button>
+          <button data-main-tab="clasificacion" class="main-tab-btn px-1.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition">טבלה</button>
+          <button id="tabBtnCopa" data-main-tab="copa" class="main-tab-btn px-1.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition">🏆 גביע</button>
+          <button data-main-tab="equipos" class="main-tab-btn px-1.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition">קבוצות</button>
+          <button data-main-tab="comparar" class="main-tab-btn px-1.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition">השוואה</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW A: CALENDARIO -->
+    <section id="view-calendario" class="space-y-4 anim-in">
+      <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl p-3.5 shadow-sm space-y-3">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="roundCarousel"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2.5 border-t border-slate-100 items-center">
+          <div class="sm:col-span-4">
+            <select id="filterTeamSelect" class="w-full bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 transition"></select>
+          </div>
+          <div class="sm:col-span-4">
+            <select id="filterVenueSelect" class="w-full bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 transition"></select>
+          </div>
+          <div class="sm:col-span-4 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                <input id="togglePastGames" type="checkbox" checked class="accent-[#0038b8] w-4 h-4 rounded" />
+                <span>כולל שהסתיימו</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700 cursor-pointer select-none">
+                <input id="toggleVideoOnly" type="checkbox" class="accent-rose-600 w-4 h-4 rounded" />
+                <span>▶ עם שידור בלבד</span>
+              </label>
+            </div>
+            <span id="matchCounterBadge" class="text-xs font-black text-[#0038b8] bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full tabular-nums shrink-0">0</span>
+          </div>
+        </div>
+        <div id="activeFiltersBar" class="hidden flex flex-wrap items-center gap-1.5 pt-1 text-xs"></div>
+      </div>
+
+      <div id="calendarMatchesContainer" class="space-y-5"></div>
+    </section>
+
+    <!-- VIEW B: CLASIFICACIÓN (11-COLUMN SORTABLE + FORM DOTS + VISUAL BAR) -->
+    <section id="view-clasificacion" class="hidden space-y-4 anim-in">
+      <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-l from-slate-50 to-white">
+          <div>
+            <h2 class="font-black text-base text-slate-900" id="standingsTitle">טבלת דירוג</h2>
+            <p class="text-[11px] text-slate-500">לחץ על כותרת עמודה למיון דינמי, או על שורת קבוצה לפתיחת עמוד הקבוצה המלא</p>
+          </div>
+          <a id="standingsLogligBtn" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-full transition">טבלה ב-Loglig ↗</a>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-600 select-none">
+                <th class="py-3 px-2 text-center">#</th>
+                <th class="py-3 px-2 min-w-[145px]">קבוצה</th>
+                <th data-sort="pts" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">נק׳</th>
+                <th data-sort="gp" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">מש׳</th>
+                <th data-sort="w" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">נצ׳</th>
+                <th data-sort="winPct" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">נצ׳%</th>
+                <th data-sort="l" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">הפ׳</th>
+                <th data-sort="tech" class="sort-th hidden md:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">טכני</th>
+                <th data-sort="pf" class="sort-th hidden sm:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">זכות</th>
+                <th data-sort="pa" class="sort-th hidden sm:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">חובה</th>
+                <th data-sort="diff" class="sort-th cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">הפרש</th>
+                <th data-sort="ppg" class="sort-th hidden lg:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">ז׳ למש׳</th>
+                <th data-sort="papg" class="sort-th hidden lg:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">ח׳ למש׳</th>
+                <th class="hidden xl:table-cell py-3 px-2 text-center">רצף</th>
+              </tr>
+            </thead>
+            <tbody id="standingsTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW C: EQUIPOS -->
+    <section id="view-equipos" class="hidden space-y-4 anim-in">
+      <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="relative flex-1 max-w-md">
+          <input id="teamGridSearch" type="text" placeholder="חיפוש קבוצה לפי שם..." class="w-full bg-slate-50 border border-slate-200 rounded-xl pr-9 pl-3 py-2 text-xs font-bold text-slate-800" />
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-2.5"></i>
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+          <input id="showAllLeaguesTeams" type="checkbox" class="accent-[#0038b8] w-4 h-4" />
+          <span>הצג את כל 56 הקבוצות (ישראל, ספרד, איטליה וגרמניה)</span>
+        </label>
+      </div>
+      <div id="teamsGridContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- VIEW D: HEAD-TO-HEAD TEAM COMPARISON (השוואת קבוצות אינטראקטיבית) -->
+    <section id="view-comparar" class="hidden space-y-4 anim-in">
+      <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-black text-base text-slate-900">השוואת קבוצות ראש-בראש</h2>
+            <p class="text-xs text-slate-500">בחר שתי קבוצות בליגה להשוואה מיידית של ממוצעים, הפרשים ומפגש ישיר בעונה</p>
+          </div>
+          <button id="swapCompareBtn" class="text-xs font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-full transition">⇄ החלף צדדים</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <select id="compareTeamA" class="w-full bg-slate-50 border-2 border-[#0038b8]/30 rounded-xl px-3.5 py-2.5 text-sm font-extrabold text-slate-900"></select>
+          <select id="compareTeamB" class="w-full bg-slate-50 border-2 border-rose-500/30 rounded-xl px-3.5 py-2.5 text-sm font-extrabold text-slate-900"></select>
+        </div>
+        <div id="compareResultPanel" class="space-y-4 pt-2"></div>
+      </div>
+    </section>
+
+    <!-- VIEW E: COPA / STATE CUP BRACKET (גביע המדינה) -->
+    <section id="view-copa" class="hidden space-y-4 anim-in">
+      <div id="copaHeaderBanner"></div>
+      <!-- Mobile-friendly Stage Selector (shown < md) -->
+      <div id="copaMobileTabs" class="md:hidden grid grid-cols-4 gap-1 bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-1 shadow-sm text-[11px]">
+        <button data-copa-stage="prelims" class="copa-stage-btn py-2 rounded-lg font-extrabold transition">מוקדמות</button>
+        <button data-copa-stage="quarters" class="copa-stage-btn py-2 rounded-lg font-extrabold transition">רבע גמר</button>
+        <button data-copa-stage="semis" class="copa-stage-btn py-2 rounded-lg font-extrabold transition">חצי גמר</button>
+        <button data-copa-stage="final" class="copa-stage-btn py-2 rounded-lg font-extrabold transition">גמר</button>
+      </div>
+      <!-- Mobile Vertical Cards View (< md) -->
+      <div id="copaMobileContainer" class="md:hidden space-y-3"></div>
+      <!-- Desktop Full Horizontal RTL Bracket (md+) -->
+      <div class="hidden md:block bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl p-5 shadow-sm overflow-x-auto">
+        <div id="copaBracketContainer" class="min-w-[860px]"></div>
+      </div>
+    </section>
+
+    <!-- DETAIL VIEW 1: MATCH CENTER -->
+    <section id="view-match" class="hidden space-y-5 anim-in">
+      <button id="backFromMatchBtn" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-700 hover:text-[#0038b8] bg-white/95 backdrop-blur-[2px] border border-slate-200 px-4 py-2 rounded-full shadow-sm transition">
+        <span>→ חזרה לליגה</span>
+      </button>
+      <div id="matchHeroCard"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex items-center gap-1 bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-1 shadow-sm">
+          <button data-match-sub="resumen" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">סיכום ומהלך</button>
+          <button data-match-sub="video" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">▶ שידור / צפייה</button>
+          <button data-match-sub="estadisticas" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">טופס וסטטיסטיקה</button>
+        </div>
+        <div id="matchChartModeToggle" class="inline-flex items-center gap-1 bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-1 shadow-sm text-xs">
+          <button data-chart-mode="lead" class="chart-mode-btn px-3 py-1 rounded-lg font-extrabold transition">גרף יתרון</button>
+          <button data-chart-mode="quarters" class="chart-mode-btn px-3 py-1 rounded-lg font-extrabold transition">השוואת רבעים</button>
+        </div>
+      </div>
+
+      <div id="matchSubResumen" class="space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="matchKeysGrid"></div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+          <h3 class="font-black text-sm text-slate-900 mb-1" id="matchChartTitle">יתרון במגרש לאורך המשחק</h3>
+          <p class="text-[11px] text-slate-500 mb-3" id="matchChartSub">מבוסס על תוצאות הרבעים המאומתות מ-Loglig</p>
+          <div class="relative h-64"><canvas id="matchLeadChart"></canvas></div>
+        </div>
+      </div>
+
+      <div id="matchSubVideo" class="hidden bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4"></div>
+
+      <div id="matchSubEstadisticas" class="hidden bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5">
+        <div class="flex items-center gap-2 text-slate-900 font-black text-sm">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-[#0038b8]"></i>
+          <span>סטטיסטיקת שחקנים ומהלך-אחר-מהלך</span>
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed">באתר Loglig לא מפורסם טופס קלעים אישי עבור משחק זה, ולכן טבלת השחקנים נשארת ריקה (ללא נתוני דמו). כל תוצאות הרבעים והמדדים הקבוצתיים מאומתים אחד לאחד מול Loglig.</p>
+      </div>
+    </section>
+
+    <!-- DETAIL VIEW 2: TEAM PROFILE -->
+    <section id="view-team" class="hidden space-y-5 anim-in">
+      <div class="flex items-center justify-between gap-2">
+        <button id="backFromTeamBtn" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-700 hover:text-[#0038b8] bg-white/95 backdrop-blur-[2px] border border-slate-200 px-4 py-2 rounded-full shadow-sm transition">
+          <span>→ חזרה לליגה</span>
+        </button>
+        <button id="compareThisTeamBtn" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3.5 py-2 rounded-full transition">
+          <span>⇄ השווה מול קבוצה אחרת</span>
+        </button>
+      </div>
+      <div id="teamHeroCard"></div>
+      <div id="teamCupBanner"></div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="teamSeasonCards"></div>
+      <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <h3 class="font-black text-sm text-slate-900 mb-1">משחק אחר משחק (הפרש נקודות)</h3>
+        <p class="text-[11px] text-slate-500 mb-3">לחץ על כל תוצאה למטה לפתיחת מרכז המשחק המלא</p>
+        <div class="relative h-56"><canvas id="teamGameDiffChart"></canvas></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" id="teamMatchesSplit"></div>
+    </section>
+
+  </main>
+
+
+  <!-- Quick Add Broadcast Link Modal -->
+  <div id="videoLinkModal" class="fixed inset-0 z-50 hidden bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-base text-slate-900">הוספת קישור שידור / צפייה</h3>
+        <button id="closeVideoModalBtn" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">✕</button>
+      </div>
+      <div id="videoModalMatchLabel" class="text-xs font-bold text-[#0038b8] bg-blue-50 border border-blue-200 rounded-lg px-3 py-2"></div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">קישור ישיר לשידור (YouTube / Sporteurope.TV / Drive)</label>
+          <input id="videoUrlInput" type="url" placeholder="https://www.youtube.com/watch?v=..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900" dir="ltr" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">קוד ניהול (קוד הדמו: ADMIN26)</label>
+          <input id="videoAdminCodeInput" type="password" placeholder="ADMIN26" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900" dir="ltr" />
+        </div>
+        <div id="videoModalErr" class="hidden text-xs font-bold text-rose-600"></div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="cancelVideoModalBtn" class="px-4 py-2 text-xs font-bold text-slate-600">ביטול</button>
+        <button id="saveVideoLinkBtn" class="px-4 py-2 rounded-xl text-xs font-black bg-[#0038b8] hover:bg-blue-700 text-white shadow">שמור קישור</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="border-t border-slate-200 bg-white py-4 px-4 text-center text-xs text-slate-500">
+    פורטל תחרויות כדורסל בכיסאות גלגלים ישראל · נתוני אמת מ-Loglig (עונת 2026/27 · ליגת העל, לאומית א׳ ולאומית ב׳)
+  </footer>
+
+  <script>
+    const LEAGUES = {
+      '15751': {
+        id: '15751',
+        name: 'ליגת העל',
+        seasonId: '1795',
+        synced: true,
+        partialStandings: false,
+        lastSync: '30/11/2026',
+        tableUrl: 'https://loglig.com:2053/LeagueTable/Index?id=15751&seasonId=1795&union=31',
+        scheduleUrl: 'https://loglig.com:2053/LeagueTable/Schedules/15751?seasonId=1795',
+        standings: [
+          { id: 's_ilan', name: 'אילן ספיבק רמת גן', gp: 4, w: 4, l: 0, tech: 0, pf: 269, pa: 105, pts: 8 },
+          { id: 's_sharks', name: 'כרישי חדרה', gp: 4, w: 3, l: 1, tech: 0, pf: 272, pa: 227, pts: 7 },
+          { id: 's_tlv', name: 'בית הלוחם תל-אביב', gp: 3, w: 3, l: 0, tech: 0, pf: 211, pa: 155, pts: 6 },
+          { id: 's_lions', name: 'אריות חיפה', gp: 4, w: 2, l: 2, tech: 0, pf: 254, pa: 242, pts: 6 },
+          { id: 's_majd', name: 'מג׳ד אל כרום', gp: 2, w: 1, l: 1, tech: 0, pf: 103, pa: 132, pts: 3 },
+          { id: 's_erez', name: 'ארז ספיבק ר״ג', gp: 3, w: 0, l: 3, tech: 0, pf: 95, pa: 229, pts: 3 },
+          { id: 's_idf', name: 'צה״ל תל אביב', gp: 2, w: 0, l: 2, tech: 0, pf: 120, pa: 137, pts: 2 },
+          { id: 's_hezi', name: 'חזי ראשל״צ', gp: 2, w: 0, l: 2, tech: 0, pf: 99, pa: 161, pts: 2 },
+          { id: 's_hosen', name: 'חוסן ב״ש', gp: 2, w: 0, l: 1, tech: 1, pf: 60, pa: 95, pts: 1 }
+        ],
+        results: [
+          { id: 'p1', date: '24/11/2026', time: '20:15', home: 'אילן ספיבק רמת גן', away: 'מג׳ד אל כרום', homeScore: 92, awayScore: 39, venue: 'ספיבק רמת גן - רוקח 123 רמת גן', source: "Loglig · מאומת", qHome: [20, 22, 28, 22], qAway: [10, 12, 4, 13] },
+          { id: 'p2', date: '24/11/2026', time: '19:15', home: 'כרישי חדרה', away: 'חזי ראשל״צ', homeScore: 74, awayScore: 49, venue: 'עין הים חדרה', source: "Loglig · מאומת", qHome: [18, 20, 19, 17], qAway: [11, 18, 10, 10] },
+          { id: 'p3', date: '22/11/2026', time: '20:30', home: 'חוסן ב״ש', away: 'אריות חיפה', homeScore: 60, awayScore: 75, venue: 'חוסן באר שבע - תיכון רגר', source: "Loglig · מאומת", qHome: [15, 6, 23, 16], qAway: [12, 16, 20, 27] },
+          { id: 'p4', date: '22/11/2026', time: '19:30', home: 'חזי ראשל״צ', away: 'בית הלוחם תל-אביב', homeScore: 50, awayScore: 87, venue: 'ראשון לציון - אבני החושן 1', source: "Loglig · מאומת", qHome: [16, 6, 13, 15], qAway: [12, 26, 29, 20] },
+          { id: 'p5', date: '17/11/2026', time: '20:15', home: 'בית הלוחם תל-אביב', away: 'כרישי חדרה', homeScore: 62, awayScore: 47, venue: 'ביה״ל תל אביב שמואל ברקאי 49', source: "Loglig · מאומת", qHome: [11, 14, 10, 27], qAway: [10, 11, 16, 10] },
+          { id: 'p6', date: '17/11/2026', time: '18:30', home: 'אריות חיפה', away: 'ארז ספיבק ר״ג', homeScore: 75, awayScore: 39, venue: 'ביה״ל חיפה - דרך צרפת 101 חיפה', source: "Loglig · מאומת", qHome: [29, 14, 16, 16], qAway: [7, 6, 14, 12] },
+          { id: 'p7', date: '10/11/2026', time: '18:30', home: 'אריות חיפה', away: 'אילן ספיבק רמת גן', homeScore: 50, awayScore: 67, venue: 'ביה״ל חיפה - דרך צרפת 101 חיפה', source: "Loglig · מאומת", qHome: [8, 17, 12, 13], qAway: [12, 20, 16, 19] },
+          { id: 'p8', date: '10/11/2026', time: '19:30', home: 'כרישי חדרה', away: 'צה״ל תל אביב', homeScore: 75, awayScore: 62, venue: 'עין הים חדרה', source: "Loglig · מאומת", qHome: [22, 9, 20, 24], qAway: [16, 12, 12, 22] },
+          { id: 'p9', date: '10/11/2026', time: '19:00', home: 'ארז ספיבק ר״ג', away: 'מג׳ד אל כרום', homeScore: 40, awayScore: 64, venue: 'ספיבק רמת גן - רוקח 123 רמת גן', source: "Loglig · מאומת", qHome: [15, 6, 10, 9], qAway: [16, 18, 15, 15] },
+          { id: 'p10', date: '08/11/2026', time: '20:00', home: 'חוסן ב״ש', away: 'אילן ספיבק רמת גן', homeScore: 0, awayScore: 20, venue: 'חוסן באר שבע', source: "Loglig · טכני (אין פירוט רבעים)", qHome: null, qAway: null },
+          { id: 'p11', date: '03/11/2026', time: '20:00', home: 'אילן ספיבק רמת גן', away: 'ארז ספיבק ר״ג', homeScore: 90, awayScore: 16, venue: 'ספיבק רמת גן - רוקח 123 רמת גן', source: "Loglig · מאומת", qHome: [27, 17, 20, 26], qAway: [6, 2, 4, 4] },
+          { id: 'p12', date: '03/11/2026', time: '19:30', home: 'צה״ל תל אביב', away: 'בית הלוחם תל-אביב', homeScore: 58, awayScore: 62, venue: 'ביה״ל תל אביב שמואל ברקאי 49', source: "Loglig · מאומת", qHome: [14, 10, 17, 17], qAway: [16, 16, 13, 17] },
+          { id: 'p13', date: '03/11/2026', time: '18:30', home: 'אריות חיפה', away: 'כרישי חדרה', homeScore: 54, awayScore: 76, venue: 'ביה״ל חיפה - דרך צרפת 101 חיפה', source: "Loglig · מאומת", qHome: [22, 8, 10, 14], qAway: [23, 23, 15, 15] }
+        ],
+        upcoming: [
+          { date: '01/12/2026', time: '18:30', home: 'בית הלוחם תל-אביב', away: 'ארז ספיבק ר״ג', venue: 'ביה״ל תל אביב שמואל ברקאי 49' },
+          { date: '01/12/2026', time: '20:15', home: 'צה״ל תל אביב', away: 'חוסן ב״ש', venue: 'ביה״ל תל אביב שמואל ברקאי 49' },
+          { date: '02/12/2026', time: '20:30', home: 'מג׳ד אל כרום', away: 'חזי ראשל״צ', venue: 'מג׳ד אל כרום' },
+          { date: '06/12/2026', time: '19:15', home: 'צה״ל תל אביב', away: 'חזי ראשל״צ', venue: 'ביה״ל תל אביב שמואל ברקאי 49' },
+          { date: '06/12/2026', time: '20:30', home: 'חוסן ב״ש', away: 'בית הלוחם תל-אביב', venue: 'חוסן באר שבע - תיכון רגר' },
+          { date: '08/12/2026', time: '18:30', home: 'אילן ספיבק רמת גן', away: 'צה״ל תל אביב', venue: 'ספיבק רמת גן - רוקח 123' },
+          { date: '08/12/2026', time: '20:15', home: 'ארז ספיבק ר״ג', away: 'כרישי חדרה', venue: 'ספיבק רמת גן - רוקח 123' },
+          { date: '09/12/2026', time: '20:30', home: 'מג׳ד אל כרום', away: 'אריות חיפה', venue: 'מג׳ד אל כרום' },
+          { date: '13/12/2026', time: '21:00', home: 'חזי ראשל״צ', away: 'אריות חיפה', venue: 'ראשון לציון - אבני החושן 1' },
+          { date: '27/12/2026', time: '19:30', home: 'ארז ספיבק ר״ג', away: 'צה״ל תל אביב', venue: 'ספיבק רמת גן - רוקח 123' },
+          { date: '06/01/2027', time: '20:00', home: 'חוסן ב״ש', away: 'מג׳ד אל כרום', venue: 'חוסן באר שבע - תיכון רגר' }
+        ]
+      },
+      '15752': {
+        id: '15752',
+        name: 'ליגה לאומית א׳',
+        seasonId: '1795',
+        synced: true,
+        partialStandings: false,
+        lastSync: '30/11/2026',
+        tableUrl: 'https://www.loglig.com:2053/LeagueTable/Index?id=15752&seasonid=1795&union=31',
+        scheduleUrl: 'https://www.loglig.com:2053/LeagueTable/Schedules/15752?seasonId=1795',
+        standings: [
+          { id: 'u23', name: '(עתודה) אלון ספיבק ר״ג', gp: 5, w: 5, l: 0, pf: 275, pa: 216, pts: 10 },
+          { id: 'ihf', name: 'אילן חיפה', gp: 5, w: 3, l: 2, pf: 239, pa: 242, pts: 8 },
+          { id: 'yng', name: 'צעירים לאומית א', gp: 4, w: 3, l: 1, pf: 196, pa: 137, pts: 7 },
+          { id: 'tlv', name: 'ביה״ל תל אביב א', gp: 4, w: 3, l: 1, pf: 219, pa: 189, pts: 7 },
+          { id: 'adi', name: 'עדי נגב - נחלת ערן', gp: 4, w: 3, l: 1, pf: 214, pa: 201, pts: 7 },
+          { id: 'arv', name: 'ערבה ספיבק ר״ג', gp: 4, w: 1, l: 3, pf: 210, pa: 217, pts: 5 },
+          { id: 'jer', name: 'בית הלוחם ירושלים', gp: 4, w: 1, l: 3, pf: 188, pa: 221, pts: 5 },
+          { id: 'bhf', name: 'בית הלוחם חיפה', gp: 4, w: 1, l: 3, pf: 165, pa: 200, pts: 5 },
+          { id: 'kbl', name: 'כאבול', gp: 4, w: 1, l: 3, pf: 159, pa: 214, pts: 5 },
+          { id: 'idf', name: 'צה״ל ת״א -א', gp: 4, w: 0, l: 4, pf: 163, pa: 191, pts: 4 }
+        ],
+        results: [{"id": "a10", "round": 2, "date": "29/11/2026", "time": "20:15", "home": "בית הלוחם ירושלים", "away": "צעירים לאומית א", "homeScore": 55, "awayScore": 54, "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים", "source": "Loglig · מאומת", "qHome": [10, 14, 12, 19], "qAway": [15, 14, 12, 13]}, {"id": "a21", "round": 5, "date": "29/11/2026", "time": "20:00", "home": "אילן חיפה", "away": "(עתודה) אלון ספיבק ר״ג", "homeScore": 46, "awayScore": 56, "venue": "אילן חיפה-גורדוניה 7 קרית חיים", "source": "Loglig · מאומת", "qHome": [12, 13, 11, 10], "qAway": [12, 14, 20, 10]}, {"id": "a20", "round": 4, "date": "26/11/2026", "time": "18:00", "home": "בית הלוחם חיפה", "away": "כאבול", "homeScore": 52, "awayScore": 44, "venue": "ביה\"ל חיפה- דרך צרפת 101 חיפה", "source": "Loglig · מאומת", "qHome": [10, 13, 13, 16], "qAway": [14, 10, 9, 11]}, {"id": "a19", "round": 4, "date": "25/11/2026", "time": "20:15", "home": "ביה״ל תל אביב א", "away": "אילן חיפה", "homeScore": 63, "awayScore": 44, "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב", "source": "Loglig · מאומת", "qHome": [10, 20, 15, 18], "qAway": [12, 9, 15, 8]}, {"id": "a18", "round": 4, "date": "25/11/2026", "time": "18:30", "home": "צה״ל ת״א -א", "away": "צעירים לאומית א", "homeScore": 39, "awayScore": 43, "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב", "source": "Loglig · מאומת", "qHome": [4, 13, 10, 12], "qAway": [10, 11, 9, 13]}, {"id": "a17", "round": 4, "date": "22/11/2026", "time": "19:00", "home": "ערבה ספיבק ר״ג", "away": "עדי נגב - נחלת ערן", "homeScore": 69, "awayScore": 54, "venue": "ספיבק רמת גן-רוקח 123 רמת גן", "source": "Loglig · מאומת", "qHome": [15, 25, 14, 15], "qAway": [14, 10, 15, 15]}, {"id": "a15", "round": 3, "date": "18/11/2026", "time": "21:15", "home": "כאבול", "away": "בית הלוחם ירושלים", "homeScore": 60, "awayScore": 58, "venue": "כאבול", "source": "Loglig · מאומת", "qHome": [12, 18, 19, 11], "qAway": [12, 16, 14, 16]}, {"id": "a14", "round": 3, "date": "18/11/2026", "time": "20:15", "home": "צעירים לאומית א", "away": "בית הלוחם חיפה", "homeScore": 47, "awayScore": 22, "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב", "source": "Loglig · מאומת", "qHome": [6, 19, 8, 14], "qAway": [4, 5, 9, 4]}, {"id": "a13", "round": 3, "date": "18/11/2026", "time": "18:30", "home": "ביה״ל תל אביב א", "away": "(עתודה) אלון ספיבק ר״ג", "homeScore": 52, "awayScore": 53, "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב", "source": "Loglig · מאומת", "qHome": [6, 19, 14, 13], "qAway": [14, 18, 10, 11]}, {"id": "a12", "round": 3, "date": "17/11/2026", "time": "19:00", "home": "עדי נגב - נחלת ערן", "away": "צה״ל ת״א -א", "homeScore": 55, "awayScore": 54, "venue": "עדי נגב - נחלת ערן", "source": "Loglig · מאומת", "qHome": [8, 15, 15, 17], "qAway": [12, 13, 10, 19]}, {"id": "a11", "round": 3, "date": "15/11/2026", "time": "20:00", "home": "אילן חיפה", "away": "ערבה ספיבק ר״ג", "homeScore": 51, "awayScore": 45, "venue": "אילן חיפה-גורדוניה 7 קרית חיים", "source": "Loglig · מאומת", "qHome": [12, 10, 13, 16], "qAway": [12, 12, 10, 11]}, {"id": "a8", "round": 2, "date": "12/11/2026", "time": "19:00", "home": "(עתודה) אלון ספיבק ר״ג", "away": "כאבול", "homeScore": 52, "awayScore": 34, "venue": "ספיבק רמת גן-רוקח 123 רמת גן", "source": "Loglig · מאומת", "qHome": [22, 16, 9, 5], "qAway": [2, 9, 5, 18]}, {"id": "a9", "round": 2, "date": "12/11/2026", "time": "19:00", "home": "בית הלוחם חיפה", "away": "עדי נגב - נחלת ערן", "homeScore": 43, "awayScore": 57, "venue": "ביה\"ל חיפה- דרך צרפת 101 חיפה", "source": "Loglig · מאומת", "qHome": [15, 12, 6, 10], "qAway": [10, 14, 18, 15]}, {"id": "a7", "round": 2, "date": "11/11/2026", "time": "19:00", "home": "צה״ל ת״א -א", "away": "אילן חיפה", "homeScore": 30, "awayScore": 46, "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב", "source": "Loglig · מאומת", "qHome": [12, 0, 12, 6], "qAway": [14, 13, 5, 14]}, {"id": "a16", "round": 4, "date": "09/11/2026", "time": "21:00", "home": "(עתודה) אלון ספיבק ר״ג", "away": "בית הלוחם ירושלים", "homeScore": 59, "awayScore": 40, "venue": "ספיבק רמת גן-רוקח 123 רמת גן", "source": "Loglig · מאומת", "qHome": [15, 17, 9, 18], "qAway": [11, 12, 10, 7]}, {"id": "a5", "round": 1, "date": "09/11/2026", "time": "18:15", "home": "ביה״ל תל אביב א", "away": "צה״ל ת״א -א", "homeScore": 47, "awayScore": 40, "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב", "source": "Loglig · מאומת", "qHome": [10, 12, 11, 14], "qAway": [14, 10, 8, 8]}, {"id": "a6", "round": 2, "date": "08/11/2026", "time": "20:00", "home": "ערבה ספיבק ר״ג", "away": "ביה״ל תל אביב א", "homeScore": 52, "awayScore": 57, "venue": "ספיבק רמת גן-רוקח 123 רמת גן", "source": "Loglig · מאומת", "qHome": [8, 6, 15, 23], "qAway": [13, 16, 14, 14]}, {"id": "a4", "round": 1, "date": "05/11/2026", "time": "20:00", "home": "אילן חיפה", "away": "בית הלוחם חיפה", "homeScore": 52, "awayScore": 48, "venue": "אילן חיפה-גורדוניה 7 קרית חיים", "source": "Loglig · מאומת", "qHome": [12, 15, 7, 18], "qAway": [9, 8, 18, 13]}, {"id": "a3", "round": 1, "date": "04/11/2026", "time": "18:30", "home": "צעירים לאומית א", "away": "כאבול", "homeScore": 52, "awayScore": 21, "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב", "source": "Loglig · מאומת", "qHome": [17, 10, 7, 18], "qAway": [0, 9, 5, 7]}, {"id": "a2", "round": 1, "date": "03/11/2026", "time": "20:00", "home": "עדי נגב - נחלת ערן", "away": "בית הלוחם ירושלים", "homeScore": 48, "awayScore": 35, "venue": "עדי נגב - נחלת ערן", "source": "Loglig · מאומת", "qHome": [10, 14, 10, 14], "qAway": [7, 7, 11, 10]}, {"id": "a1", "round": 1, "date": "01/11/2026", "time": "19:00", "home": "ערבה ספיבק ר״ג", "away": "(עתודה) אלון ספיבק ר״ג", "homeScore": 44, "awayScore": 55, "venue": "ספיבק רמת גן-רוקח 123 רמת גן", "source": "Loglig · מאומת", "qHome": [6, 18, 8, 12], "qAway": [10, 15, 11, 19]}],
+        upcoming: [{"round": 5, "date": "01/12/2026", "time": "20:00", "home": "עדי נגב - נחלת ערן", "away": "ביה״ל תל אביב א", "venue": "עדי נגב - נחלת ערן"}, {"round": 5, "date": "01/12/2026", "time": "20:15", "home": "בית הלוחם ירושלים", "away": "בית הלוחם חיפה", "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים"}, {"round": 5, "date": "02/12/2026", "time": "18:30", "home": "צעירים לאומית א", "away": "ערבה ספיבק ר״ג", "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב"}, {"round": 6, "date": "06/12/2026", "time": "19:00", "home": "ערבה ספיבק ר״ג", "away": "כאבול", "venue": "ספיבק רמת גן-רוקח 123 רמת גן"}, {"round": 6, "date": "06/12/2026", "time": "20:45", "home": "(עתודה) אלון ספיבק ר״ג", "away": "בית הלוחם חיפה", "venue": "ספיבק רמת גן-רוקח 123 רמת גן"}, {"round": 6, "date": "09/12/2026", "time": "18:30", "home": "ביה״ל תל אביב א", "away": "צעירים לאומית א", "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב"}, {"round": 6, "date": "09/12/2026", "time": "20:15", "home": "צה״ל ת״א -א", "away": "בית הלוחם ירושלים", "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב"}, {"round": 6, "date": "10/12/2026", "time": "20:00", "home": "אילן חיפה", "away": "עדי נגב - נחלת ערן", "venue": "אילן חיפה-גורדוניה 7 קרית חיים"}, {"round": 7, "date": "13/12/2026", "time": "19:00", "home": "עדי נגב - נחלת ערן", "away": "(עתודה) אלון ספיבק ר״ג", "venue": "עדי נגב - נחלת ערן"}, {"round": 7, "date": "15/12/2026", "time": "20:15", "home": "בית הלוחם ירושלים", "away": "ערבה ספיבק ר״ג", "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים"}, {"round": 7, "date": "16/12/2026", "time": "21:15", "home": "כאבול", "away": "ביה״ל תל אביב א", "venue": "כאבול"}, {"round": 7, "date": "17/12/2026", "time": "18:00", "home": "בית הלוחם חיפה", "away": "צה״ל ת״א -א", "venue": "ביה\"ל חיפה- דרך צרפת 101 חיפה"}, {"round": 8, "date": "20/12/2026", "time": "19:00", "home": "ערבה ספיבק ר״ג", "away": "בית הלוחם חיפה", "venue": "ספיבק רמת גן-רוקח 123 רמת גן"}, {"round": 8, "date": "20/12/2026", "time": "20:00", "home": "אילן חיפה", "away": "כאבול", "venue": "אילן חיפה-גורדוניה 7 קרית חיים"}, {"round": 5, "date": "22/12/2026", "time": "20:30", "home": "כאבול", "away": "צה״ל ת״א -א", "venue": "כאבול"}, {"round": 7, "date": "23/12/2026", "time": "18:30", "home": "צעירים לאומית א", "away": "אילן חיפה", "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב"}, {"round": 8, "date": "23/12/2026", "time": "20:15", "home": "ביה״ל תל אביב א", "away": "בית הלוחם ירושלים", "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב"}, {"round": 8, "date": "24/12/2026", "time": "19:00", "home": "עדי נגב - נחלת ערן", "away": "צעירים לאומית א", "venue": "עדי נגב - נחלת ערן"}, {"round": 8, "date": "24/12/2026", "time": "20:00", "home": "(עתודה) אלון ספיבק ר״ג", "away": "צה״ל ת״א -א", "venue": "ספיבק רמת גן-רוקח 123 רמת גן"}, {"round": 9, "date": "27/12/2026", "time": "20:15", "home": "בית הלוחם ירושלים", "away": "אילן חיפה", "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים"}, {"round": 9, "date": "29/12/2026", "time": "20:30", "home": "כאבול", "away": "עדי נגב - נחלת ערן", "venue": "כאבול"}, {"round": 9, "date": "30/12/2026", "time": "18:30", "home": "צה״ל ת״א -א", "away": "ערבה ספיבק ר״ג", "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב"}, {"round": 9, "date": "30/12/2026", "time": "20:15", "home": "צעירים לאומית א", "away": "(עתודה) אלון ספיבק ר״ג", "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב"}, {"round": 9, "date": "31/12/2026", "time": "18:00", "home": "בית הלוחם חיפה", "away": "ביה״ל תל אביב א", "venue": "ביה\"ל חיפה- דרך צרפת 101 חיפה"}]
+      },
+      '15753': {
+        id: '15753',
+        name: 'ליגה לאומית ב׳',
+        seasonId: '1795',
+        synced: true,
+        partialStandings: false,
+        lastSync: '30/11/2026',
+        tableUrl: 'https://loglig.com:2053/LeagueTable/Index?id=15753&seasonId=1795&union=31',
+        scheduleUrl: 'https://loglig.com:2053/LeagueTable/Schedules/15753?seasonId=1795',
+        standings: [
+          { id: 'b_golan', name: 'הגולן- ביה״ל חיפה', gp: 4, w: 4, l: 0, pf: 241, pa: 130, pts: 8 },
+          { id: 'b_shl', name: 'שלום ראשל״צ', gp: 4, w: 4, l: 0, pf: 203, pa: 141, pts: 8 },
+          { id: 'b_bs', name: 'בית הלוחם באר שבע', gp: 5, w: 3, l: 2, pf: 252, pa: 193, pts: 8 },
+          { id: 'b_yng', name: 'צעירים ב ביה״ל ת״א', gp: 4, w: 3, l: 1, pf: 205, pa: 124, pts: 7 },
+          { id: 'b_krm', name: 'כרמיאל', gp: 4, w: 2, l: 2, pf: 174, pa: 190, pts: 6 },
+          { id: 'b_ash', name: 'נשים ביה״ל אשדוד', gp: 5, w: 1, l: 4, pf: 127, pa: 241, pts: 6 },
+          { id: 'b_shm', name: 'ב.הלוחם ים -שומר החומות', gp: 3, w: 2, l: 1, pf: 143, pa: 94, pts: 5 },
+          { id: 'b_jer', name: 'בית הלוחם ירושלים', gp: 4, w: 1, l: 3, pf: 119, pa: 194, pts: 5 },
+          { id: 'b_adi', name: 'עדי נגב - נחלת ערן', gp: 4, w: 0, l: 4, pf: 114, pa: 178, pts: 4 },
+          { id: 'b_hsn', name: 'חוסן באר שבע', gp: 3, w: 0, l: 3, pf: 73, pa: 166, pts: 3 }
+        ],
+        results: [{"id": "b21", "round": 5, "date": "29/11/2026", "time": "18:30", "home": "נשים ביה״ל אשדוד", "away": "בית הלוחם באר שבע", "homeScore": 29, "awayScore": 49, "venue": "ביה\"ל אשדוד", "source": "Loglig · ללא פירוט רבעים", "qHome": null, "qAway": null}, {"id": "b19", "round": 4, "date": "26/11/2026", "time": "19:30", "home": "עדי נגב - נחלת ערן", "away": "שלום ראשל״צ", "homeScore": 29, "awayScore": 53, "venue": "עדי נגב - נחלת ערן", "source": "Loglig · מאומת", "qHome": [10, 6, 5, 8], "qAway": [12, 13, 13, 15]}, {"id": "b18", "round": 4, "date": "25/11/2026", "time": "19:45", "home": "הגולן- ביה״ל חיפה", "away": "נשים ביה״ל אשדוד", "homeScore": 59, "awayScore": 30, "venue": "אולם נטור", "source": "Loglig · מאומת", "qHome": [12, 22, 14, 11], "qAway": [14, 4, 4, 8]}, {"id": "b17", "round": 4, "date": "23/11/2026", "time": "20:30", "home": "בית הלוחם באר שבע", "away": "בית הלוחם ירושלים", "homeScore": 56, "awayScore": 32, "venue": "ביה\"ל באר שבע-בן ציון כרמל 9 באר שבע", "source": "Loglig · Q5 באתר", "qHome": [11, 26, 10, 3, 6], "qAway": [12, 2, 6, 6, 6]}, {"id": "b16", "round": 4, "date": "23/11/2026", "time": "19:30", "home": "כרמיאל", "away": "צעירים ב ביה״ל ת״א", "homeScore": 46, "awayScore": 48, "venue": "אולם ע\"ש רבין רח' חטיבת יפתח 200 כרמיאל", "source": "Loglig · הארכה (Q5)", "qHome": [10, 15, 6, 7, 8], "qAway": [8, 8, 11, 11, 10]}, {"id": "b10", "round": 2, "date": "19/11/2026", "time": "19:00", "home": "חוסן באר שבע", "away": "כרמיאל", "homeScore": 30, "awayScore": 45, "venue": "חוסן באר שבע-תיכון רגר -נפתלי הרץ אימבר", "source": "Loglig · מאומת", "qHome": [6, 4, 8, 12], "qAway": [16, 14, 5, 10]}, {"id": "b15", "round": 3, "date": "19/11/2026", "time": "18:00", "home": "בית הלוחם ירושלים", "away": "הגולן- ביה״ל חיפה", "homeScore": 20, "awayScore": 57, "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים", "source": "Loglig · מאומת", "qHome": [6, 1, 8, 5], "qAway": [10, 21, 13, 13]}, {"id": "b14", "round": 3, "date": "18/11/2026", "time": "19:30", "home": "חוסן באר שבע", "away": "צעירים ב ביה״ל ת״א", "homeScore": 14, "awayScore": 65, "venue": "חוסן באר שבע-תיכון רגר -נפתלי הרץ אימבר", "source": "Loglig · מאומת", "qHome": [2, 8, 0, 4], "qAway": [19, 14, 18, 14]}, {"id": "b13", "round": 3, "date": "16/11/2026", "time": "20:30", "home": "בית הלוחם באר שבע", "away": "כרמיאל", "homeScore": 47, "awayScore": 49, "venue": "ביה\"ל באר שבע-בן ציון כרמל 9 באר שבע", "source": "Loglig · מאומת", "qHome": [17, 8, 10, 12], "qAway": [12, 13, 11, 13]}, {"id": "b12", "round": 3, "date": "15/11/2026", "time": "19:30", "home": "שלום ראשל״צ", "away": "ב.הלוחם ים -שומר החומות", "homeScore": 49, "awayScore": 40, "venue": "ראשון לציון-אבני החושן 1 ראשון לציון", "source": "Loglig · מאומת", "qHome": [8, 12, 8, 21], "qAway": [7, 13, 12, 8]}, {"id": "b11", "round": 3, "date": "15/11/2026", "time": "18:30", "home": "נשים ביה״ל אשדוד", "away": "עדי נגב - נחלת ערן", "homeScore": 33, "awayScore": 32, "venue": "ביה\"ל אשדוד", "source": "Loglig · מאומת", "qHome": [8, 6, 7, 12], "qAway": [5, 8, 11, 8]}, {"id": "b9", "round": 2, "date": "11/11/2026", "time": "19:45", "home": "הגולן- ביה״ל חיפה", "away": "בית הלוחם באר שבע", "homeScore": 60, "awayScore": 46, "venue": "אולם נטור", "source": "Loglig · מאומת", "qHome": [14, 18, 12, 16], "qAway": [16, 8, 7, 15]}, {"id": "b8", "round": 2, "date": "10/11/2026", "time": "18:30", "home": "ב.הלוחם ים -שומר החומות", "away": "נשים ביה״ל אשדוד", "homeScore": 52, "awayScore": 16, "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים", "source": "Loglig · מאומת", "qHome": [10, 14, 12, 16], "qAway": [2, 7, 3, 4]}, {"id": "b7", "round": 2, "date": "08/11/2026", "time": "19:00", "home": "עדי נגב - נחלת ערן", "away": "בית הלוחם ירושלים", "homeScore": 30, "awayScore": 38, "venue": "עדי נגב - נחלת ערן", "source": "Loglig · מאומת", "qHome": [7, 7, 6, 10], "qAway": [12, 11, 4, 11]}, {"id": "b5", "round": 1, "date": "05/11/2026", "time": "18:00", "home": "בית הלוחם ירושלים", "away": "ב.הלוחם ים -שומר החומות", "homeScore": 29, "awayScore": 51, "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים", "source": "Loglig · מאומת", "qHome": [2, 8, 11, 8], "qAway": [14, 11, 8, 18]}, {"id": "b6", "round": 2, "date": "04/11/2026", "time": "20:15", "home": "צעירים ב ביה״ל ת״א", "away": "שלום ראשל״צ", "homeScore": 43, "awayScore": 45, "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב", "source": "Loglig · מאומת", "qHome": [6, 7, 11, 19], "qAway": [7, 12, 12, 14]}, {"id": "b4", "round": 1, "date": "04/11/2026", "time": "19:45", "home": "הגולן- ביה״ל חיפה", "away": "כרמיאל", "homeScore": 65, "awayScore": 34, "venue": "אולם נטור", "source": "Loglig · מאומת", "qHome": [16, 20, 14, 15], "qAway": [4, 10, 9, 11]}, {"id": "b3", "round": 1, "date": "02/11/2026", "time": "20:30", "home": "בית הלוחם באר שבע", "away": "עדי נגב - נחלת ערן", "homeScore": 54, "awayScore": 23, "venue": "ביה\"ל באר שבע-בן ציון כרמל 9 באר שבע", "source": "Loglig · מאומת", "qHome": [9, 14, 10, 21], "qAway": [1, 4, 9, 9]}, {"id": "b2", "round": 1, "date": "01/11/2026", "time": "19:45", "home": "צעירים ב ביה״ל ת״א", "away": "נשים ביה״ל אשדוד", "homeScore": 49, "awayScore": 19, "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב", "source": "Loglig · מאומת", "qHome": [12, 8, 14, 15], "qAway": [2, 5, 9, 3]}, {"id": "b1", "round": 1, "date": "01/11/2026", "time": "19:30", "home": "שלום ראשל״צ", "away": "חוסן באר שבע", "homeScore": 56, "awayScore": 29, "venue": "ראשון לציון-אבני החושן 1 ראשון לציון", "source": "Loglig · מאומת", "qHome": [16, 22, 4, 14], "qAway": [12, 2, 6, 9]}],
+        upcoming: [{"round": 5, "date": "02/12/2026", "time": "20:15", "home": "צעירים ב ביה״ל ת״א", "away": "ב.הלוחם ים -שומר החומות", "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב"}, {"round": 5, "date": "02/12/2026", "time": "20:30", "home": "חוסן באר שבע", "away": "עדי נגב - נחלת ערן", "venue": "חוסן באר שבע-תיכון רגר -נפתלי הרץ אימבר"}, {"round": 5, "date": "03/12/2026", "time": "18:00", "home": "בית הלוחם ירושלים", "away": "כרמיאל", "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים"}, {"round": 6, "date": "06/12/2026", "time": "19:00", "home": "עדי נגב - נחלת ערן", "away": "צעירים ב ביה״ל ת״א", "venue": "עדי נגב - נחלת ערן"}, {"round": 6, "date": "07/12/2026", "time": "19:30", "home": "כרמיאל", "away": "ב.הלוחם ים -שומר החומות", "venue": "אולם ע\"ש רבין רח' חטיבת יפתח 200 כרמיאל"}, {"round": 6, "date": "07/12/2026", "time": "20:30", "home": "בית הלוחם באר שבע", "away": "שלום ראשל״צ", "venue": "ביה\"ל באר שבע-בן ציון כרמל 9 באר שבע"}, {"round": 6, "date": "09/12/2026", "time": "19:45", "home": "הגולן- ביה״ל חיפה", "away": "חוסן באר שבע", "venue": "אולם נטור"}, {"round": 6, "date": "10/12/2026", "time": "18:00", "home": "בית הלוחם ירושלים", "away": "נשים ביה״ל אשדוד", "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים"}, {"round": 7, "date": "13/12/2026", "time": "18:30", "home": "נשים ביה״ל אשדוד", "away": "כרמיאל", "venue": "ביה\"ל אשדוד"}, {"round": 7, "date": "13/12/2026", "time": "19:30", "home": "שלום ראשל״צ", "away": "בית הלוחם ירושלים", "venue": "ראשון לציון-אבני החושן 1 ראשון לציון"}, {"round": 7, "date": "15/12/2026", "time": "18:30", "home": "ב.הלוחם ים -שומר החומות", "away": "עדי נגב - נחלת ערן", "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים"}, {"round": 7, "date": "16/12/2026", "time": "20:15", "home": "צעירים ב ביה״ל ת״א", "away": "הגולן- ביה״ל חיפה", "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב"}, {"round": 7, "date": "16/12/2026", "time": "20:30", "home": "חוסן באר שבע", "away": "בית הלוחם באר שבע", "venue": "חוסן באר שבע-תיכון רגר -נפתלי הרץ אימבר"}, {"round": 4, "date": "17/12/2026", "time": "18:00", "home": "ב.הלוחם ים -שומר החומות", "away": "חוסן באר שבע", "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים"}, {"round": 8, "date": "20/12/2026", "time": "18:30", "home": "נשים ביה״ל אשדוד", "away": "שלום ראשל״צ", "venue": "ביה\"ל אשדוד"}, {"round": 8, "date": "21/12/2026", "time": "19:45", "home": "הגולן- ביה״ל חיפה", "away": "ב.הלוחם ים -שומר החומות", "venue": "אולם נטור"}, {"round": 8, "date": "21/12/2026", "time": "20:30", "home": "בית הלוחם באר שבע", "away": "צעירים ב ביה״ל ת״א", "venue": "ביה\"ל באר שבע-בן ציון כרמל 9 באר שבע"}, {"round": 8, "date": "23/12/2026", "time": "19:30", "home": "כרמיאל", "away": "עדי נגב - נחלת ערן", "venue": "אולם ע\"ש רבין רח' חטיבת יפתח 200 כרמיאל"}, {"round": 8, "date": "24/12/2026", "time": "18:00", "home": "בית הלוחם ירושלים", "away": "חוסן באר שבע", "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים"}, {"round": 9, "date": "27/12/2026", "time": "18:30", "home": "ב.הלוחם ים -שומר החומות", "away": "בית הלוחם באר שבע", "venue": "ביה\"ל ירושלים-יצחק מודעי 1 ירושלים"}, {"round": 9, "date": "27/12/2026", "time": "19:00", "home": "עדי נגב - נחלת ערן", "away": "הגולן- ביה״ל חיפה", "venue": "עדי נגב - נחלת ערן"}, {"round": 9, "date": "27/12/2026", "time": "19:30", "home": "שלום ראשל״צ", "away": "כרמיאל", "venue": "ראשון לציון-אבני החושן 1 ראשון לציון"}, {"round": 9, "date": "28/12/2026", "time": "18:15", "home": "צעירים ב ביה״ל ת״א", "away": "בית הלוחם ירושלים", "venue": "ביה\"ל תל אביב שמואל ברקאי 49 תל אביב"}, {"round": 5, "date": "30/12/2026", "time": "19:30", "home": "שלום ראשל״צ", "away": "הגולן- ביה״ל חיפה", "venue": "ראשון לציון-אבני החושן 1 ראשון לציון"}, {"round": 9, "date": "30/12/2026", "time": "20:30", "home": "חוסן באר שבע", "away": "נשים ביה״ל אשדוד", "venue": "חוסן באר שבע-תיכון רגר -נפתלי הרץ אימבר"}]
+      }
+    };
+
+
+
+    // ===================== VERIFIED 2026/27 EUROPEAN TOP LEAGUES =====================
+    LEAGUES['ES_SL'] = {
+      id: 'ES_SL',
+      country: 'ES',
+      name: 'SuperLiga BSR — בית A',
+      seasonId: '2026/27',
+      synced: true,
+      lastSync: '02/12/2026',
+      sourceName: 'BSR España',
+      tableUrl: 'https://www.bsrespana.es/bsr-competiciones/',
+      scheduleUrl: 'https://www.bsrespana.es/bsr-competiciones/',
+      standings: [
+        { id: 'es_alb', name: 'BSR AMIAB ALBACETE', gp: 6, w: 6, l: 0, pf: 472, pa: 360, pts: 12 },
+        { id: 'es_ilu', name: 'CD ILUNION', gp: 6, w: 5, l: 1, pf: 501, pa: 386, pts: 11 },
+        { id: 'es_ami', name: 'AMIVEL REYES GUTIÉRREZ', gp: 6, w: 5, l: 1, pf: 441, pa: 354, pts: 11 },
+        { id: 'es_bil', name: 'BBK BILBAO BSR', gp: 6, w: 3, l: 3, pf: 408, pa: 411, pts: 9 },
+        { id: 'es_ali', name: 'FUNDACION ALIADOS', gp: 6, w: 3, l: 3, pf: 435, pa: 446, pts: 9 },
+        { id: 'es_eco', name: 'ECONY GRAN CANARIA', gp: 6, w: 2, l: 4, pf: 395, pa: 464, pts: 8 },
+        { id: 'es_jov', name: 'MENARINI JOVENTUT', gp: 6, w: 0, l: 6, pf: 382, pa: 452, pts: 6 },
+        { id: 'es_mid', name: 'MIDEBA EXTREMADURA', gp: 6, w: 0, l: 6, pf: 305, pa: 466, pts: 6 }
+      ],
+      results: [
+        { id: 'es1', round: 6, date: '21/11/2026', time: '18:00', home: 'BSR AMIAB ALBACETE', away: 'BBK BILBAO BSR', homeScore: 84, awayScore: 63, venue: 'Pabellón Lepanto', source: 'BSR España · מחזור 6', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=jKEDOForenI' },
+        { id: 'es2', round: 6, date: '21/11/2026', time: '18:00', home: 'MENARINI JOVENTUT', away: 'CD ILUNION', homeScore: 79, awayScore: 90, venue: 'Palau Olímpic de Badalona', source: 'BSR España · מחזור 6', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=aF1Q78e-nFs' },
+        { id: 'es3', round: 6, date: '21/11/2026', time: '18:00', home: 'AMIVEL REYES GUTIÉRREZ', away: 'ECONY GRAN CANARIA', homeScore: 88, awayScore: 59, venue: 'Pabellón Vélez Málaga', source: 'BSR España · מחזור 6', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=opxSq5MA9Z4' },
+        { id: 'es4', round: 6, date: '21/11/2026', time: '18:00', home: 'FUNDACION ALIADOS', away: 'MIDEBA EXTREMADURA', homeScore: 82, awayScore: 50, venue: 'Pabellón Pilar Fernández Valderrama', source: 'BSR España · מחזור 6', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=dmqVjvqfMP4' },
+        { id: 'es5', round: 5, date: '14/11/2026', time: '18:00', home: 'ECONY GRAN CANARIA', away: 'CD ILUNION', homeScore: 62, awayScore: 83, venue: 'Ciudad Deportiva Gran Canaria', source: 'BSR España · מחזור 5', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=W8uC1KLfrus' },
+        { id: 'es6', round: 5, date: '14/11/2026', time: '18:00', home: 'MENARINI JOVENTUT', away: 'FUNDACION ALIADOS', homeScore: 69, awayScore: 76, venue: 'Palau Olímpic de Badalona', source: 'BSR España · מחזור 5', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=ls5dRDrzi2k' },
+        { id: 'es7', round: 5, date: '14/11/2026', time: '18:00', home: 'BBK BILBAO BSR', away: 'AMIVEL REYES GUTIÉRREZ', homeScore: 64, awayScore: 71, venue: 'Polideportivo de Txurdinaga', source: 'BSR España · מחזור 5', qHome: null, qAway: null },
+        { id: 'es8', round: 5, date: '14/11/2026', time: '18:00', home: 'MIDEBA EXTREMADURA', away: 'BSR AMIAB ALBACETE', homeScore: 50, awayScore: 83, venue: 'Pabellón Nuria Cabanillas', source: 'BSR España · מחזור 5', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=XD6XC_-5cts' }
+      ],
+      upcoming: [
+        { round: 7, date: '12/12/2026', time: '13:00', home: 'ECONY GRAN CANARIA', away: 'BSR AMIAB ALBACETE', venue: 'Ciudad Deportiva Gran Canaria' },
+        { round: 7, date: '12/12/2026', time: '16:00', home: 'MIDEBA EXTREMADURA', away: 'MENARINI JOVENTUT', venue: 'Pabellón Nuria Cabanillas' },
+        { round: 7, date: '12/12/2026', time: '18:00', home: 'CD ILUNION', away: 'AMIVEL REYES GUTIÉRREZ', venue: 'Pabellón Canal de Isabel II' },
+        { round: 7, date: '12/12/2026', time: '18:00', home: 'BBK BILBAO BSR', away: 'FUNDACION ALIADOS', venue: 'Polideportivo de Txurdinaga' }
+      ]
+    };
+
+    LEAGUES['IT_SA'] = {
+      id: 'IT_SA',
+      country: 'IT',
+      name: 'Serie A FIPIC — איטליה',
+      seasonId: '2026/27',
+      synced: true,
+      lastSync: '02/12/2026',
+      sourceName: 'FIPIC',
+      tableUrl: 'https://www.federipic.it/attivita-sportiva/campionati/serie-a/classifica-serie-a',
+      scheduleUrl: 'https://www.federipic.it/attivita-sportiva/campionati/serie-a/calendario-serie-a',
+      israeliPlayers: [
+        { name: 'מאור לסרי', team: 'Unipol Briantea 84 Ets' },
+        { name: 'שי ברביבאי', team: 'Vumbaca Mobility Solutions RC' },
+        { name: 'נתן בוז׳נה', team: 'Vumbaca Mobility Solutions RC' }
+      ],
+      standings: [
+        { id: 'it_asi', name: 'Asinara Waves E-Ambiente', gp: 5, w: 5, l: 0, pf: 364, pa: 232, pts: 10 },
+        { id: 'it_bri', name: 'Unipol Briantea 84 Ets', gp: 5, w: 5, l: 0, pf: 380, pa: 249, pts: 10 },
+        { id: 'it_din', name: 'Dinamo Lab ARL Banco di Sardegna', gp: 5, w: 5, l: 0, pf: 354, pa: 257, pts: 10 },
+        { id: 'it_sst', name: 'S. Stefano Kos Group', gp: 5, w: 4, l: 1, pf: 336, pa: 270, pts: 8 },
+        { id: 'it_tre', name: 'Crich PDM Treviso', gp: 4, w: 1, l: 3, pf: 187, pa: 234, pts: 2 },
+        { id: 'it_ami', name: 'Deco Amicacci Abruzzo', gp: 5, w: 1, l: 4, pf: 242, pa: 302, pts: 2 },
+        { id: 'it_pad', name: 'Padova Millennium Basket', gp: 4, w: 1, l: 3, pf: 189, pa: 261, pts: 2 },
+        { id: 'it_vol', name: 'Menarini Volpi Rosse', gp: 5, w: 1, l: 4, pf: 255, pa: 370, pts: 2 },
+        { id: 'it_reg', name: 'Vumbaca Mobility Solutions RC', gp: 3, w: 0, l: 3, pf: 162, pa: 220, pts: 0 },
+        { id: 'it_ber', name: 'Special Bergamo Sport Montello', gp: 5, w: 0, l: 5, pf: 261, pa: 335, pts: 0 }
+      ],
+      results: [
+        { id: 'it1', round: 5, date: '28/11/2026', time: '15:30', home: 'S. Stefano Kos Group', away: 'Unipol Briantea 84 Ets', homeScore: 62, awayScore: 67, venue: 'PalaPrincipi, Porto Potenza Picena', source: 'FIPIC · מחזור 5', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=0UjdrU4tYVk' },
+        { id: 'it2', round: 5, date: '28/11/2026', time: '17:00', home: 'Crich PDM Treviso', away: 'Vumbaca Mobility Solutions RC', homeScore: 67, awayScore: 55, venue: 'Treviso', source: 'FIPIC · מחזור 5', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=Px0s5hpP11o' },
+        { id: 'it3', round: 5, date: '28/11/2026', time: '15:30', home: 'Menarini Volpi Rosse', away: 'Deco Amicacci Abruzzo', homeScore: 62, awayScore: 59, venue: 'Firenze', source: 'FIPIC · מחזור 5', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=sKsT4qpnEFM' },
+        { id: 'it4', round: 5, date: '28/11/2026', time: '15:30', home: 'Dinamo Lab ARL Banco di Sardegna', away: 'Padova Millennium Basket', homeScore: 74, awayScore: 38, venue: 'PalaSerradimigni, Sassari', source: 'FIPIC · מחזור 5', qHome: null, qAway: null },
+        { id: 'it5', round: 5, date: '28/11/2026', time: '15:30', home: 'Special Bergamo Sport Montello', away: 'Asinara Waves E-Ambiente', homeScore: 51, awayScore: 67, venue: 'Bergamo', source: 'FIPIC · מחזור 5', qHome: null, qAway: null },
+        { id: 'it6', round: 4, date: '21/11/2026', time: '15:00', home: 'Vumbaca Mobility Solutions RC', away: 'Asinara Waves E-Ambiente', homeScore: 55, awayScore: 79, venue: 'PalaCalafiore, Reggio Calabria', source: 'FIPIC · מחזור 4', qHome: null, qAway: null },
+        { id: 'it7', round: 4, date: '21/11/2026', time: '20:30', home: 'Unipol Briantea 84 Ets', away: 'Special Bergamo Sport Montello', homeScore: 76, awayScore: 49, venue: 'PalaMeda, Meda', source: 'FIPIC · מחזור 4', qHome: null, qAway: null },
+        { id: 'it8', round: 4, date: '21/11/2026', time: '15:30', home: 'Menarini Volpi Rosse', away: 'Dinamo Lab ARL Banco di Sardegna', homeScore: 55, awayScore: 81, venue: 'Firenze', source: 'FIPIC · מחזור 4', qHome: null, qAway: null },
+        { id: 'it9', round: 4, date: '21/11/2026', time: '16:00', home: 'Deco Amicacci Abruzzo', away: 'Crich PDM Treviso', homeScore: 36, awayScore: 56, venue: 'Giulianova', source: 'FIPIC · מחזור 4', qHome: null, qAway: null },
+        { id: 'it10', round: 4, date: '21/11/2026', time: '16:30', home: 'Padova Millennium Basket', away: 'S. Stefano Kos Group', homeScore: 44, awayScore: 61, venue: 'Padova', source: 'FIPIC · מחזור 4', qHome: null, qAway: null }
+      ],
+      upcoming: [
+        { round: 6, date: '05/12/2026', time: '14:00', home: 'Vumbaca Mobility Solutions RC', away: 'Menarini Volpi Rosse', venue: 'PalaCalafiore, Reggio Calabria' },
+        { round: 6, date: '05/12/2026', time: '16:00', home: 'Deco Amicacci Abruzzo', away: 'S. Stefano Kos Group', venue: 'Giulianova' },
+        { round: 6, date: '05/12/2026', time: '16:30', home: 'Padova Millennium Basket', away: 'Unipol Briantea 84 Ets', venue: 'Padova' },
+        { round: 6, date: '05/12/2026', time: '17:00', home: 'Crich PDM Treviso', away: 'Special Bergamo Sport Montello', venue: 'Treviso' },
+        { round: 6, date: '05/12/2026', time: '20:30', home: 'Asinara Waves E-Ambiente', away: 'Dinamo Lab ARL Banco di Sardegna', venue: 'Porto Torres' }
+      ]
+    };
+
+    LEAGUES['DE_RBBL1'] = {
+      id: 'DE_RBBL1',
+      country: 'DE',
+      name: 'RBBL1 Bundesliga — גרמניה',
+      seasonId: '2026/27',
+      synced: true,
+      lastSync: '02/12/2026',
+      sourceName: 'RBBL Germany',
+      tableUrl: 'https://rollstuhlbasketball.de/ergebnisse/?WHurl=%2Fstandings%3F',
+      scheduleUrl: 'https://rollstuhlbasketball.de/ergebnisse/',
+      israeliPlayers: [
+        { name: 'עמית ויגודה', team: 'Hannover United' }
+      ],
+      standings: [
+        { id: 'de_thu', name: 'RSB Thuringia Bulls', gp: 7, w: 7, l: 0, pf: null, pa: null, diff: 254, pts: 14 },
+        { id: 'de_ld', name: 'RSV Lahn-Dill', gp: 6, w: 4, l: 2, pf: null, pa: null, diff: 17, pts: 8 },
+        { id: 'de_mun', name: 'Spinto Münsterland', gp: 6, w: 4, l: 2, pf: null, pa: null, diff: 36, pts: 8 },
+        { id: 'de_han', name: 'Hannover United', gp: 6, w: 4, l: 2, pf: null, pa: null, diff: 33, pts: 8 },
+        { id: 'de_tri', name: 'Doneck Dolphins Trier', gp: 4, w: 3, l: 1, pf: null, pa: null, diff: 29, pts: 6 },
+        { id: 'de_zwi', name: 'RB Zwickau e.V.', gp: 5, w: 1, l: 4, pf: null, pa: null, diff: -78, pts: 2 },
+        { id: 'de_rhi', name: 'Rhine River Rhinos', gp: 5, w: 1, l: 4, pf: null, pa: null, diff: -102, pts: 2 },
+        { id: 'de_kol', name: 'RBC Köln 99ers', gp: 4, w: 0, l: 4, pf: null, pa: null, diff: -44, pts: 0 },
+        { id: 'de_igu', name: 'RBB München Iguanas', gp: 5, w: 0, l: 5, pf: null, pa: null, diff: -145, pts: 0 }
+      ],
+      results: [
+        { id: 'de1', round: 7, date: '22/11/2026', time: '15:00', home: 'Rhine River Rhinos', away: 'RSB Thuringia Bulls', homeScore: 42, awayScore: 72, venue: 'Wiesbaden', source: 'RBBL1 · מחזור 7', qHome: null, qAway: null },
+        { id: 'de2', round: 7, date: '21/11/2026', time: '18:00', home: 'Hannover United', away: 'RBB München Iguanas', homeScore: 77, awayScore: 47, venue: 'Hannover', source: 'RBBL1 · מחזור 7', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=MwGj6AEWN3k' },
+        { id: 'de3', round: 7, date: '21/11/2026', time: '18:00', home: 'RSV Lahn-Dill', away: 'RB Zwickau e.V.', homeScore: 77, awayScore: 48, venue: 'Wetzlar', source: 'RBBL1 · מחזור 7', qHome: null, qAway: null },
+        { id: 'de4', round: 7, date: '21/11/2026', time: '17:00', home: 'RBC Köln 99ers', away: 'RSB Thuringia Bulls', homeScore: 61, awayScore: 79, venue: 'Köln', source: 'RBBL1 · מחזור 7', qHome: null, qAway: null },
+        { id: 'de5', round: 7, date: '21/11/2026', time: '16:30', home: 'Doneck Dolphins Trier', away: 'Spinto Münsterland', homeScore: 91, awayScore: 71, venue: 'Trier', source: 'RBBL1 · מחזור 7', qHome: null, qAway: null }
+      ],
+      upcoming: [
+        { round: 8, date: '05/12/2026', time: '16:30', home: 'Doneck Dolphins Trier', away: 'Hannover United', venue: 'Trier' },
+        { round: 8, date: '05/12/2026', time: '17:00', home: 'Spinto Münsterland', away: 'RSB Thuringia Bulls', venue: 'Münsterland' },
+        { round: 8, date: '05/12/2026', time: '17:00', home: 'RBB München Iguanas', away: 'RSV Lahn-Dill', venue: 'München' },
+        { round: 8, date: '05/12/2026', time: '17:00', home: 'Rhine River Rhinos', away: 'RB Zwickau e.V.', venue: 'Wiesbaden' },
+        { round: 9, date: '12/12/2026', time: '17:00', home: 'RBC Köln 99ers', away: 'RB Zwickau e.V.', venue: 'Köln' },
+        { round: 9, date: '12/12/2026', time: '18:00', home: 'Hannover United', away: 'Spinto Münsterland', venue: 'Hannover' },
+        { round: 9, date: '13/12/2026', time: '14:00', home: 'RBC Köln 99ers', away: 'Doneck Dolphins Trier', venue: 'Köln' },
+        { round: 9, date: '13/12/2026', time: '15:00', home: 'Rhine River Rhinos', away: 'RBB München Iguanas', venue: 'Wiesbaden' },
+        { round: 10, date: '19/12/2026', time: '16:30', home: 'Doneck Dolphins Trier', away: 'Rhine River Rhinos', venue: 'Trier' },
+        { round: 10, date: '19/12/2026', time: '17:00', home: 'RBB München Iguanas', away: 'RBC Köln 99ers', venue: 'München' },
+        { round: 10, date: '19/12/2026', time: '17:00', home: 'RB Zwickau e.V.', away: 'RSB Thuringia Bulls', venue: 'Zwickau' }
+      ]
+    };
+
+    const COUNTRIES = {
+      IL: { code: 'IL', flag: '🇮🇱', name: 'ישראל', title: 'כדורסל גלגלים ישראל', sub: 'ליגת העל · לאומית א׳ · לאומית ב׳ · גביע המדינה (Loglig)', leagues: ['15751', '15752', '15753'], defaultLeague: '15752', hasCup: true, sourceLabel: 'Loglig · איגוד 31' },
+      ES: { code: 'ES', flag: '🇪🇸', name: 'ספרד', title: 'SuperLiga BSR — ספרד', sub: 'הליגה הספרדית הראשונה (בית A) · נתונים מ-BSR España', leagues: ['ES_SL'], defaultLeague: 'ES_SL', hasCup: false, sourceLabel: 'bsrespana.es' },
+      IT: { code: 'IT', flag: '🇮🇹', name: 'איטליה', title: 'Serie A FIPIC — איטליה', sub: 'הליגה האיטלקית הראשונה · מאור לסרי, שי ברביבאי ונתן בוז׳נה', leagues: ['IT_SA'], defaultLeague: 'IT_SA', hasCup: false, sourceLabel: 'federipic.it' },
+      DE: { code: 'DE', flag: '🇩🇪', name: 'גרמניה', title: 'RBBL1 Bundesliga — גרמניה', sub: 'הבונדסליגה הגרמנית הראשונה · עמית ויגודה (Hannover United)', leagues: ['DE_RBBL1'], defaultLeague: 'DE_RBBL1', hasCup: false, sourceLabel: 'rollstuhlbasketball.de' }
+    };
+
+    function getTeamDiff(s) {
+      return (typeof s.diff === 'number') ? s.diff : ((s.pf ?? 0) - (s.pa ?? 0));
+    }
+
+    // ===================== OFFICIAL STATE CUP DRAWS (From uploaded PDFs) =====================
+    const CUP_DATA = {
+      '15751': {
+        title: 'גביע המדינה — ליגת העל (2026/27)',
+        formatNote: 'מוקדמות: משחק אחד · רבע וחצי גמר: הטוב מ-2 משחקים (גומלין) · גמר: משחק אחד.',
+        prelims: [
+          { num: 1, teamA: 'מג׳ד אל כרום', teamB: 'אריות חיפה', dates: ['03/01/2027 · 20:30'] }
+        ],
+        quarters: [
+          { num: 1, teamA: 'כרישי חדרה', teamB: 'בית הלוחם תל-אביב', dates: ['משחק א׳: 13/01/2027 · 19:15', 'גומלין: 15/01/2027 · 20:15'] },
+          { num: 2, teamA: 'חזי ראשל״צ', teamB: 'מנצחת מוקדמות (מג׳ד אל כרום / אריות חיפה)', isTBD_B: true, dates: ['משחק א׳: 06/01/2027 · 19:30', 'גומלין: 10/01/2027 · 21:00'] },
+          { num: 3, teamA: 'אילן ספיבק רמת גן', teamB: 'חוסן ב״ש', dates: ['משחק א׳: 06/01/2027 · 20:30', 'גומלין: 10/01/2027 · 18:30'] },
+          { num: 4, teamA: 'צה״ל תל אביב', teamB: 'ארז ספיבק ר״ג', dates: ['משחק א׳: 03/01/2027 · 18:30', 'גומלין: 10/01/2027 · 20:15'] }
+        ]
+      },
+      '15752': {
+        title: 'גביע המדינה — ליגה לאומית א׳ (2026/27)',
+        formatNote: 'שני משחקי מוקדמות ומשחק נוק-אאוט אחד בכל שלב.',
+        prelims: [
+          { num: 1, teamA: 'בית הלוחם ירושלים', teamB: '(עתודה) אלון ספיבק ר״ג', dates: ['03/01/2027 · 20:15'] },
+          { num: 2, teamA: 'צעירים לאומית א', teamB: 'כאבול', dates: ['06/01/2027 · 18:30'] }
+        ],
+        quarters: [
+          { num: 1, teamA: 'ביה״ל תל אביב א', teamB: 'בית הלוחם חיפה', dates: ['06/01/2027 · 18:30'] },
+          { num: 2, teamA: 'צה״ל ת״א -א', teamB: 'מנצחת מוקדמות (ירושלים / עתודה)', isTBD_B: true, dates: ['13/01/2027 · 18:30'] },
+          { num: 3, teamA: 'עדי נגב - נחלת ערן', teamB: 'מנצחת מוקדמות (צעירים / כאבול)', isTBD_B: true, dates: ['05/01/2027 · 19:00'] },
+          { num: 4, teamA: 'ערבה ספיבק ר״ג', teamB: 'אילן חיפה', dates: ['03/01/2027'] }
+        ]
+      },
+      '15753': {
+        title: 'גביע המדינה — ליגה לאומית ב׳ (2026/27)',
+        formatNote: 'שני משחקי מוקדמות ומשחק נוק-אאוט אחד בכל שלב.',
+        prelims: [
+          { num: 1, teamA: 'כרמיאל', teamB: 'עדי נגב - נחלת ערן', dates: ['04/01/2027 · 19:30'] },
+          { num: 2, teamA: 'צעירים ב ביה״ל ת״א', teamB: 'חוסן באר שבע', dates: ['06/01/2027 · 19:45'] }
+        ],
+        quarters: [
+          { num: 1, teamA: 'בית הלוחם באר שבע', teamB: 'בית הלוחם ירושלים', dates: ['04/01/2027 · 20:30'] },
+          { num: 2, teamA: 'הגולן- ביה״ל חיפה', teamB: 'מנצחת מוקדמות (כרמיאל / עדי נגב)', isTBD_B: true, dates: ['13/01/2027 · 19:45'] },
+          { num: 3, teamA: 'שלום ראשל״צ', teamB: 'מנצחת מוקדמות (צעירים ב׳ / חוסן ב״ש)', isTBD_B: true, dates: ['10/01/2027 · 19:30'] },
+          { num: 4, teamA: 'ב.הלוחם ים -שומר החומות', teamB: 'נשים ביה״ל אשדוד', dates: ['05/01/2027 · 18:30'] }
+        ]
+      }
+    };
+
+    function renderCopa() {
+      const cup = CUP_DATA[state.leagueId];
+      if (!cup) return;
+      document.getElementById('copaHeaderBanner').innerHTML = `
+        <div class="rounded-2xl p-4 sm:p-5 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background: linear-gradient(115deg, #0a142f 0%, #0038b8 60%, #b45309 100%);">
+          <div>
+            <div class="inline-flex items-center gap-1.5 text-[11px] font-black bg-amber-400 text-slate-950 px-2.5 py-0.5 rounded-full mb-1.5">🏆 הגרלת גביע המדינה הרשמית</div>
+            <h2 class="text-xl sm:text-2xl font-black tracking-tight">${cup.title}</h2>
+            <p class="text-xs text-blue-100/90 mt-1">${cup.formatNote}</p>
+          </div>
+          <div class="text-xs font-bold bg-white/15 border border-white/25 px-3.5 py-2 rounded-xl shrink-0">
+            <div>מוקדמות: ${cup.prelims.length} משחקים</div>
+            <div>רבעי גמר: 4 מפגשים</div>
+          </div>
+        </div>
+      `;
+
+      function teamRowHtml(name, isTBD) {
+        if (isTBD) {
+          return `<div class="flex items-center gap-2 py-1.5 text-xs text-slate-500 italic"><span class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 text-xs font-bold flex items-center justify-center shrink-0">?</span><span class="truncate">${name}</span></div>`;
+        }
+        return `
+          <button data-cup-team="${name}" class="w-full text-right flex items-center gap-2.5 py-1.5 hover:text-[#0038b8] transition group">
+            ${renderTeamBadge(name, 'w-8 h-8', 'text-[10px]')}
+            <span class="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-[#0038b8] truncate">${name}</span>
+          </button>
+        `;
+      }
+
+      const container = document.getElementById('copaBracketContainer');
+      container.innerHTML = `
+        <div class="grid grid-cols-5 gap-4 items-center">
+          <!-- Column 1 (Rightmost in RTL): מוקדמות -->
+          <div class="space-y-4">
+            <div class="text-xs font-black text-[#0038b8] text-center pb-2 border-b-2 border-[#0038b8]">מוקדמות</div>
+            ${cup.prelims.map(p => `
+              <div class="rounded-xl border border-blue-200 bg-blue-50/50 p-3 shadow-sm space-y-1">
+                <div class="text-[10px] font-black text-[#0038b8] mb-1">משחק מוקדמות ${cup.prelims.length > 1 ? p.num : ''}</div>
+                ${teamRowHtml(p.teamA, false)}
+                <div class="border-t border-blue-200/70"></div>
+                ${teamRowHtml(p.teamB, false)}
+                <div class="pt-1.5 mt-1 border-t border-blue-200/70 text-[10px] font-bold text-slate-600 tabular-nums">${p.dates.join(' · ')}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Column 2: רבע גמר -->
+          <div class="space-y-3">
+            <div class="text-xs font-black text-slate-900 text-center pb-2 border-b-2 border-slate-900">רבע גמר</div>
+            ${cup.quarters.map(q => `
+              <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-1" style="border-right: 4px solid ${getTeamColor(q.teamA)};">
+                <div class="text-[10px] font-black text-slate-400">רבע גמר ${q.num}</div>
+                ${teamRowHtml(q.teamA, false)}
+                <div class="border-t border-slate-100"></div>
+                ${teamRowHtml(q.teamB, !!q.isTBD_B)}
+                <div class="pt-1.5 mt-1 border-t border-slate-100 space-y-0.5">
+                  ${q.dates.map(d => `<div class="text-[10px] font-bold text-[#0038b8] tabular-nums">${d}</div>`).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Column 3: חצי גמר -->
+          <div class="space-y-24">
+            <div class="text-xs font-black text-slate-700 text-center pb-2 border-b-2 border-slate-300">חצי גמר</div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
+              <div class="font-bold text-slate-700">מנצחת רבע גמר 1</div>
+              <div class="border-t border-slate-200 pt-2 font-bold text-slate-700">מנצחת רבע גמר 2</div>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
+              <div class="font-bold text-slate-700">מנצחת רבע גמר 3</div>
+              <div class="border-t border-slate-200 pt-2 font-bold text-slate-700">מנצחת רבע גמר 4</div>
+            </div>
+          </div>
+
+          <!-- Column 4: גמר -->
+          <div class="space-y-6">
+            <div class="text-xs font-black text-amber-700 text-center pb-2 border-b-2 border-amber-400">גמר</div>
+            <div class="rounded-xl border-2 border-amber-300 bg-amber-50/50 p-4 text-xs space-y-2.5 shadow-sm">
+              <div class="font-extrabold text-slate-800">מנצחת חצי גמר 1</div>
+              <div class="border-t border-amber-200 pt-2.5 font-extrabold text-slate-800">מנצחת חצי גמר 2</div>
+            </div>
+          </div>
+
+          <!-- Column 5: זוכת הגביע -->
+          <div class="space-y-4 text-center">
+            <div class="text-xs font-black text-amber-700 pb-2 border-b-2 border-amber-400">זוכת הגביע</div>
+            <div class="rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-amber-50 to-white p-5 shadow-sm">
+              <div class="text-4xl mb-2">🏆</div>
+              <div class="text-xs font-black text-amber-900">מחזיקת גביע המדינה</div>
+              <div class="text-[11px] text-amber-700 mt-0.5">2026/27</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Mobile stage-by-stage native card view (zero horizontal scrolling)
+      document.querySelectorAll('.copa-stage-btn').forEach(b => {
+        const act = b.dataset.copaStage === state.copaMobileStage;
+        b.classList.toggle('scored-pill-active', act);
+        b.classList.toggle('text-slate-600', !act);
+      });
+
+      const mobileBox = document.getElementById('copaMobileContainer');
+      if (mobileBox) {
+        let mHtml = '';
+        if (state.copaMobileStage === 'prelims') {
+          mHtml = cup.prelims.map(p => `
+            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border border-blue-200 p-4 shadow-sm space-y-2.5" style="border-right: 4px solid #0038b8;">
+              <div class="text-xs font-black text-[#0038b8]">משחק מוקדמות ${cup.prelims.length > 1 ? p.num : ''}</div>
+              <div class="space-y-1.5">
+                ${teamRowHtml(p.teamA, false)}
+                <div class="border-t border-slate-100"></div>
+                ${teamRowHtml(p.teamB, false)}
+              </div>
+              <div class="pt-2 border-t border-slate-100 text-xs font-bold text-slate-600 tabular-nums">${p.dates.join(' · ')}</div>
+            </div>
+          `).join('');
+        } else if (state.copaMobileStage === 'quarters') {
+          mHtml = cup.quarters.map(q => `
+            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5" style="border-right: 4px solid ${getTeamColor(q.teamA)};">
+              <div class="text-xs font-black text-slate-900">רבע גמר ${q.num}</div>
+              <div class="space-y-1.5">
+                ${teamRowHtml(q.teamA, false)}
+                <div class="border-t border-slate-100"></div>
+                ${teamRowHtml(q.teamB, !!q.isTBD_B)}
+              </div>
+              <div class="pt-2 border-t border-slate-100 space-y-1">
+                ${q.dates.map(d => `<div class="text-xs font-extrabold text-[#0038b8] tabular-nums">${d}</div>`).join('')}
+              </div>
+            </div>
+          `).join('');
+        } else if (state.copaMobileStage === 'semis') {
+          mHtml = `
+            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5" style="border-right: 4px solid #0038b8;">
+              <div class="text-xs font-black text-[#0038b8]">חצי גמר 1</div>
+              <div class="text-sm font-bold text-slate-800 py-1">מנצחת רבע גמר 1</div>
+              <div class="border-t border-slate-100"></div>
+              <div class="text-sm font-bold text-slate-800 py-1">מנצחת רבע גמר 2</div>
+            </div>
+            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5" style="border-right: 4px solid #0038b8;">
+              <div class="text-xs font-black text-[#0038b8]">חצי גמר 2</div>
+              <div class="text-sm font-bold text-slate-800 py-1">מנצחת רבע גמר 3</div>
+              <div class="border-t border-slate-100"></div>
+              <div class="text-sm font-bold text-slate-800 py-1">מנצחת רבע גמר 4</div>
+            </div>
+          `;
+        } else {
+          mHtml = `
+            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border-2 border-amber-300 p-5 shadow-sm text-center space-y-3">
+              <div class="text-4xl">🏆</div>
+              <div class="font-black text-base text-amber-900">גמר גביע המדינה 2026/27</div>
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-extrabold text-slate-800 space-y-2">
+                <div>מנצחת חצי גמר 1</div>
+                <div class="text-amber-600 text-[11px]">נגד</div>
+                <div>מנצחת חצי גמר 2</div>
+              </div>
+            </div>
+          `;
+        }
+        mobileBox.innerHTML = mHtml;
+        mobileBox.querySelectorAll('[data-cup-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.cupTeam, state.leagueId)));
+      }
+
+      container.querySelectorAll('[data-cup-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.cupTeam, state.leagueId)));
+    }
+
+    const TEAM_COLORS = [
+      '#0038b8', '#0f766e', '#b91c1c', '#1d4ed8', '#6d28d9',
+      '#c2410c', '#0369a1', '#15803d', '#be123c', '#3730a3'
+    ];
+    function getTeamColor(teamName) {
+      let hash = 0;
+      for (let i = 0; i < teamName.length; i++) hash = (hash * 31 + teamName.charCodeAt(i)) >>> 0;
+      return TEAM_COLORS[hash % TEAM_COLORS.length];
+    }
+    function getMonogram(name) {
+      const clean = name.replace(/[()"״׳-]/g, ' ').trim().split(/\s+/);
+      if (clean.length >= 2) return (clean[0][0] + clean[1][0]).toUpperCase();
+      return name.slice(0, 2);
+    }
+    const TEAM_LOGOS = {
+      // ליגת העל
+      'אילן ספיבק רמת גן': 'https://loglig.com/assets/teams/logo_25012026154557509.png',
+      'כרישי חדרה': 'https://loglig.com/assets/teams/logo_01022026214908913.png',
+      'בית הלוחם תל-אביב': 'https://loglig.com/assets/teams/logo_25012026154706340.png',
+      'אריות חיפה': 'https://loglig.com/assets/teams/logo_25012026154732622.png',
+      'מג׳ד אל כרום': 'https://loglig.com/assets/teams/logo_29092021120054657.jpg',
+      'ארז ספיבק ר״ג': 'https://loglig.com/assets/teams/logo_25012026154630483.png',
+      'צה״ל תל אביב': 'https://loglig.com/assets/teams/logo_25012026154900421.png',
+      'חזי ראשל״צ': 'https://loglig.com/assets/teams/logo_25012026154802128.png',
+      'חוסן ב״ש': 'https://loglig.com/assets/teams/logo_25012026154926807.png',
+      // לאומית א׳
+      '(עתודה) אלון ספיבק ר״ג': 'https://loglig.com/assets/teams/logo_25012026153938206.png',
+      'אילן חיפה': 'https://loglig.com/assets/teams/logo_21012026103031597.png',
+      'צעירים לאומית א': 'https://loglig.com/assets/teams/logo_25012026154353057.png',
+      'ביה״ל תל אביב א': 'https://loglig.com/assets/teams/logo_25012026154234756.png',
+      'כאבול': 'https://loglig.com/assets/teams/logo_14012026133321842.jpg',
+      'בית הלוחם חיפה': 'https://loglig.com/assets/teams/logo_02092025125745292.png',
+      'בית הלוחם ירושלים': 'https://loglig.com/assets/teams/logo_02092025125815103.png',
+      'ערבה ספיבק ר״ג': 'https://loglig.com/assets/teams/logo_25012026154045745.png',
+      'צה״ל ת״א -א': 'https://loglig.com/assets/teams/logo_25012026154319774.png',
+      // לאומית ב׳
+      'הגולן- ביה״ל חיפה': 'https://loglig.com/assets/teams/logo_18012026085737464.jpg',
+      'בית הלוחם באר שבע': 'https://loglig.com/assets/teams/logo_26012026210459072.jpg',
+      'שלום ראשל״צ': 'https://loglig.com/assets/teams/logo_25012026155300765.png',
+      'כרמיאל': 'https://loglig.com/assets/teams/logo_02092025125947174.png',
+      'עדי נגב - נחלת ערן': 'https://loglig.com/assets/teams/logo_20112025073421916.jpg',
+      'חוסן באר שבע': 'https://loglig.com/assets/teams/logo_25012026155336641.png'
+    };
+
+    function renderTeamBadge(name, sizeCls, textCls) {
+      const col = getTeamColor(name);
+      const url = TEAM_LOGOS[name];
+      const mono = getMonogram(name);
+      if (url) {
+        return `<span class="relative ${sizeCls} rounded-full bg-white shadow-md overflow-hidden inline-flex items-center justify-center shrink-0" style="border: 2px solid ${col}44;">
+          <img src="${url}" alt="${name}" class="w-full h-full object-contain scale-[1.18]" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+          <span style="display:none;background:${col}" class="w-full h-full rounded-full text-white ${textCls} font-black items-center justify-center">${mono}</span>
+        </span>`;
+      }
+      return `<span class="${sizeCls} rounded-full text-white ${textCls} font-black inline-flex items-center justify-center shrink-0 shadow-md" style="background:${col}; border: 2px solid rgba(255,255,255,0.6);">${mono}</span>`;
+    }
+
+
+    const state = {
+      country: 'IL',
+      leagueId: '15752',
+      mainTab: 'calendario',
+      detailView: null,
+      selectedRound: 'ALL',
+      filterTeam: '',
+      filterVenue: '',
+      showPast: true,
+      videoOnly: false,
+      customVideos: {},
+      editingVideoMatchKey: null,
+      sortCol: 'pts',
+      sortDir: 'desc',
+      teamSearch: '',
+      showAllLeagues: false,
+      activeMatchId: null,
+      activeMatchLeagueId: null,
+      matchSubTab: 'resumen',
+      matchChartMode: 'lead',
+      activeTeamName: null,
+      activeTeamLeagueId: null,
+      compareA: '',
+      compareB: '',
+      copaMobileStage: 'quarters'
+    };
+
+
+    try {
+      const savedVids = localStorage.getItem('wheelchair_portal_videos_v1');
+      if (savedVids) state.customVideos = JSON.parse(savedVids) || {};
+    } catch (e) {}
+
+    function getMatchVideoUrl(match) {
+      return state.customVideos[match.id] || match.videoUrl || '';
+    }
+
+    function extractYouTubeId(url) {
+      if (!url) return null;
+      const m = url.match(/(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+
+    function openVideoModal(matchId, label, currentUrl) {
+      state.editingVideoMatchKey = matchId;
+      document.getElementById('videoModalMatchLabel').textContent = label;
+      document.getElementById('videoUrlInput').value = currentUrl || '';
+      document.getElementById('videoModalErr').classList.add('hidden');
+      document.getElementById('videoLinkModal').classList.remove('hidden');
+    }
+
+    function getLeague(id) { return LEAGUES[id || state.leagueId]; }
+    function inferRound(item) {
+      if (item.round) return item.round;
+      const m = (item.source || '').match(/מחזור\s*(\d+)/);
+      return m ? Number(m[1]) : 0;
+    }
+    function parseDateKey(dt) {
+      const p = (dt || '01/01/2026').split('/');
+      return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : dt;
+    }
+    function formatHebrewDate(dt) {
+      const p = dt.split('/');
+      if (p.length !== 3) return dt;
+      const d = new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0]));
+      const days = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+      const months = ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳'];
+      return `יום ${days[d.getDay()]} · ${Number(p[0])} ${months[d.getMonth()]}`;
+    }
+    function getAllMatchesForLeague(league) {
+      const past = league.results.map(r => ({ ...r, ended: true, roundNum: inferRound(r) }));
+      const future = league.upcoming.map((u, idx) => ({
+        ...u, id: `u_${league.id}_${idx}`, ended: false, roundNum: inferRound(u), homeScore: null, awayScore: null
+      }));
+      return [...past, ...future].sort((a, b) => parseDateKey(a.date).localeCompare(parseDateKey(b.date)) || (a.time || '').localeCompare(b.time || ''));
+    }
+
+    function getTeamForm(league, teamName) {
+      return league.results
+        .filter(r => r.home === teamName || r.away === teamName)
+        .sort((a, b) => parseDateKey(a.date).localeCompare(parseDateKey(b.date)))
+        .slice(-5)
+        .map(r => (r.home === teamName && r.homeScore > r.awayScore) || (r.away === teamName && r.awayScore > r.homeScore));
+    }
+
+    // ===================== BROADCAST TICKER =====================
+    function renderTicker() {
+      const c = COUNTRIES[state.country];
+      const items = [];
+      c.leagues.forEach(lid => {
+        const lg = LEAGUES[lid];
+        lg.results.slice(0, c.leagues.length === 1 ? 6 : 3).forEach(r => items.push({ ...r, lid, lName: lg.name }));
+      });
+      items.sort((a, b) => parseDateKey(b.date).localeCompare(parseDateKey(a.date)));
+      const el = document.getElementById('broadcastTicker');
+      el.innerHTML = items.slice(0, 8).map(r => `
+        <button data-tick-match="${r.id}" data-tick-league="${r.lid}" class="shrink-0 inline-flex items-center gap-1.5 bg-white/8 hover:bg-white/18 border border-white/12 px-2.5 py-1 rounded-full transition">
+          <span class="text-sky-300 font-bold">${r.lName.replace('ליגה ', '')}</span>
+          <span class="text-white/90">${r.home}</span>
+          <span class="tabular-nums font-black text-amber-300">${r.homeScore}:${r.awayScore}</span>
+          ${getMatchVideoUrl(r) ? '<span class="text-rose-400 font-black" title="זמין לצפייה">▶</span>' : ''}
+          <span class="text-white/90">${r.away}</span>
+        </button>
+      `).join('');
+      el.querySelectorAll('[data-tick-match]').forEach(b => b.addEventListener('click', () => {
+        state.leagueId = b.dataset.tickLeague;
+        openMatchCenter(b.dataset.tickMatch, b.dataset.tickLeague);
+      }));
+    }
+
+    // ===================== HEADER, LEAGUE CARDS & SPOTLIGHT =====================
+    function renderHeaderAndLeagueCards() {
+      const c = COUNTRIES[state.country];
+      const l = getLeague();
+      document.body.dataset.country = state.country;
+
+      // Update header branding & country buttons
+      document.getElementById('brandMainTitle').textContent = c.title;
+      document.getElementById('brandSubTitle').textContent = c.sub;
+      document.getElementById('headerLogligLink').href = l.tableUrl;
+      document.getElementById('headerLogligLink').textContent = `${c.sourceLabel.split(' ')[0]} ↗`;
+      document.getElementById('countrySourceBadge').textContent = `מקור רשמי: ${c.sourceLabel}`;
+      document.getElementById('activeLeaguePill').textContent = l.name;
+
+      document.querySelectorAll('.country-btn').forEach(btn => {
+        const act = btn.dataset.country === state.country;
+        btn.style.backgroundColor = act ? 'var(--theme-primary)' : '#f8fafc';
+        btn.style.color = act ? '#ffffff' : '#334155';
+        btn.style.borderColor = act ? 'var(--theme-primary)' : '#e2e8f0';
+      });
+
+      // Toggle Cup tab visibility (Israel only)
+      const cupBtn = document.getElementById('tabBtnCopa');
+      const tabsBar = document.getElementById('mainTabsBar');
+      if (cupBtn && tabsBar) {
+        cupBtn.classList.toggle('hidden', !c.hasCup);
+        tabsBar.classList.toggle('grid-cols-5', c.hasCup);
+        tabsBar.classList.toggle('grid-cols-4', !c.hasCup);
+      }
+
+      // Cross-fade Israel league images vs clean flag gradient for Europe
+      ['15751', '15752', '15753'].forEach(id => {
+        const bgEl = document.getElementById('bg-' + id);
+        if (bgEl) bgEl.style.opacity = (state.country === 'IL' && id === state.leagueId) ? '0.94' : '0';
+      });
+
+      const grid = document.getElementById('leagueCardsGrid');
+      const euroBar = document.getElementById('euroIsraeliPlayersBar');
+
+      if (state.country === 'IL') {
+        grid.className = 'grid grid-cols-1 sm:grid-cols-3 gap-3.5';
+        euroBar.classList.add('hidden');
+        grid.innerHTML = c.leagues.map(id => {
+          const lg = LEAGUES[id];
+          const active = id === state.leagueId;
+          const leader = [...lg.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a))[0];
+          return `
+            <button data-pick-league="${id}" class="dyn-card text-right rounded-2xl p-4 sm:p-5 border-2 flex flex-col justify-between relative overflow-hidden ${active ? 'fed-header-bg text-white border-[#0038b8] shadow-xl' : 'bg-white/95 backdrop-blur-[2px] text-slate-900 border-slate-200/90 hover:border-[#0038b8]'}">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[10px] font-black px-2.5 py-0.5 rounded-full ${active ? 'bg-white text-[#0038b8]' : 'bg-blue-50 text-[#0038b8]'}">★ ${active ? 'ליגה נבחרת' : 'שלב 1'}</span>
+                  <span class="text-[11px] font-bold tabular-nums ${active ? 'text-blue-100' : 'text-slate-500'}">${lg.standings.length} קבוצות</span>
+                </div>
+                <div class="font-black text-xl tracking-tight">${lg.name}</div>
+                <div class="text-xs mt-1.5 ${active ? 'text-blue-100' : 'text-slate-500'}">מוליכה: <strong class="${active ? 'text-amber-300' : 'text-slate-900'}">${leader ? leader.name : ''}</strong> <span class="tabular-nums">(${leader.w}-${leader.l})</span></div>
+              </div>
+              <div class="mt-3.5 pt-2.5 border-t ${active ? 'border-white/20 text-blue-100' : 'border-slate-100 text-slate-500'} flex items-center justify-between text-[11px] font-bold">
+                <span class="tabular-nums">${lg.results.length} תוצאות · ${lg.upcoming.length} קרובים</span>
+                <span class="${active ? 'text-white' : 'text-[#0038b8]'}">הצג ←</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+        grid.querySelectorAll('[data-pick-league]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.leagueId = btn.dataset.pickLeague;
+            state.detailView = null;
+            state.selectedRound = 'ALL';
+            state.filterTeam = '';
+            state.filterVenue = '';
+            state.compareA = '';
+            state.compareB = '';
+            renderAll();
+          });
+        });
+      } else {
+        // Single-league European Country Hero Banner
+        const leader = [...l.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a))[0];
+        grid.className = 'grid grid-cols-1';
+        grid.innerHTML = `
+          <div class="fed-header-bg text-white rounded-2xl p-5 sm:p-6 shadow-xl border border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div class="inline-flex items-center gap-1.5 text-[11px] font-black bg-white/15 border border-white/25 px-3 py-0.5 rounded-full mb-2">
+                <span>${c.flag}</span><span>ליגה ראשונה · עונת 2026/27</span>
+              </div>
+              <h2 class="text-2xl sm:text-3xl font-black tracking-tight">${l.name}</h2>
+              <p class="text-xs sm:text-sm text-white/85 mt-1">מוליכת הטבלה: <strong class="text-amber-300">${leader.name} (${leader.w}-${leader.l})</strong> · ${l.standings.length} קבוצות · ${l.results.length} תוצאות אחרונות</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <a href="${l.tableUrl}" target="_blank" rel="noopener noreferrer" class="bg-white text-slate-900 font-extrabold text-xs px-4 py-2 rounded-full shadow hover:bg-slate-100 transition">לאתר ההתאחדות ↗</a>
+            </div>
+          </div>
+        `;
+        if (l.israeliPlayers && l.israeliPlayers.length) {
+          euroBar.classList.remove('hidden');
+          euroBar.innerHTML = `
+            <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center gap-2">
+              <span class="text-xs font-black text-slate-900 inline-flex items-center gap-1.5 ml-1">🇮🇱 שחקנים ישראלים בליגה:</span>
+              ${l.israeliPlayers.map(p => `
+                <button data-iso-team="${p.team}" class="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-full border transition hover:scale-[1.02] theme-soft-bg">
+                  <span>${p.name}</span>
+                  <span class="opacity-70">· ${p.team}</span>
+                </button>
+              `).join('')}
+            </div>
+          `;
+          euroBar.querySelectorAll('[data-iso-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.isoTeam, l.id)));
+        } else {
+          euroBar.classList.add('hidden');
+        }
+      }
+
+      // Dynamic League Spotlight Strip (handles Germany where pf/pa is null)
+      const hasPF = l.standings.every(s => typeof s.pf === 'number');
+      const bestOff = hasPF
+        ? [...l.standings].sort((a, b) => (b.pf / (b.gp || 1)) - (a.pf / (a.gp || 1)))[0]
+        : [...l.standings].sort((a, b) => getTeamDiff(b) - getTeamDiff(a))[0];
+      const bestDef = hasPF
+        ? [...l.standings].sort((a, b) => (a.pa / (a.gp || 1)) - (b.pa / (b.gp || 1)))[0]
+        : [...l.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a))[0];
+      const unbeaten = l.standings.filter(s => s.gp > 0 && s.l === 0 && (s.tech || 0) === 0);
+      const closest = [...l.results].sort((a, b) => Math.abs(a.homeScore - a.awayScore) - Math.abs(b.homeScore - b.awayScore))[0];
+
+      const sp = document.getElementById('leagueSpotlightStrip');
+      sp.innerHTML = `
+        <button data-spot-team="${bestOff.name}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
+          <div class="text-[10px] font-extrabold theme-text">${hasPF ? '🔥 ההתקפה הפורייה' : '📈 ההפרש הטוב בליגה'}</div>
+          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${bestOff.name}</div>
+          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">${hasPF ? (bestOff.pf / (bestOff.gp || 1)).toFixed(1) + ' נק׳ למשחק' : '<span dir="ltr">+' + getTeamDiff(bestOff) + '</span> הפרש'}</div>
+        </button>
+        <button data-spot-team="${bestDef.name}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
+          <div class="text-[10px] font-extrabold text-emerald-700">${hasPF ? '🛡️ ההגנה החזקה' : '⭐ מוליכת הטבלה'}</div>
+          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${bestDef.name}</div>
+          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">${hasPF ? (bestDef.pa / (bestDef.gp || 1)).toFixed(1) + ' ספיגה למשחק' : bestDef.pts + ' נקודות'}</div>
+        </button>
+        <button data-spot-match="${closest.id}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
+          <div class="text-[10px] font-extrabold text-amber-700">⚡ המשחק הצמוד</div>
+          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${closest.home} ${closest.homeScore}:${closest.awayScore} ${closest.away}</div>
+          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">הפרש ${Math.abs(closest.homeScore - closest.awayScore)} · ${closest.date}</div>
+        </button>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
+          <div class="text-[10px] font-extrabold text-slate-500">🏆 בלתי מנוצחות</div>
+          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${unbeaten.length ? unbeaten.map(u => u.name).join(' · ') : 'אין כרגע'}</div>
+          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">${unbeaten.length} מתוך ${l.standings.length} קבוצות</div>
+        </div>
+      `;
+      sp.querySelectorAll('[data-spot-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.spotTeam, state.leagueId)));
+      sp.querySelectorAll('[data-spot-match]').forEach(b => b.addEventListener('click', () => openMatchCenter(b.dataset.spotMatch, state.leagueId)));
+
+      document.querySelectorAll('.main-tab-btn').forEach(btn => {
+        const active = !state.detailView && btn.dataset.mainTab === state.mainTab;
+        btn.classList.toggle('scored-tab-active', active);
+        btn.classList.toggle('text-slate-600', !active);
+      });
+    }
+
+    // ===================== VIEW A: CALENDARIO =====================
+    function renderCalendario() {
+      const l = getLeague();
+      const all = getAllMatchesForLeague(l);
+      const rounds = [...new Set(all.map(m => m.roundNum).filter(r => r > 0))].sort((a, b) => a - b);
+
+      const rc = document.getElementById('roundCarousel');
+      rc.innerHTML = [
+        `<button data-round="ALL" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition ${state.selectedRound === 'ALL' ? 'scored-pill-active' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0038b8]'}">כל המחזורים</button>`,
+        ...rounds.map(r => {
+          const active = state.selectedRound === String(r);
+          const isCurrent = (r === 5);
+          return `<button data-round="${r}" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition inline-flex items-center gap-1.5 ${active ? 'scored-pill-active' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0038b8]'}">
+            <span>מחזור ${r}</span>
+            ${isCurrent ? `<span class="text-[9px] px-1.5 py-0.5 rounded-full ${active ? 'bg-white text-[#0038b8]' : 'bg-[#0038b8] text-white'}">נוכחי</span>` : ''}
+          </button>`;
+        })
+      ].join('');
+      rc.querySelectorAll('[data-round]').forEach(b => b.addEventListener('click', () => { state.selectedRound = b.dataset.round; renderCalendario(); }));
+
+      const tSel = document.getElementById('filterTeamSelect');
+      const vSel = document.getElementById('filterVenueSelect');
+      const teams = l.standings.map(s => s.name);
+      const venues = [...new Set(all.map(m => m.venue).filter(Boolean))].sort();
+      tSel.innerHTML = `<option value="">כל הקבוצות (${teams.length})</option>` + teams.map(t => `<option value="${t}" ${state.filterTeam === t ? 'selected' : ''}>${t}</option>`).join('');
+      vSel.innerHTML = `<option value="">כל האולמות (${venues.length})</option>` + venues.map(v => `<option value="${v}" ${state.filterVenue === v ? 'selected' : ''}>${v}</option>`).join('');
+      document.getElementById('togglePastGames').checked = state.showPast;
+      document.getElementById('toggleVideoOnly').checked = state.videoOnly;
+
+      const filtered = all.filter(m => {
+        if (state.selectedRound !== 'ALL' && String(m.roundNum) !== state.selectedRound) return false;
+        if (state.filterTeam && m.home !== state.filterTeam && m.away !== state.filterTeam) return false;
+        if (state.filterVenue && m.venue !== state.filterVenue) return false;
+        if (!state.showPast && m.ended) return false;
+        if (state.videoOnly && !getMatchVideoUrl(m)) return false;
+        return true;
+      });
+      document.getElementById('matchCounterBadge').textContent = `${filtered.length} משחקים`;
+
+      const chips = [];
+      if (state.selectedRound !== 'ALL') chips.push({ label: `מחזור ${state.selectedRound}`, clear: 'round' });
+      if (state.filterTeam) chips.push({ label: state.filterTeam, clear: 'team' });
+      if (state.filterVenue) chips.push({ label: state.filterVenue, clear: 'venue' });
+      if (!state.showPast) chips.push({ label: 'עתידיים בלבד', clear: 'past' });
+      if (state.videoOnly) chips.push({ label: '▶ עם שידור בלבד', clear: 'video' });
+
+      const bar = document.getElementById('activeFiltersBar');
+      if (chips.length) {
+        bar.classList.remove('hidden');
+        bar.innerHTML = `<span class="text-[11px] font-bold text-slate-500">מסננים:</span>` +
+          chips.map(c => `<button data-clear="${c.clear}" class="inline-flex items-center gap-1 bg-blue-50 text-[#0038b8] border border-blue-200 font-bold px-2.5 py-0.5 rounded-full">${c.label} <span>✕</span></button>`).join('') +
+          `<button data-clear="all" class="text-slate-500 hover:text-rose-600 font-bold underline mr-1">נקה הכל</button>`;
+        bar.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => {
+          const c = b.dataset.clear;
+          if (c === 'round' || c === 'all') state.selectedRound = 'ALL';
+          if (c === 'team' || c === 'all') state.filterTeam = '';
+          if (c === 'venue' || c === 'all') state.filterVenue = '';
+          if (c === 'past' || c === 'all') state.showPast = true;
+          if (c === 'video' || c === 'all') state.videoOnly = false;
+          renderCalendario();
+        }));
+      } else bar.classList.add('hidden');
+
+      const container = document.getElementById('calendarMatchesContainer');
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">לא נמצאו משחקים התואמים למסננים שנבחרו.</div>`;
+        return;
+      }
+
+      const groups = {};
+      filtered.forEach(m => { if (!groups[m.date]) groups[m.date] = []; groups[m.date].push(m); });
+      container.innerHTML = Object.entries(groups).map(([date, list]) => `
+        <div class="space-y-2.5">
+          <div class="flex items-center gap-2 text-xs font-black text-slate-900 bg-white/85 backdrop-blur-sm px-3 py-1 rounded-full w-fit shadow-sm">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#0038b8] ring-4 ring-blue-100"></span>
+            <span>${formatHebrewDate(date)}</span>
+            <span class="text-slate-400 font-semibold tabular-nums">(${date})</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            ${list.map(m => {
+              const hc = getTeamColor(m.home), ac = getTeamColor(m.away);
+              const hWin = m.ended && m.homeScore > m.awayScore;
+              const aWin = m.ended && m.awayScore > m.homeScore;
+              const isClose = m.ended && Math.abs(m.homeScore - m.awayScore) <= 5;
+              return `
+                <div class="dyn-card bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between" style="border-right: 4px solid ${hc}; border-left: 4px solid ${ac};">
+                  <div class="p-4 space-y-3">
+                    <div class="flex items-center justify-between text-[11px]">
+                      <span class="font-bold text-slate-500 tabular-nums">${m.roundNum ? `מחזור ${m.roundNum} · ` : ''}${m.time || ''}</span>
+                      <div class="flex items-center gap-1.5">
+                        ${getMatchVideoUrl(m) ? (m.ended
+                          ? `<button data-watch-match="${m.id}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="צפייה חוזרת במשחק"><span>▶</span><span>צפייה</span></button>`
+                          : `<a href="${getMatchVideoUrl(m)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 text-white shadow-sm"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span><span>שידור חי</span></a>`
+                        ) : ''}
+                        ${isClose ? `<span class="px-2 py-0.5 rounded-full font-black bg-amber-100 text-amber-800">צמוד</span>` : ''}
+                        <span class="px-2.5 py-0.5 rounded-full font-extrabold ${m.ended ? 'bg-[#0a142f] text-white' : 'bg-blue-50 text-[#0038b8]'}">${m.ended ? 'נגמר' : 'בהמתנה'}</span>
+                      </div>
+                    </div>
+                    <div class="space-y-2">
+                      <div class="flex items-center justify-between gap-2">
+                        <button data-open-team="${m.home}" class="flex items-center gap-2.5 text-right min-w-0 hover:text-[#0038b8] transition">
+                          ${renderTeamBadge(m.home, 'w-10 h-10 sm:w-11 sm:h-11', 'text-xs')}
+                          <span class="text-sm truncate ${hWin ? 'font-black text-slate-950' : 'font-semibold text-slate-600'}">${m.home}</span>
+                        </button>
+                        <span class="tabular-nums text-lg ${hWin ? 'font-black text-slate-950' : 'font-bold text-slate-400'}">${m.ended ? m.homeScore : '—'}</span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2">
+                        <button data-open-team="${m.away}" class="flex items-center gap-2.5 text-right min-w-0 hover:text-[#0038b8] transition">
+                          ${renderTeamBadge(m.away, 'w-10 h-10 sm:w-11 sm:h-11', 'text-xs')}
+                          <span class="text-sm truncate ${aWin ? 'font-black text-slate-950' : 'font-semibold text-slate-600'}">${m.away}</span>
+                        </button>
+                        <span class="tabular-nums text-lg ${aWin ? 'font-black text-slate-950' : 'font-bold text-slate-400'}">${m.ended ? m.awayScore : '—'}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="px-4 py-2.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
+                    <span class="text-slate-500 truncate">${m.venue || ''}</span>
+                    ${m.ended
+                      ? `<button data-open-match="${m.id}" class="font-black text-[#0038b8] hover:underline shrink-0">מרכז משחק ‹</button>`
+                      : `<button data-add-live="${m.id}" data-add-label="${m.home} נגד ${m.away} (${m.date})" class="text-slate-500 hover:text-rose-600 font-bold shrink-0">${getMatchVideoUrl(m) ? 'ערוך קישור שידור' : '+ קישור שידור'}</button>`}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('[data-open-match]').forEach(b => b.addEventListener('click', () => openMatchCenter(b.dataset.openMatch, state.leagueId, 'resumen')));
+      container.querySelectorAll('[data-watch-match]').forEach(b => b.addEventListener('click', () => openMatchCenter(b.dataset.watchMatch, state.leagueId, 'video')));
+      container.querySelectorAll('[data-add-live]').forEach(b => b.addEventListener('click', () => openVideoModal(b.dataset.addLive, b.dataset.addLabel, state.customVideos[b.dataset.addLive] || '')));
+      container.querySelectorAll('[data-open-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.openTeam, state.leagueId)));
+    }
+
+    // ===================== VIEW B: CLASIFICACIÓN =====================
+    function renderClasificacion() {
+      const l = getLeague();
+      document.getElementById('standingsTitle').textContent = `טבלת דירוג — ${l.name} (שלב 1)`;
+      document.getElementById('standingsLogligBtn').href = l.tableUrl;
+
+      const enriched = l.standings.map(s => {
+        const hasPF = typeof s.pf === 'number' && typeof s.pa === 'number';
+        const diff = getTeamDiff(s);
+        return {
+          ...s, tech: s.tech || 0, diff, hasPF,
+          winPct: s.gp ? (s.w / s.gp) * 100 : 0,
+          ppg: (hasPF && s.gp) ? s.pf / s.gp : -1,
+          papg: (hasPF && s.gp) ? s.pa / s.gp : -1,
+          form: getTeamForm(l, s.name)
+        };
+      });
+      enriched.sort((a, b) => {
+        const mult = state.sortDir === 'desc' ? -1 : 1;
+        const va = a[state.sortCol], vb = b[state.sortCol];
+        if (va !== vb) return (va > vb ? 1 : -1) * mult;
+        return (b.pts - a.pts) || (b.diff - a.diff);
+      });
+
+      const tbody = document.getElementById('standingsTbody');
+      tbody.innerHTML = enriched.map((s, idx) => {
+        const col = getTeamColor(s.name);
+        const rankPill = idx === 0 ? 'bg-amber-100 text-amber-800 border border-amber-300' : idx < 3 ? 'bg-blue-50 text-[#0038b8]' : 'text-slate-600';
+        return `
+          <tr data-row-team="${s.name}" class="cursor-pointer hover:bg-blue-50/70 transition" style="border-right: 4px solid ${col};">
+            <td class="py-3 px-2 text-center"><span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-black tabular-nums ${rankPill}">${idx + 1}</span></td>
+            <td class="py-3 px-2">
+              <div class="flex items-center gap-2.5">
+                ${renderTeamBadge(s.name, 'w-9 h-9 sm:w-10 sm:h-10', 'text-xs')}
+                <span class="font-extrabold text-slate-900">${s.name}</span>
+              </div>
+            </td>
+            <td class="py-3 px-2 text-center font-black tabular-nums text-[#0038b8] text-sm">${s.pts}</td>
+            <td class="py-3 px-2 text-center tabular-nums text-slate-700">${s.gp}</td>
+            <td class="py-3 px-2 text-center tabular-nums font-bold text-emerald-700">${s.w}</td>
+            <td class="py-3 px-2 text-center tabular-nums text-slate-600">${s.winPct.toFixed(0)}%</td>
+            <td class="py-3 px-2 text-center tabular-nums text-rose-700">${s.l}</td>
+            <td class="hidden md:table-cell py-3 px-2 text-center tabular-nums ${s.tech > 0 ? 'font-bold text-amber-700' : 'text-slate-400'}">${s.tech}</td>
+            <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-700">${s.hasPF ? s.pf : '—'}</td>
+            <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-700">${s.hasPF ? s.pa : '—'}</td>
+            <td class="py-3 px-2 text-center tabular-nums font-black ${s.diff >= 0 ? 'text-emerald-700' : 'text-rose-700'}"><span dir="ltr" class="inline-block">${s.diff > 0 ? '+' + s.diff : s.diff}</span></td>
+            <td class="hidden lg:table-cell py-3 px-2 text-center tabular-nums text-slate-600">${s.hasPF ? s.ppg.toFixed(1) : '—'}</td>
+            <td class="hidden lg:table-cell py-3 px-2 text-center tabular-nums text-slate-600">${s.hasPF ? s.papg.toFixed(1) : '—'}</td>
+            <td class="hidden xl:table-cell py-3 px-2 text-center">
+              <div class="inline-flex items-center gap-1">${s.form.map(w => `<span class="w-4 h-4 rounded-full text-[9px] font-black inline-flex items-center justify-center ${w ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}">${w ? 'נ' : 'ה'}</span>`).join('')}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      tbody.querySelectorAll('[data-row-team]').forEach(tr => tr.addEventListener('click', () => openTeamProfile(tr.dataset.rowTeam, state.leagueId)));
+    }
+
+    // ===================== VIEW C: EQUIPOS =====================
+    function renderEquipos() {
+      const leaguesToShow = state.showAllLeagues ? ['15751', '15752', '15753', 'ES_SL', 'IT_SA', 'DE_RBBL1'] : [state.leagueId];
+      const q = state.teamSearch.trim();
+      const cards = [];
+      leaguesToShow.forEach(lid => {
+        const lg = LEAGUES[lid];
+        const sorted = [...lg.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a));
+        sorted.forEach((t, idx) => {
+          if (q && !t.name.toLowerCase().includes(q.toLowerCase())) return;
+          const col = getTeamColor(t.name);
+          const diff = getTeamDiff(t);
+          const form = getTeamForm(lg, t.name);
+          cards.push(`
+            <button data-card-team="${t.name}" data-card-league="${lid}" class="dyn-card bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200/90 hover:border-[#0038b8] p-4 shadow-sm text-right flex items-center gap-3.5">
+              ${renderTeamBadge(t.name, 'w-16 h-16 sm:w-20 sm:h-20', 'text-lg')}
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-extrabold text-[#0038b8]">${lg.name} · מקום #${idx + 1}</div>
+                <div class="font-black text-sm text-slate-900 truncate mt-0.5">${t.name}</div>
+                <div class="text-xs text-slate-500 mt-1 flex items-center justify-between gap-2 tabular-nums">
+                  <span><strong class="text-slate-800">${t.w}-${t.l}</strong> · ${t.pts} נק׳ · <span dir="ltr" class="${diff >= 0 ? 'text-emerald-700' : 'text-rose-700'} font-bold">${diff > 0 ? '+' + diff : diff}</span></span>
+                  <span class="inline-flex gap-0.5">${form.slice(-3).map(w => `<span class="w-2 h-2 rounded-full ${w ? 'bg-emerald-500' : 'bg-rose-500'}"></span>`).join('')}</span>
+                </div>
+              </div>
+              <span class="text-slate-400 font-black">‹</span>
+            </button>
+          `);
+        });
+      });
+      const c = document.getElementById('teamsGridContainer');
+      c.innerHTML = cards.length ? cards.join('') : `<div class="col-span-full bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">לא נמצאו קבוצות תואמות.</div>`;
+      c.querySelectorAll('[data-card-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.cardTeam, b.dataset.cardLeague)));
+    }
+
+    // ===================== VIEW D: HEAD-TO-HEAD COMPARISON =====================
+    function renderCompare() {
+      const l = getLeague();
+      const sorted = [...l.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a));
+      if (!state.compareA || !sorted.some(s => s.name === state.compareA)) state.compareA = sorted[0].name;
+      if (!state.compareB || !sorted.some(s => s.name === state.compareB) || state.compareB === state.compareA) state.compareB = sorted[1].name;
+
+      const selA = document.getElementById('compareTeamA');
+      const selB = document.getElementById('compareTeamB');
+      selA.innerHTML = sorted.map(s => `<option value="${s.name}" ${s.name === state.compareA ? 'selected' : ''}>${s.name}</option>`).join('');
+      selB.innerHTML = sorted.map(s => `<option value="${s.name}" ${s.name === state.compareB ? 'selected' : ''}>${s.name}</option>`).join('');
+
+      const a = sorted.find(s => s.name === state.compareA);
+      const b = sorted.find(s => s.name === state.compareB);
+      const hasPF = typeof a.pf === 'number' && typeof b.pf === 'number';
+      const metrics = [
+        { label: 'נקודות ליגה', va: a.pts, vb: b.pts, fmt: v => String(v), higherWins: true },
+        { label: 'אחוז ניצחונות', va: a.gp ? (a.w / a.gp) * 100 : 0, vb: b.gp ? (b.w / b.gp) * 100 : 0, fmt: v => v.toFixed(0) + '%', higherWins: true },
+        ...(hasPF ? [
+          { label: 'ממוצע קליעה (למשחק)', va: a.gp ? a.pf / a.gp : 0, vb: b.gp ? b.pf / b.gp : 0, fmt: v => v.toFixed(1), higherWins: true },
+          { label: 'ממוצע ספיגה (נמוך עדיף)', va: a.gp ? a.pa / a.gp : 0, vb: b.gp ? b.pa / b.gp : 0, fmt: v => v.toFixed(1), higherWins: false }
+        ] : []),
+        { label: 'הפרש סלים כולל', va: getTeamDiff(a), vb: getTeamDiff(b), fmt: v => (v > 0 ? '+' + v : String(v)), higherWins: true, isLtr: true }
+      ];
+
+      const h2h = l.results.find(r => (r.home === a.name && r.away === b.name) || (r.home === b.name && r.away === a.name));
+      const panel = document.getElementById('compareResultPanel');
+      panel.innerHTML = `
+        <div class="space-y-3">
+          ${metrics.map(m => {
+            const maxVal = Math.max(Math.abs(m.va), Math.abs(m.vb), 1);
+            const pctA = Math.max(8, Math.round((Math.abs(m.va) / maxVal) * 100));
+            const pctB = Math.max(8, Math.round((Math.abs(m.vb) / maxVal) * 100));
+            const aLeads = m.higherWins ? m.va > m.vb : m.va < m.vb;
+            const bLeads = m.higherWins ? m.vb > m.va : m.vb < m.va;
+            return `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="tabular-nums font-black ${aLeads ? 'text-[#0038b8]' : 'text-slate-600'}">${m.isLtr ? `<span dir="ltr">${m.fmt(m.va)}</span>` : m.fmt(m.va)}</span>
+                  <span class="font-extrabold text-slate-700">${m.label}</span>
+                  <span class="tabular-nums font-black ${bLeads ? 'text-rose-600' : 'text-slate-600'}">${m.isLtr ? `<span dir="ltr">${m.fmt(m.vb)}</span>` : m.fmt(m.vb)}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 items-center">
+                  <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden flex justify-start"><div class="h-full bg-[#0038b8] rounded-full transition-all duration-300" style="width:${pctA}%"></div></div>
+                  <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden flex justify-end"><div class="h-full bg-rose-500 rounded-full transition-all duration-300" style="width:${pctB}%"></div></div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        ${h2h ? `
+          <div class="p-4 rounded-xl bg-blue-50 border border-blue-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs">
+              <div class="font-black text-[#0038b8]">מפגש ישיר העונה (${h2h.date})</div>
+              <div class="font-bold text-slate-900 mt-0.5">${h2h.home} <span class="tabular-nums font-black">${h2h.homeScore} : ${h2h.awayScore}</span> ${h2h.away}</div>
+            </div>
+            <button id="openH2HMatchBtn" class="bg-[#0038b8] text-white font-bold text-xs px-3.5 py-1.5 rounded-full">למרכז המשחק ‹</button>
+          </div>
+        ` : `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">שתי הקבוצות טרם נפגשו העונה בשלב 1.</div>`}
+      `;
+      const h2hBtn = document.getElementById('openH2HMatchBtn');
+      if (h2hBtn && h2h) h2hBtn.addEventListener('click', () => openMatchCenter(h2h.id, state.leagueId));
+    }
+
+    // ===================== DETAIL VIEW 1: MATCH CENTER =====================
+    let matchLeadChartInst = null;
+    function openMatchCenter(matchId, leagueId, initialSubTab) {
+      state.activeMatchId = matchId;
+      state.activeMatchLeagueId = leagueId || state.leagueId;
+      state.leagueId = state.activeMatchLeagueId;
+      state.detailView = 'match';
+      state.matchSubTab = initialSubTab || 'resumen';
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderMatchCenter() {
+      const l = getLeague(state.activeMatchLeagueId);
+      const g = l.results.find(r => r.id === state.activeMatchId) || l.results[0];
+      if (!g) return;
+      const hc = getTeamColor(g.home), ac = getTeamColor(g.away);
+      const winner = g.homeScore >= g.awayScore ? g.home : g.away;
+      const margin = Math.abs(g.homeScore - g.awayScore);
+      const hasQ = Array.isArray(g.qHome) && Array.isArray(g.qAway);
+      const qLabels = hasQ ? g.qHome.map((_, i) => i < 4 ? `Q${i + 1}` : 'Q5') : ['Q1', 'Q2', 'Q3', 'Q4'];
+
+      document.getElementById('matchHeroCard').innerHTML = `
+        <div class="rounded-2xl overflow-hidden shadow-lg border border-slate-200 bg-white">
+          <div class="p-5 sm:p-6 text-white court-pattern" style="background: linear-gradient(115deg, ${hc} 0%, #0a142f 52%, ${ac} 100%);">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-white/85 mb-4">
+              <span class="font-extrabold">${l.name} · ${g.source}</span>
+              <span class="tabular-nums">${g.date} · ${g.time} · ${g.venue}</span>
+            </div>
+            <div class="grid grid-cols-3 items-center gap-2 text-center">
+              <button data-mc-team="${g.home}" class="group">
+                <div class="mx-auto mb-1.5 flex justify-center group-hover:scale-105 transition">${renderTeamBadge(g.home, 'w-20 h-20 sm:w-24 sm:h-24', 'text-xl')}</div>
+                <div class="font-black text-sm sm:text-base leading-tight group-hover:underline">${g.home}</div>
+              </button>
+              <div>
+                <div class="text-3xl sm:text-5xl font-black tabular-nums tracking-tight">${g.homeScore} : ${g.awayScore}</div>
+                <div class="inline-block mt-2 text-[11px] font-extrabold bg-white/15 border border-white/25 px-3 py-0.5 rounded-full">${winner} מנצחת ב-${margin}</div>
+              </div>
+              <button data-mc-team="${g.away}" class="group">
+                <div class="mx-auto mb-1.5 flex justify-center group-hover:scale-105 transition">${renderTeamBadge(g.away, 'w-20 h-20 sm:w-24 sm:h-24', 'text-xl')}</div>
+                <div class="font-black text-sm sm:text-base leading-tight group-hover:underline">${g.away}</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="p-4 bg-white overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-center border-collapse tabular-nums">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 font-extrabold">
+                  <th class="py-1.5 px-2 text-right">רבעים (Loglig)</th>
+                  ${qLabels.map(q => `<th class="py-1.5 px-2">${q}</th>`).join('')}
+                  <th class="py-1.5 px-2 text-slate-900">סופי</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-slate-100">
+                  <td class="py-2 px-2 text-right font-bold text-slate-900">${g.home}</td>
+                  ${hasQ ? g.qHome.map((v, i) => `<td class="py-2 px-2 ${v > g.qAway[i] ? 'font-black text-[#0038b8]' : 'text-slate-600'}">${v}</td>`).join('') : '<td colspan="4" class="py-2 text-slate-400">אין פירוט רבעים ב-Loglig</td>'}
+                  <td class="py-2 px-2 font-black text-slate-950">${g.homeScore}</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-2 text-right font-bold text-slate-900">${g.away}</td>
+                  ${hasQ ? g.qAway.map((v, i) => `<td class="py-2 px-2 ${v > g.qHome[i] ? 'font-black text-[#0038b8]' : 'text-slate-600'}">${v}</td>`).join('') : '<td colspan="4" class="py-2 text-slate-400">—</td>'}
+                  <td class="py-2 px-2 font-black text-slate-950">${g.awayScore}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      document.querySelectorAll('[data-mc-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.mcTeam, l.id)));
+
+      document.querySelectorAll('.match-sub-btn').forEach(b => {
+        const act = b.dataset.matchSub === state.matchSubTab;
+        b.classList.toggle('scored-tab-active', act);
+        b.classList.toggle('text-slate-600', !act);
+      });
+      document.querySelectorAll('.chart-mode-btn').forEach(b => {
+        const act = b.dataset.chartMode === state.matchChartMode;
+        b.classList.toggle('scored-pill-active', act);
+        b.classList.toggle('text-slate-600', !act);
+      });
+      document.getElementById('matchSubResumen').classList.toggle('hidden', state.matchSubTab !== 'resumen');
+      document.getElementById('matchSubVideo').classList.toggle('hidden', state.matchSubTab !== 'video');
+      document.getElementById('matchSubEstadisticas').classList.toggle('hidden', state.matchSubTab !== 'estadisticas');
+
+      const vBox = document.getElementById('matchSubVideo');
+      const vUrl = getMatchVideoUrl(g);
+      const ytId = extractYouTubeId(vUrl);
+      if (vUrl) {
+        vBox.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="font-black text-sm text-slate-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-rose-600 text-white text-xs inline-flex items-center justify-center">▶</span>
+              <span>צפייה במשחק: ${g.home} — ${g.away}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <a href="${vUrl}" target="_blank" rel="noopener noreferrer" class="bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm transition">פתח במקור השידור ↗</a>
+              <button id="mcEditVideoBtn" class="text-xs font-bold text-slate-500 hover:text-[#0038b8] underline">ערוך קישור</button>
+            </div>
+          </div>
+          ${ytId
+            ? `<div class="aspect-video w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-200 shadow-inner">
+                 <iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/${ytId}" title="${g.home} vs ${g.away}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+               </div>`
+            : `<div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2.5">
+                 <div class="text-sm font-bold text-slate-800">קישור צפייה ישיר זמין בפלטפורמה חיצונית</div>
+                 <a href="${vUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 bg-[#0038b8] text-white font-extrabold text-xs px-4 py-2 rounded-full">מעבר לצפייה במשחק ↗</a>
+               </div>`
+          }
+        `;
+        document.getElementById('mcEditVideoBtn').addEventListener('click', () => openVideoModal(g.id, `${g.home} — ${g.away} (${g.date})`, vUrl));
+      } else {
+        vBox.innerHTML = `
+          <div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-3">
+            <div class="text-sm font-bold text-slate-700">טרם שויך קישור שידור או צפייה חוזרת למשחק זה.</div>
+            <button id="mcAddVideoBtn" class="bg-[#0038b8] hover:bg-blue-700 text-white font-extrabold text-xs px-4 py-2 rounded-full shadow transition">+ הוסף קישור שידור למשחק</button>
+          </div>
+        `;
+        document.getElementById('mcAddVideoBtn').addEventListener('click', () => openVideoModal(g.id, `${g.home} — ${g.away} (${g.date})`, ''));
+      }
+      document.getElementById('matchChartModeToggle').classList.toggle('hidden', state.matchSubTab !== 'resumen' || !hasQ);
+
+      const diffs = hasQ ? g.qHome.map((v, i) => v - g.qAway[i]) : [];
+      let cum = 0, maxHomeLead = 0, maxAwayLead = 0, bestQIdx = 0;
+      const leadSeries = [0], leadLabels = ['פתיחה'];
+      if (hasQ) {
+        diffs.forEach((d, i) => {
+          cum += d; leadSeries.push(cum); leadLabels.push(i < 4 ? `סוף Q${i + 1}` : 'סוף Q5');
+          if (cum > maxHomeLead) maxHomeLead = cum;
+          if (-cum > maxAwayLead) maxAwayLead = -cum;
+          if (Math.abs(d) > Math.abs(diffs[bestQIdx])) bestQIdx = i;
+        });
+      } else {
+        leadSeries.push(g.homeScore - g.awayScore); leadLabels.push('סופי');
+      }
+
+      document.getElementById('matchKeysGrid').innerHTML = `
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${g.home})</div>
+          <div class="text-2xl font-black text-[#0038b8] tabular-nums mt-0.5"><span dir="ltr">+${maxHomeLead}</span></div>
+        </div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${g.away})</div>
+          <div class="text-2xl font-black text-rose-600 tabular-nums mt-0.5"><span dir="ltr">+${maxAwayLead}</span></div>
+        </div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <div class="text-[11px] font-bold text-slate-500">הרבע המכריע</div>
+          <div class="text-xl font-black text-slate-900 mt-0.5">${hasQ ? (bestQIdx < 4 ? `Q${bestQIdx + 1}` : 'Q5') : '—'}</div>
+        </div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <div class="text-[11px] font-bold text-slate-500">פער ברבע המכריע</div>
+          <div class="text-xl font-black text-emerald-700 tabular-nums mt-0.5">${hasQ ? `${g.qHome[bestQIdx]}-${g.qAway[bestQIdx]}` : '—'}</div>
+        </div>
+      `;
+
+      if (matchLeadChartInst) matchLeadChartInst.destroy();
+      if (state.matchChartMode === 'quarters' && hasQ) {
+        document.getElementById('matchChartTitle').textContent = 'השוואת ניקוד לפי רבעים';
+        matchLeadChartInst = new Chart(document.getElementById('matchLeadChart'), {
+          type: 'bar',
+          data: {
+            labels: qLabels,
+            datasets: [
+              { label: g.home, data: g.qHome, backgroundColor: '#0038b8', borderRadius: 6 },
+              { label: g.away, data: g.qAway, backgroundColor: '#f43f5e', borderRadius: 6 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { font: { family: 'Heebo', weight: 'bold' } } } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } } }
+        });
+      } else {
+        document.getElementById('matchChartTitle').textContent = 'יתרון במגרש לאורך המשחק';
+        matchLeadChartInst = new Chart(document.getElementById('matchLeadChart'), {
+          type: 'line',
+          data: {
+            labels: leadLabels,
+            datasets: [{
+              label: `יתרון (${g.home} חיובי / ${g.away} שלילי)`,
+              data: leadSeries, borderColor: '#0038b8', backgroundColor: 'rgba(0, 56, 184, 0.14)',
+              fill: true, tension: 0.28, borderWidth: 2.8, pointRadius: 4.5,
+              pointBackgroundColor: leadSeries.map(v => v >= 0 ? '#0038b8' : '#e11d48')
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } } }
+        });
+      }
+    }
+
+    // ===================== DETAIL VIEW 2: TEAM PROFILE =====================
+    let teamDiffChartInst = null;
+    function openTeamProfile(teamName, leagueId) {
+      state.activeTeamName = teamName;
+      state.activeTeamLeagueId = leagueId || state.leagueId;
+      state.leagueId = state.activeTeamLeagueId;
+      state.country = LEAGUES[state.leagueId].country || 'IL';
+      state.detailView = 'team';
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderTeamProfile() {
+      const l = getLeague(state.activeTeamLeagueId);
+      const t = l.standings.find(s => s.name === state.activeTeamName) || l.standings[0];
+      if (!t) return;
+      const col = getTeamColor(t.name);
+      const hasPF = typeof t.pf === 'number' && typeof t.pa === 'number';
+      const sorted = [...l.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a));
+      const rank = sorted.findIndex(x => x.name === t.name) + 1;
+      const diff = getTeamDiff(t);
+      const ppg = (hasPF && t.gp) ? (t.pf / t.gp) : null;
+      const papg = (hasPF && t.gp) ? (t.pa / t.gp) : null;
+      const ppgRank = hasPF ? [...l.standings].sort((a, b) => (b.pf / (b.gp || 1)) - (a.pf / (a.gp || 1))).findIndex(x => x.name === t.name) + 1 : null;
+      const defRank = hasPF ? [...l.standings].sort((a, b) => (a.pa / (a.gp || 1)) - (b.pa / (b.gp || 1))).findIndex(x => x.name === t.name) + 1 : null;
+
+      const teamResults = l.results.filter(r => r.home === t.name || r.away === t.name).sort((a, b) => parseDateKey(a.date).localeCompare(parseDateKey(b.date)));
+      const teamUpcoming = l.upcoming.filter(u => u.home === t.name || u.away === t.name);
+      const formDots = teamResults.slice(-5).map(r => {
+        const win = (r.home === t.name && r.homeScore > r.awayScore) || (r.away === t.name && r.awayScore > r.homeScore);
+        return `<span class="w-6 h-6 rounded-full text-[11px] font-black inline-flex items-center justify-center ${win ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}">${win ? 'נ' : 'ה'}</span>`;
+      }).join('');
+
+      document.getElementById('teamHeroCard').innerHTML = `
+        <div class="rounded-2xl overflow-hidden shadow-lg text-white p-5 sm:p-6 court-pattern" style="background: linear-gradient(115deg, ${col} 0%, #0a142f 85%);">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              ${renderTeamBadge(t.name, 'w-20 h-20 sm:w-24 sm:h-24', 'text-2xl')}
+              <div>
+                <div class="text-xs font-bold text-white/80">${l.name} · מקום #${rank} מתוך ${l.standings.length}</div>
+                <h2 class="text-2xl sm:text-3xl font-black tracking-tight mt-0.5">${t.name}</h2>
+                <div class="flex items-center gap-2 mt-2">
+                  <span class="text-xs font-bold text-white/80">רצף אחרון:</span>
+                  <div class="flex items-center gap-1">${formDots || '<span class="text-xs text-white/60">—</span>'}</div>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-4 bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-center">
+              <div><div class="text-[11px] text-white/75">מאזן</div><div class="text-2xl font-black tabular-nums">${t.w}-${t.l}</div></div>
+              <div class="w-px h-8 bg-white/20"></div>
+              <div><div class="text-[11px] text-white/75">נק׳</div><div class="text-2xl font-black tabular-nums">${t.pts}</div></div>
+              <div class="w-px h-8 bg-white/20"></div>
+              <div><div class="text-[11px] text-white/75">הפרש</div><div class="text-2xl font-black tabular-nums"><span dir="ltr">${diff > 0 ? '+' + diff : diff}</span></div></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const cup = CUP_DATA[l.id];
+      const cupBanner = document.getElementById('teamCupBanner');
+      if (cup && cupBanner) {
+        const pre = cup.prelims.find(p => p.teamA === t.name || p.teamB === t.name);
+        const qtr = cup.quarters.find(q => q.teamA === t.name || q.teamB === t.name);
+        const fx = pre || qtr;
+        if (fx) {
+          const opp = fx.teamA === t.name ? fx.teamB : fx.teamA;
+          const stageLbl = pre ? 'מוקדמות גביע המדינה' : `רבע גמר גביע המדינה (משחק ${qtr.num})`;
+          cupBanner.innerHTML = `
+            <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+              <div class="flex items-center gap-3">
+                <span class="text-2xl">🏆</span>
+                <div class="text-xs">
+                  <div class="font-black text-amber-900">${stageLbl}</div>
+                  <div class="font-bold text-slate-900 text-sm mt-0.5">מול ${opp}</div>
+                  <div class="text-amber-800 font-semibold tabular-nums mt-0.5">${fx.dates.join(' · ')}</div>
+                </div>
+              </div>
+              <button id="teamOpenCopaBtn" class="bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs px-3.5 py-2 rounded-full transition">לעץ הגביע המלא ‹</button>
+            </div>
+          `;
+          document.getElementById('teamOpenCopaBtn').addEventListener('click', () => {
+            state.detailView = null;
+            state.mainTab = 'copa';
+            renderAll();
+          });
+        } else {
+          cupBanner.innerHTML = '';
+        }
+      }
+
+      document.getElementById('teamSeasonCards').innerHTML = `
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">ממוצע קליעה</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${hasPF ? ppg.toFixed(1) : '—'}</div><div class="text-[11px] font-extrabold theme-text mt-0.5">${hasPF ? '#' + ppgRank + ' בליגה' : 'לא מפורסם בטבלה'}</div></div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">ממוצע ספיגה</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${hasPF ? papg.toFixed(1) : '—'}</div><div class="text-[11px] font-extrabold text-emerald-700 mt-0.5">${hasPF ? '#' + defRank + ' בהגנה' : 'לא מפורסם בטבלה'}</div></div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">אחוז ניצחונות</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${t.gp ? Math.round((t.w / t.gp) * 100) : 0}%</div><div class="text-[11px] text-slate-500 mt-0.5">${t.gp} משחקים</div></div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">הפרש ממוצע</div><div class="text-2xl font-black tabular-nums mt-0.5 ${diff >= 0 ? 'text-emerald-700' : 'text-rose-700'}"><span dir="ltr">${t.gp ? ((diff / t.gp) > 0 ? '+' + (diff / t.gp).toFixed(1) : (diff / t.gp).toFixed(1)) : '0.0'}</span></div><div class="text-[11px] text-slate-500 mt-0.5">${l.name}</div></div>
+      `;
+
+      const chartLabels = teamResults.map(r => r.date.slice(0, 5));
+      const chartData = teamResults.map(r => r.home === t.name ? (r.homeScore - r.awayScore) : (r.awayScore - r.homeScore));
+      if (teamDiffChartInst) teamDiffChartInst.destroy();
+      teamDiffChartInst = new Chart(document.getElementById('teamGameDiffChart'), {
+        type: 'bar',
+        data: { labels: chartLabels, datasets: [{ label: 'הפרש', data: chartData, backgroundColor: chartData.map(v => v >= 0 ? '#0038b8' : '#e11d48'), borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } } }
+      });
+
+      document.getElementById('teamMatchesSplit').innerHTML = `
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2.5">
+          <h3 class="font-black text-sm text-slate-900">תוצאות (${teamResults.length})</h3>
+          ${[...teamResults].reverse().map(r => {
+            const isH = r.home === t.name, us = isH ? r.homeScore : r.awayScore, op = isH ? r.awayScore : r.homeScore, opp = isH ? r.away : r.home, win = us > op;
+            return `<button data-tm-match="${r.id}" class="w-full text-right p-3 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 flex items-center justify-between gap-2 transition">
+              <div><div class="text-[11px] text-slate-500 tabular-nums">${r.date} · ${isH ? 'בית' : 'חוץ'}</div><div class="font-bold text-sm text-slate-900">מול ${opp}</div></div>
+              <div class="flex items-center gap-2 shrink-0">${getMatchVideoUrl(r) ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">▶</span>' : ''}<span class="tabular-nums font-black text-sm ${win ? 'text-emerald-700' : 'text-rose-700'}">${us}-${op}</span><span class="text-xs font-extrabold text-[#0038b8]">‹</span></div>
+            </button>`;
+          }).join('')}
+        </div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2.5">
+          <h3 class="font-black text-sm text-slate-900">משחקים קרובים (${teamUpcoming.length})</h3>
+          ${teamUpcoming.map(u => {
+            const isH = u.home === t.name, opp = isH ? u.away : u.home;
+            return `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+              <div><div class="font-bold text-sm text-slate-900">מול ${opp}</div><div class="text-slate-500 mt-0.5">${u.venue}</div></div>
+              <div class="text-left shrink-0"><div class="font-black text-[#0038b8] tabular-nums">${u.date}</div><div class="text-slate-500 tabular-nums">${u.time} · ${isH ? 'בית' : 'חוץ'}</div></div>
+            </div>`;
+          }).join('')}
+        </div>
+      `;
+      document.querySelectorAll('[data-tm-match]').forEach(b => b.addEventListener('click', () => openMatchCenter(b.dataset.tmMatch, l.id)));
+    }
+
+    // ===================== MASTER RENDER & EVENTS =====================
+    function renderAll() {
+      renderHeaderAndLeagueCards();
+      document.getElementById('compHeaderSection').classList.toggle('hidden', !!state.detailView);
+      ['calendario', 'clasificacion', 'copa', 'equipos', 'comparar', 'match', 'team'].forEach(v => document.getElementById('view-' + v).classList.add('hidden'));
+
+      if (state.detailView === 'match') { document.getElementById('view-match').classList.remove('hidden'); renderMatchCenter(); }
+      else if (state.detailView === 'team') { document.getElementById('view-team').classList.remove('hidden'); renderTeamProfile(); }
+      else {
+        document.getElementById('view-' + state.mainTab).classList.remove('hidden');
+        if (state.mainTab === 'calendario') renderCalendario();
+        if (state.mainTab === 'clasificacion') renderClasificacion();
+        if (state.mainTab === 'equipos') renderEquipos();
+        if (state.mainTab === 'copa') renderCopa();
+        if (state.mainTab === 'comparar') renderCompare();
+      }
+    }
+
+    // Global Quick Search
+    const gSearch = document.getElementById('globalQuickSearch');
+    const gDrop = document.getElementById('globalSearchDropdown');
+    if (gSearch) {
+      gSearch.addEventListener('input', e => {
+        const q = e.target.value.trim();
+        if (!q) { gDrop.classList.add('hidden'); return; }
+        const hits = [];
+        ['15751', '15752', '15753', 'ES_SL', 'IT_SA', 'DE_RBBL1'].forEach(lid => {
+          LEAGUES[lid].standings.forEach(t => { if (t.name.toLowerCase().includes(q.toLowerCase())) hits.push({ name: t.name, lid, lName: LEAGUES[lid].name }); });
+        });
+        if (!hits.length) { gDrop.innerHTML = `<div class="p-3 text-xs text-slate-500">לא נמצאה קבוצה</div>`; gDrop.classList.remove('hidden'); return; }
+        gDrop.innerHTML = hits.slice(0, 6).map(h => `
+          <button data-gs-team="${h.name}" data-gs-lid="${h.lid}" class="w-full text-right px-3.5 py-2.5 hover:bg-blue-50 flex items-center justify-between text-xs border-b border-slate-100 last:border-0">
+            <span class="font-bold text-slate-900">${h.name}</span>
+            <span class="text-[10px] font-bold text-[#0038b8]">${h.lName}</span>
+          </button>
+        `).join('');
+        gDrop.classList.remove('hidden');
+        gDrop.querySelectorAll('[data-gs-team]').forEach(b => b.addEventListener('click', () => {
+          gSearch.value = ''; gDrop.classList.add('hidden');
+          openTeamProfile(b.dataset.gsTeam, b.dataset.gsLid);
+        }));
+      });
+      document.addEventListener('click', e => { if (!gSearch.contains(e.target) && !gDrop.contains(e.target)) gDrop.classList.add('hidden'); });
+    }
+
+    document.querySelectorAll('.main-tab-btn').forEach(b => b.addEventListener('click', () => { state.detailView = null; state.mainTab = b.dataset.mainTab; renderAll(); }));
+    document.getElementById('brandResetBtn').addEventListener('click', () => { state.detailView = null; state.mainTab = 'calendario'; renderAll(); });
+    document.getElementById('filterTeamSelect').addEventListener('change', e => { state.filterTeam = e.target.value; renderCalendario(); });
+    document.getElementById('filterVenueSelect').addEventListener('change', e => { state.filterVenue = e.target.value; renderCalendario(); });
+    document.getElementById('togglePastGames').addEventListener('change', e => { state.showPast = e.target.checked; renderCalendario(); });
+    document.getElementById('toggleVideoOnly').addEventListener('change', e => { state.videoOnly = e.target.checked; renderCalendario(); });
+    document.getElementById('closeVideoModalBtn').addEventListener('click', () => document.getElementById('videoLinkModal').classList.add('hidden'));
+    document.getElementById('cancelVideoModalBtn').addEventListener('click', () => document.getElementById('videoLinkModal').classList.add('hidden'));
+    document.getElementById('saveVideoLinkBtn').addEventListener('click', () => {
+      const url = document.getElementById('videoUrlInput').value.trim();
+      const code = document.getElementById('videoAdminCodeInput').value.trim().toUpperCase();
+      const err = document.getElementById('videoModalErr');
+      if (code !== 'ADMIN26') { err.textContent = 'קוד ניהול שגוי (קוד הדמו: ADMIN26)'; err.classList.remove('hidden'); return; }
+      if (url && !/^https?:\/\//i.test(url)) { err.textContent = 'יש להזין כתובת תקינה המתחילה ב-https://'; err.classList.remove('hidden'); return; }
+      if (url) state.customVideos[state.editingVideoMatchKey] = url;
+      else delete state.customVideos[state.editingVideoMatchKey];
+      try { localStorage.setItem('wheelchair_portal_videos_v1', JSON.stringify(state.customVideos)); } catch (e) {}
+      document.getElementById('videoLinkModal').classList.add('hidden');
+      renderTicker();
+      renderAll();
+
+      // Auto-hydrate live synced data from Next.js /api/leagues (Loglig + FIPIC + videos.json)
+      fetch('/api/leagues')
+        .then(r => r.ok ? r.json() : null)
+        .then(payload => {
+          if (!payload) return;
+          if (payload.leagues) {
+            Object.entries(payload.leagues).forEach(([id, liveLg]) => {
+              if (!LEAGUES[id]) return;
+              if (Array.isArray(liveLg.standings) && liveLg.standings.length) LEAGUES[id].standings = liveLg.standings;
+              if (Array.isArray(liveLg.results) && liveLg.results.length) LEAGUES[id].results = liveLg.results;
+              if (Array.isArray(liveLg.upcoming) && liveLg.upcoming.length) LEAGUES[id].upcoming = liveLg.upcoming;
+              if (liveLg.lastSync) LEAGUES[id].lastSync = liveLg.lastSync;
+            });
+          }
+          if (payload.videos) {
+            state.customVideos = { ...payload.videos, ...state.customVideos };
+          }
+          renderTicker();
+          renderAll();
+        })
+        .catch(() => {});
+    });
+    document.querySelectorAll('.sort-th').forEach(th => th.addEventListener('click', () => {
+      const col = th.dataset.sort;
+      if (state.sortCol === col) state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+      else { state.sortCol = col; state.sortDir = 'desc'; }
+      renderClasificacion();
+    }));
+    document.getElementById('teamGridSearch').addEventListener('input', e => { state.teamSearch = e.target.value; renderEquipos(); });
+    document.getElementById('showAllLeaguesTeams').addEventListener('change', e => { state.showAllLeagues = e.target.checked; renderEquipos(); });
+    document.getElementById('compareTeamA').addEventListener('change', e => { state.compareA = e.target.value; renderCompare(); });
+    document.getElementById('compareTeamB').addEventListener('change', e => { state.compareB = e.target.value; renderCompare(); });
+    document.getElementById('swapCompareBtn').addEventListener('click', () => { const tmp = state.compareA; state.compareA = state.compareB; state.compareB = tmp; renderCompare(); });
+    document.getElementById('compareThisTeamBtn').addEventListener('click', () => {
+      state.compareA = state.activeTeamName;
+      state.detailView = null;
+      state.mainTab = 'comparar';
+      renderAll();
+    });
+    document.getElementById('backFromMatchBtn').addEventListener('click', () => { state.detailView = null; renderAll(); });
+    document.getElementById('backFromTeamBtn').addEventListener('click', () => { state.detailView = null; renderAll(); });
+    document.querySelectorAll('.match-sub-btn').forEach(b => b.addEventListener('click', () => { state.matchSubTab = b.dataset.matchSub; renderMatchCenter(); }));
+    document.querySelectorAll('.chart-mode-btn').forEach(b => b.addEventListener('click', () => { state.matchChartMode = b.dataset.chartMode; renderMatchCenter(); }));
+
+    document.getElementById('countryZoneBar').addEventListener('click', (e) => {
+      const btn = e.target.closest('.country-btn');
+      if (!btn) return;
+      const code = btn.dataset.country;
+      state.country = code;
+      state.leagueId = COUNTRIES[code].defaultLeague;
+      state.detailView = null;
+      if (!COUNTRIES[code].hasCup && state.mainTab === 'copa') state.mainTab = 'clasificacion';
+      state.selectedRound = 'ALL';
+      state.filterTeam = '';
+      state.filterVenue = '';
+      state.compareA = '';
+      state.compareB = '';
+      renderTicker();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    document.getElementById('copaMobileTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.copa-stage-btn');
+      if (!btn) return;
+      state.copaMobileStage = btn.dataset.copaStage;
+      renderCopa();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      renderTicker();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
