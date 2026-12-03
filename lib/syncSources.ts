@@ -390,76 +390,92 @@ export async function fetchLogligStandings(leagueId: string, fresh = false): Pro
 }
 
 export async function fetchLogligGames(leagueId: string, fresh = false): Promise<{ results: GameResult[]; upcoming: UpcomingGame[] } | null> {
-  try {
-    const url = `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=1795`;
-    const res = await fetch(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
-    if (!res.ok) return null;
-    const $ = cheerio.load(await res.text());
-    const results: GameResult[] = [];
-    const upcoming: UpcomingGame[] = [];
+  const urls = [
+    `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=1795&union=31`,
+    `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=1795`,
+    `https://loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=1795`
+  ];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
+      if (!res.ok) continue;
+      const $ = cheerio.load(await res.text());
+      const results: GameResult[] = [];
+      const upcoming: UpcomingGame[] = [];
 
-    $("table tbody tr").each((_, tr) => {
-      const cells = $(tr).find("td").map((__, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
-      if (cells.length < 5) return;
-      const roundMatch = (cells[0] || "").match(/\d+/);
-      const round = roundMatch ? parseInt(roundMatch[0], 10) : 1;
-      const dateIdx = cells.findIndex(c => /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(c));
-      const timeIdx = cells.findIndex(c => /^\d{1,2}:\d{2}$/.test(c));
-      const dateMatch = cells.join(" ").match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
-      const timeMatch = cells.join(" ").match(/(\d{1,2}:\d{2})/);
-      const date = dateMatch
-        ? `${dateMatch[1].padStart(2, "0")}/${dateMatch[2].padStart(2, "0")}/${dateMatch[3].length === 2 ? "20" + dateMatch[3] : dateMatch[3]}`
-        : "";
-      const time = timeMatch ? timeMatch[1] : "19:30";
-      if (!date) return;
+      $("table tr").each((_, tr) => {
+        const cells = $(tr).find("td").map((__, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
+        if (cells.length < 4) return;
+        const roundMatch = (cells[0] || "").match(/\d+/);
+        const round = roundMatch ? parseInt(roundMatch[0], 10) : 1;
+        const dateIdx = cells.findIndex(c => /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(c));
+        const timeIdx = cells.findIndex(c => /^\d{1,2}:\d{2}$/.test(c));
+        const dateMatch = cells.join(" ").match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
+        const timeMatch = cells.join(" ").match(/(\d{1,2}:\d{2})/);
+        const date = dateMatch
+          ? `${dateMatch[1].padStart(2, "0")}/${dateMatch[2].padStart(2, "0")}/${dateMatch[3].length === 2 ? "20" + dateMatch[3] : dateMatch[3]}`
+          : "";
+        const time = timeMatch ? timeMatch[1] : "19:30";
+        if (!date) return;
 
-      const scoreIdx = cells.findIndex((c, idx) =>
-        idx >= 1 &&
-        idx < cells.length - 1 &&
-        idx !== dateIdx &&
-        idx !== timeIdx &&
-        /(\d{1,3})\s*[-–:]\s*(\d{1,3})/.test(c)
-      );
-      if (scoreIdx >= 1 && scoreIdx < cells.length - 1) {
-        const sm = cells[scoreIdx].match(/(\d{1,3})\s*[-–:]\s*(\d{1,3})/);
-        const hs = sm ? parseInt(sm[1], 10) : NaN;
-        const as = sm ? parseInt(sm[2], 10) : NaN;
-        const rawHome = cells.slice(0, scoreIdx).reverse().find(x => /[\u0590-\u05ffA-Za-z]/.test(x) && !/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(x)) || "";
-        const rawAway = cells.slice(scoreIdx + 1).find(x => /[\u0590-\u05ffA-Za-z]/.test(x)) || "";
-        const home = normalizeIlTeam(rawHome);
-        const away = normalizeIlTeam(rawAway);
-        const venue = cells[cells.length - 1] || "";
-        if (home && away && !Number.isNaN(hs) && !Number.isNaN(as)) {
-          results.push({
-            id: slugId(`il${leagueId}`, home, away, date),
-            round,
-            date,
-            time,
-            home,
-            away,
-            homeScore: hs,
-            awayScore: as,
-            venue,
-            source: `Loglig · מחזור ${round}`,
-            qHome: null,
-            qAway: null
-          });
+        const scoreIdx = cells.findIndex((c, idx) =>
+          idx >= 1 &&
+          idx < cells.length - 1 &&
+          idx !== dateIdx &&
+          idx !== timeIdx &&
+          /(\d{1,3})\s*[-–:]\s*(\d{1,3})/.test(c)
+        );
+        if (scoreIdx >= 1 && scoreIdx < cells.length - 1) {
+          const sm = cells[scoreIdx].match(/(\d{1,3})\s*[-–:]\s*(\d{1,3})/);
+          const hs = sm ? parseInt(sm[1], 10) : NaN;
+          const as = sm ? parseInt(sm[2], 10) : NaN;
+          const rawHome = cells.slice(0, scoreIdx).reverse().find(x => /[\u0590-\u05ffA-Za-z]/.test(x) && !/\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(x)) || "";
+          const rawAway = cells.slice(scoreIdx + 1).find(x => /[\u0590-\u05ffA-Za-z]/.test(x)) || "";
+          const home = normalizeIlTeam(rawHome);
+          const away = normalizeIlTeam(rawAway);
+          const venue = cells[cells.length - 1] || "";
+          if (home && away && !Number.isNaN(hs) && !Number.isNaN(as)) {
+            results.push({
+              id: slugId(`il${leagueId}`, home, away, date),
+              round,
+              date,
+              time,
+              home,
+              away,
+              homeScore: hs,
+              awayScore: as,
+              venue,
+              source: `Loglig · מחזור ${round}`,
+              qHome: null,
+              qAway: null
+            });
+          }
+        } else {
+          const textCells = cells.filter((x, idx) =>
+            idx !== dateIdx &&
+            idx !== timeIdx &&
+            idx !== 0 &&
+            idx < cells.length - 1 &&
+            /[\u0590-\u05ffA-Za-z]/.test(x) &&
+            !/^vs$/i.test(x)
+          );
+          const home = normalizeIlTeam(textCells[0] || cells[2] || "");
+          const away = normalizeIlTeam(textCells[1] || cells[4] || cells[3] || "");
+          const venue = cells[cells.length - 1] || "";
+          if (home && away && home !== away) {
+            upcoming.push({ round, date, time, home, away, venue });
+          }
         }
-      } else {
-        const home = normalizeIlTeam(cells[2] || "");
-        const away = normalizeIlTeam(cells[4] || cells[3] || "");
-        const venue = cells[cells.length - 1] || "";
-        if (home && away && home !== away) {
-          upcoming.push({ round, date, time, home, away, venue });
-        }
+      });
+
+      if (results.length + upcoming.length >= 3) {
+        return { results, upcoming };
       }
-    });
-
-    if (results.length + upcoming.length < 10) return null;
-    return { results, upcoming };
-  } catch {
-    return null;
+    } catch {
+      // try next URL
+    }
   }
+  return null;
 }
 
 /* ===========================
