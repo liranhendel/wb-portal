@@ -255,12 +255,8 @@ Return strictly valid JSON:
       });
     }
 
-    const candidateModels = [
-      "gemini-3.8-flash",
-      "gemini-3-flash-preview",
-      "gemini-2.5-flash",
-      "gemini-2.5-pro"
-    ];
+    // Only use active models available to new API keys (avoid deprecated 2.5-flash / 2.5-pro 404s)
+    const candidateModels = ["gemini-3.8-flash", "gemini-3.8-flash"];
     let geminiRes: Response | null = null;
     let modelUsed = "";
     let lastErrTxt = "";
@@ -274,9 +270,11 @@ Return strictly valid JSON:
       }
     });
 
-    for (const model of candidateModels) {
+    for (let i = 0; i < candidateModels.length; i++) {
+      const model = candidateModels[i];
+      if (i > 0) await new Promise(r => setTimeout(r, 1500));
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 22000);
+      const timer = setTimeout(() => controller.abort(), 24000);
       try {
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const res = await fetch(geminiUrl, {
@@ -293,7 +291,7 @@ Return strictly valid JSON:
         }
         lastStatus = res.status;
         lastErrTxt = await res.text();
-        if (![400, 404, 429, 500, 503].includes(res.status)) break;
+        if (![429, 500, 503].includes(res.status)) break;
       } catch (e: unknown) {
         clearTimeout(timer);
         lastStatus = 504;
