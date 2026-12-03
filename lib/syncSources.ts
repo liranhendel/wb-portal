@@ -60,7 +60,7 @@ export interface DiscoveredVideo {
 }
 
 const DAILY_REVALIDATE = 86400; // 24 hours
-const LOGLIG_REVALIDATE = 900; // 15 minutes for live Israeli results & standings
+const LOGLIG_REVALIDATE = 300; // 5 minutes for live Israeli results & standings
 const FETCH_HEADERS = {
   "User-Agent": "Mozilla/5.0 (compatible; WheelchairHoopsPortal/2.1; +https://vercel.app)",
   "Accept-Language": "he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7"
@@ -409,9 +409,17 @@ export async function fetchLogligGames(leagueId: string): Promise<{ results: Gam
       const time = timeMatch ? timeMatch[1] : "19:30";
       if (!date) return;
 
-      const scoreIdx = cells.findIndex((c, idx) => idx >= 2 && /^\d{1,3}\s*[-–]\s*\d{1,3}$/.test(c));
+      const scoreIdx = cells.findIndex((c, idx) =>
+        idx >= 2 &&
+        idx < cells.length - 1 &&
+        /[\u0590-\u05ffA-Za-z]/.test(cells[idx - 1] || "") &&
+        /[\u0590-\u05ffA-Za-z]/.test(cells[idx + 1] || "") &&
+        /(\d{1,3})\s*[-–:]\s*(\d{1,3})/.test(c)
+      );
       if (scoreIdx >= 2 && scoreIdx < cells.length - 1) {
-        const [hs, as] = cells[scoreIdx].split(/[-–]/).map(n => parseInt(n.trim(), 10));
+        const sm = cells[scoreIdx].match(/(\d{1,3})\s*[-–:]\s*(\d{1,3})/);
+        const hs = sm ? parseInt(sm[1], 10) : NaN;
+        const as = sm ? parseInt(sm[2], 10) : NaN;
         const home = normalizeIlTeam(cells[scoreIdx - 1] || "");
         const away = normalizeIlTeam(cells[scoreIdx + 1] || "");
         const venue = cells[cells.length - 1] || "";
