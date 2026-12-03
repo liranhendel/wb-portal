@@ -1,5 +1,5 @@
 {
-  "_note": "הוסיפו כאן קישור YouTube / Sporteurope.TV לכל מזהה משחק (matchId) והוא יופיע מיד באתר עם אייקון ונגן מוטמע.",
+  "_comment": "הוסיפו כאן קישורי שידור/הקלטה מאומתים (YouTube) לפי מזהה משחק. שמרו Commit ב-GitHub והאתר מתעדכן אוטומטית. קישורים ידניים כאן מקבלים עדיפות על פני הסנכרון האוטומטי.",
   "es1": "https://www.youtube.com/watch?v=jKEDOForenI",
   "es2": "https://www.youtube.com/watch?v=aF1Q78e-nFs",
   "es3": "https://www.youtube.com/watch?v=opxSq5MA9Z4",
@@ -10,5 +10,6 @@
   "it1": "https://www.youtube.com/watch?v=0UjdrU4tYVk",
   "it2": "https://www.youtube.com/watch?v=Px0s5hpP11o",
   "it3": "https://www.youtube.com/watch?v=sKsT4qpnEFM",
-  "de2": "https://www.youtube.com/watch?v=MwGj6AEWN3k"
+  "de2": "https://www.youtube.com/watch?v=MwGj6AEWN3k",
+  "de10": "https://www.youtube.com/watch?v=0iSRCZ5yHrE"
 }

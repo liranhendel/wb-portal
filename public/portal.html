@@ -727,7 +727,7 @@
         { id: 'de7', round: 6, date: '15/11/2026', time: '14:00', home: 'Spinto Münsterland', away: 'RBC Köln 99ers', homeScore: 65, awayScore: 63, venue: 'Warendorf', source: 'RBBL1 · מחזור 6', qHome: null, qAway: null },
         { id: 'de8', round: 6, date: '14/11/2026', time: '18:00', home: 'RSB Thuringia Bulls', away: 'Rhine River Rhinos', homeScore: 94, awayScore: 52, venue: 'Elxleben', source: 'RBBL1 · מחזור 6', qHome: null, qAway: null },
         { id: 'de9', round: 6, date: '14/11/2026', time: '17:00', home: 'RBB München Iguanas', away: 'Doneck Dolphins Trier', homeScore: 47, awayScore: 77, venue: 'München', source: 'RBBL1 · מחזור 6', qHome: null, qAway: null },
-        { id: 'de10', round: 6, date: '13/11/2026', time: '19:30', home: 'Hannover United', away: 'RSV Lahn-Dill', homeScore: 64, awayScore: 70, venue: 'Hannover', source: 'RBBL1 · מחזור 6', qHome: null, qAway: null },
+        { id: 'de10', round: 6, date: '13/11/2026', time: '19:30', home: 'Hannover United', away: 'RSV Lahn-Dill', homeScore: 64, awayScore: 70, venue: 'Hannover', source: 'RBBL1 · מחזור 6', qHome: null, qAway: null, videoUrl: 'https://www.youtube.com/watch?v=0iSRCZ5yHrE' },
         { id: 'de11', round: 5, date: '08/11/2026', time: '16:00', home: 'RSV Lahn-Dill', away: 'RSB Thuringia Bulls', homeScore: 66, awayScore: 97, venue: 'Buderus Arena, Wetzlar', source: 'RBBL1 · מחזור 5', qHome: null, qAway: null },
         { id: 'de12', round: 5, date: '07/11/2026', time: '18:00', home: 'Hannover United', away: 'RBC Köln 99ers', homeScore: 58, awayScore: 52, venue: 'Hannover', source: 'RBBL1 · מחזור 5', qHome: null, qAway: null },
         { id: 'de13', round: 5, date: '07/11/2026', time: '17:00', home: 'Spinto Münsterland', away: 'RBB München Iguanas', homeScore: 68, awayScore: 54, venue: 'Warendorf', source: 'RBBL1 · מחזור 5', qHome: null, qAway: null },
@@ -1988,7 +1988,16 @@
           if (payload.leagues) {
             Object.entries(payload.leagues).forEach(([id, liveLg]) => {
               if (!LEAGUES[id]) return;
-              if (Array.isArray(liveLg.standings) && liveLg.standings.length) LEAGUES[id].standings = liveLg.standings;
+              if (Array.isArray(liveLg.standings) && liveLg.standings.length) {
+                const prevByName = new Map((LEAGUES[id].standings || []).map(s => [s.name, s]));
+                LEAGUES[id].standings = liveLg.standings.map(s => {
+                  const prev = prevByName.get(s.name);
+                  if (prev && s.gp > 0 && (s.pf === 0 && s.pa === 0) && prev.pf > 0) {
+                    return { ...s, pf: prev.pf, pa: prev.pa };
+                  }
+                  return s;
+                });
+              }
               if (Array.isArray(liveLg.results) && liveLg.results.length) {
                 const prevVideos = new Map();
                 (LEAGUES[id].results || []).forEach(g => {
@@ -2001,6 +2010,46 @@
               }
               if (Array.isArray(liveLg.upcoming) && liveLg.upcoming.length) LEAGUES[id].upcoming = liveLg.upcoming;
               if (liveLg.lastSync) LEAGUES[id].lastSync = liveLg.lastSync;
+            });
+          }
+          if (payload.videosByMatchKey && typeof payload.videosByMatchKey === 'object') {
+            Object.values(LEAGUES).forEach(lg => {
+              (lg.results || []).forEach(g => {
+                const k = `${g.home}|${g.away}|${g.date}`;
+                if (!g.videoUrl && payload.videosByMatchKey[k]) g.videoUrl = payload.videosByMatchKey[k];
+              });
+            });
+          }
+          if (Array.isArray(payload.discoveredFeed) && payload.discoveredFeed.length) {
+            const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-_./,:|()]/g, ' ').replace(/\s+/g, ' ').trim();
+            const ALIASES = {
+              'bsr amiab albacete': ['albacete'], 'cd ilunion': ['ilunion'], 'amivel reyes gutierrez': ['amivel'],
+              'bbk bilbao bsr': ['bilbao', 'bidaideak'], 'fundacion aliados': ['aliados', 'valladolid'],
+              'econy gran canaria': ['econy'], 'menarini joventut': ['joventut'], 'mideba extremadura': ['mideba'],
+              'rsb thuringia bulls': ['thuringia', 'bulls'], 'rsv lahn dill': ['lahn dill', 'lahndill'],
+              'spinto munsterland': ['munsterland'], 'hannover united': ['hannover'],
+              'doneck dolphins trier': ['trier', 'dolphins'], 'rb zwickau e v': ['zwickau'],
+              'rhine river rhinos': ['rhinos', 'wiesbaden'], 'rbc koln 99ers': ['koln', 'koeln', '99ers'],
+              'rbb munchen iguanas': ['munchen', 'munich', 'iguanas'], 'asinara waves e ambiente': ['asinara'],
+              'unipol briantea 84 ets': ['briantea', 'cantu'], 'dinamo lab arl banco di sardegna': ['dinamo', 'sassari'],
+              's stefano kos group': ['stefano'], 'crich pdm treviso': ['treviso'],
+              'deco amicacci abruzzo': ['amicacci'], 'padova millennium basket': ['padova'],
+              'menarini volpi rosse': ['volpi rosse', 'firenze'], 'vumbaca mobility solutions rc': ['vumbaca', 'reggio'],
+              'special bergamo sport montello': ['bergamo', 'montello']
+            };
+            const hasTeam = (team, nt) => {
+              const a = ALIASES[norm(team)];
+              return a ? a.some(x => nt.includes(x)) : false;
+            };
+            Object.values(LEAGUES).forEach(lg => {
+              (lg.results || []).forEach(g => {
+                if (g.videoUrl) return;
+                const hit = payload.discoveredFeed.find(v => {
+                  const nt = norm(v.title);
+                  return hasTeam(g.home, nt) && hasTeam(g.away, nt);
+                });
+                if (hit && hit.url) g.videoUrl = hit.url;
+              });
             });
           }
           if (payload.videos) {

@@ -45,11 +45,26 @@ export interface LeagueSyncPayload {
   lastSync: string;
 }
 
+export interface DiscoveredVideo {
+  title: string;
+  url: string;
+  publishedAt?: string;
+  source: string;
+}
+
 const DAILY_REVALIDATE = 86400; // 24 hours
 const FETCH_HEADERS = {
-  "User-Agent": "WheelchairHoopsPortal/2.0 (+https://vercel.app)",
+  "User-Agent": "Mozilla/5.0 (compatible; WheelchairHoopsPortal/2.1; +https://vercel.app)",
   "Accept-Language": "he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7"
 };
+
+/** Official YouTube channels scanned daily (zero API key, public RSS + /streams) */
+export const AUTO_VIDEO_CHANNELS: { label: string; handle?: string; channelId?: string }[] = [
+  { label: "Sí Puedes TV (Spain BSR)", handle: "@sipuedestv" },
+  { label: "Hannover United (RBBL1)", handle: "@hannover_united" },
+  { label: "RSV Lahn-Dill (RBBL1)", handle: "@rsv-lahndill" },
+  { label: "IWBF Europe", handle: "@iwbfeurope2023", channelId: "UC68eItJhnqEceYQrHlzqS5A" }
+];
 
 const IL_NAME_NORMALIZE: Record<string, string> = {
   'חצי ראשון לציון': 'חזי ראשל״צ',
@@ -85,6 +100,60 @@ function slugId(prefix: string, home: string, away: string, date: string): strin
   return `${prefix}_${clean}`;
 }
 
+function normalizeForMatch(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[-_./,:|()]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const TEAM_TOKENS: Record<string, string[]> = {
+  "bsr amiab albacete": ["albacete"],
+  "cd ilunion": ["ilunion"],
+  "amivel reyes gutierrez": ["amivel"],
+  "bbk bilbao bsr": ["bilbao", "bidaideak"],
+  "fundacion aliados": ["aliados", "valladolid"],
+  "econy gran canaria": ["econy"],
+  "menarini joventut": ["joventut"],
+  "mideba extremadura": ["mideba"],
+  "rsb thuringia bulls": ["thuringia", "bulls"],
+  "rsv lahn dill": ["lahn dill", "lahndill"],
+  "spinto munsterland": ["munsterland", "muensterland"],
+  "hannover united": ["hannover"],
+  "doneck dolphins trier": ["trier", "dolphins"],
+  "rb zwickau e v": ["zwickau"],
+  "rhine river rhinos": ["rhinos", "wiesbaden"],
+  "rbc koln 99ers": ["koln", "koeln", "99ers"],
+  "rbb munchen iguanas": ["munchen", "muenchen", "munich", "iguanas"],
+  "asinara waves e ambiente": ["asinara", "porto torres"],
+  "unipol briantea 84 ets": ["briantea", "cantu"],
+  "dinamo lab arl banco di sardegna": ["dinamo", "sassari"],
+  "s stefano kos group": ["stefano"],
+  "crich pdm treviso": ["treviso"],
+  "deco amicacci abruzzo": ["amicacci", "giulianova"],
+  "padova millennium basket": ["padova", "millennium"],
+  "menarini volpi rosse": ["volpi rosse", "firenze"],
+  "vumbaca mobility solutions rc": ["vumbaca", "reggio"],
+  "special bergamo sport montello": ["bergamo", "montello"]
+};
+
+function teamMatchesTitle(teamName: string, normTitle: string): boolean {
+  const normTeam = normalizeForMatch(teamName);
+  const aliases = TEAM_TOKENS[normTeam];
+  if (aliases) return aliases.some(a => normTitle.includes(a));
+  const words = normTeam.split(" ").filter(w => w.length >= 4);
+  return words.length > 0 && words.some(w => normTitle.includes(w));
+}
+
+function isFullMatchVideoTitle(title: string): boolean {
+  const t = normalizeForMatch(title);
+  const reject = ["highlight", "gala", "trailer", "90 sekunden", "pk:", "pressekonferenz", "interview", "anthem", "presentation"];
+  return !reject.some(r => t.includes(r));
+}
+
 function computeStandingsFromResults(
   prefix: string,
   results: GameResult[],
@@ -117,6 +186,97 @@ function computeStandingsFromResults(
     .sort((a, b) => (b.pts - a.pts) || ((b.diff ?? 0) - (a.diff ?? 0)) || ((b.pf ?? 0) - (a.pf ?? 0)));
 }
 
+/* ==========================================
+   AUTO VIDEO DISCOVERY (YouTube RSS + Streams)
+   ========================================== */
+async function fetchChannelVideos(ch: { label: string; handle?: string; channelId?: string }): Promise<DiscoveredVideo[]> {
+  const found: DiscoveredVideo[] = [];
+  const seenIds = new Set<string>();
+  let channelId = ch.channelId;
+
+  // 1. Fetch /streams HTML to discover recent live/VOD streams & resolve channelId if needed
+  if (ch.handle) {
+    try {
+      const res = await fetch(`https://www.youtube.com/${ch.handle}/streams`, {
+        next: { revalidate: DAILY_REVALIDATE },
+        headers: FETCH_HEADERS
+      });
+      if (res.ok) {
+        const html = await res.text();
+        if (!channelId) {
+          const cid = html.match(/"channelId":"(UC[a-zA-Z0-9_-]{20,})"/);
+          if (cid) channelId = cid[1];
+        }
+        // Extract videoId + title pairs from YouTube initial data JSON
+        const regex = /"videoId":"([a-zA-Z0-9_-]{11})"[\s\S]{0,400}?"title":\{"runs":\[\{"text":"([^"]+)"\}/g;
+        let m: RegExpExecArray | null;
+        while ((m = regex.exec(html)) !== null && found.length < 35) {
+          const vid = m[1];
+          const title = m[2].replace(/\\u0026/g, "&").replace(/\\"/g, '"');
+          if (!seenIds.has(vid) && isFullMatchVideoTitle(title)) {
+            seenIds.add(vid);
+            found.push({ title, url: `https://www.youtube.com/watch?v=${vid}`, source: ch.label });
+          }
+        }
+      }
+    } catch {
+      // ignore channel HTML errors
+    }
+  }
+
+  // 2. Fetch public YouTube Atom/RSS feed (fast, stable XML)
+  if (channelId) {
+    try {
+      const rssRes = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, {
+        next: { revalidate: DAILY_REVALIDATE },
+        headers: FETCH_HEADERS
+      });
+      if (rssRes.ok) {
+        const xml = await rssRes.text();
+        const $ = cheerio.load(xml, { xmlMode: true });
+        $("entry").each((_, el) => {
+          const vid = $(el).find("yt\\:videoId, videoId").text().trim();
+          const title = $(el).find("title").first().text().trim();
+          const publishedAt = $(el).find("published").first().text().trim();
+          if (vid && title && !seenIds.has(vid) && isFullMatchVideoTitle(title)) {
+            seenIds.add(vid);
+            found.push({ title, url: `https://www.youtube.com/watch?v=${vid}`, publishedAt, source: ch.label });
+          }
+        });
+      }
+    } catch {
+      // ignore RSS errors
+    }
+  }
+
+  return found;
+}
+
+export async function discoverAutoVideos(): Promise<DiscoveredVideo[]> {
+  const batches = await Promise.all(AUTO_VIDEO_CHANNELS.map(fetchChannelVideos));
+  return batches.flat();
+}
+
+export function attachAutoVideosToResults(
+  results: GameResult[],
+  discovered: DiscoveredVideo[]
+): { results: GameResult[]; matchedByKey: Record<string, string> } {
+  const matchedByKey: Record<string, string> = {};
+  const updated = results.map(g => {
+    if (g.videoUrl) return g;
+    const match = discovered.find(v => {
+      const normTitle = normalizeForMatch(v.title);
+      return teamMatchesTitle(g.home, normTitle) && teamMatchesTitle(g.away, normTitle);
+    });
+    if (match) {
+      matchedByKey[`${g.home}|${g.away}|${g.date}`] = match.url;
+      return { ...g, videoUrl: match.url };
+    }
+    return g;
+  });
+  return { results: updated, matchedByKey };
+}
+
 /* ===========================
    1. ISRAEL — LOGLIG (FULL)
    =========================== */
@@ -138,11 +298,17 @@ export async function fetchLogligStandings(leagueId: string): Promise<StandingRo
       if (!name || Number.isNaN(gp)) return;
       const hasTech = cells.length >= 10;
       const tech = hasTech ? parseInt(cells[5], 10) || 0 : 0;
-      const ratioStr = hasTech ? cells[6] : cells[5];
       const pts = parseInt(cells[cells.length - 1], 10) || 0;
-      const parts = ratioStr.split(/[-:]/).map(x => parseInt(x.trim(), 10));
-      const pf = parts.length === 2 && !Number.isNaN(parts[0]) ? parts[0] : 0;
-      const pa = parts.length === 2 && !Number.isNaN(parts[1]) ? parts[1] : 0;
+      let pf = 0, pa = 0;
+      const ratioCell = cells.find(c => /^\d{2,4}\s*[-:]\s*\d{2,4}$/.test(c));
+      if (ratioCell) {
+        const parts = ratioCell.split(/[-:]/).map(x => parseInt(x.trim(), 10));
+        pf = parts[0] || 0;
+        pa = parts[1] || 0;
+      } else {
+        const bigNums = cells.slice(5, cells.length - 1).map(c => parseInt(c, 10)).filter(n => !Number.isNaN(n) && n >= 40);
+        if (bigNums.length >= 2) { pf = bigNums[0]; pa = bigNums[1]; }
+      }
       rows.push({ id: `${leagueId}_${idx}`, name, gp, w, l, tech, pf, pa, pts });
     });
     return rows.length >= 6 ? rows : null;
@@ -160,8 +326,8 @@ export async function fetchLogligGames(leagueId: string): Promise<{ results: Gam
     const results: GameResult[] = [];
     const upcoming: UpcomingGame[] = [];
 
-    $("table tbody tr").each((idx, tr) => {
-      const cells = $(tr).find("td").map((_, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
+    $("table tbody tr").each((_, tr) => {
+      const cells = $(tr).find("td").map((__, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
       if (cells.length < 6) return;
       const roundMatch = (cells[0] || "").match(/\d+/);
       const round = roundMatch ? parseInt(roundMatch[0], 10) : 1;
@@ -171,7 +337,6 @@ export async function fetchLogligGames(leagueId: string): Promise<{ results: Gam
       const time = timeMatch ? timeMatch[1] : "19:30";
       if (!date) return;
 
-      // Locate score cell (e.g. "68 - 54" or "68:54")
       const scoreIdx = cells.findIndex(c => /^\d{1,3}\s*[-:]\s*\d{1,3}$/.test(c));
       if (scoreIdx >= 2 && scoreIdx < cells.length - 1) {
         const [hs, as] = cells[scoreIdx].split(/[-:]/).map(n => parseInt(n.trim(), 10));
@@ -195,7 +360,6 @@ export async function fetchLogligGames(leagueId: string): Promise<{ results: Gam
           });
         }
       } else {
-        // Upcoming row without score
         const home = normalizeIlTeam(cells[2] || "");
         const away = normalizeIlTeam(cells[4] || cells[3] || "");
         const venue = cells[cells.length - 1] || "";
@@ -280,9 +444,9 @@ export async function fetchSpainFullSync(): Promise<Omit<LeagueSyncPayload, "las
   }
 }
 
-/* ===========================
-   3. ITALY — SERIE A FIPIC (FULL)
-   =========================== */
+/* ==========================================
+   3. ITALY — SERIE A FIPIC (FULL + RIVEDI LINKS)
+   ========================================== */
 const IT_MONTHS: Record<string, string> = {
   gennaio: "01", febbraio: "02", marzo: "03", aprile: "04", maggio: "05", giugno: "06",
   luglio: "07", agosto: "08", settembre: "09", ottobre: "10", novembre: "11", dicembre: "12",
@@ -361,6 +525,10 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
         const key = `${home}|${away}|${hs}|${as}`;
         if (!home || !away || seen.has(key)) return;
         seen.add(key);
+
+        // Automatically extract official FIPIC RIVEDI / LIVE YouTube link from the row
+        const ytLink = $(el).find('a[href*="youtube.com"], a[href*="youtu.be"]').first().attr("href")?.trim();
+
         results.push({
           id: slugId("it", home, away, date),
           round: Math.max(1, Math.ceil(results.length / 5)),
@@ -373,7 +541,8 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
           venue: (cells[scoreIdx + 2] || "Italia").replace(/RIVEDI|LIVE/gi, "").trim(),
           source: "FIPIC · Serie A",
           qHome: null,
-          qAway: null
+          qAway: null,
+          ...(ytLink ? { videoUrl: ytLink } : {})
         });
       });
     }

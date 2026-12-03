@@ -5,7 +5,8 @@ import {
   fetchLogligGames,
   fetchSpainFullSync,
   fetchFipicItalyFullSync,
-  fetchGermanyFullSync
+  fetchGermanyFullSync,
+  discoverAutoVideos
 } from "@/lib/syncSources";
 
 export async function GET(req: NextRequest) {
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const [pS, pG, aS, aG, bS, bG, es, it, de] = await Promise.all([
+  const [pS, pG, aS, aG, bS, bG, es, it, de, vids] = await Promise.all([
     fetchLogligStandings("15751"),
     fetchLogligGames("15751"),
     fetchLogligStandings("15752"),
@@ -26,7 +27,8 @@ export async function GET(req: NextRequest) {
     fetchLogligGames("15753"),
     fetchSpainFullSync(),
     fetchFipicItalyFullSync(),
-    fetchGermanyFullSync()
+    fetchGermanyFullSync(),
+    discoverAutoVideos()
   ]);
 
   revalidatePath("/api/leagues");
@@ -35,6 +37,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     syncedAt: new Date().toISOString(),
+    autoVideosDiscovered: vids.length,
     counts: {
       israelPremier: { standings: pS?.length ?? 0, results: pG?.results.length ?? 0 },
       israelLeumitA: { standings: aS?.length ?? 0, results: aG?.results.length ?? 0 },

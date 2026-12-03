@@ -6,6 +6,8 @@ import {
   fetchSpainFullSync,
   fetchFipicItalyFullSync,
   fetchGermanyFullSync,
+  discoverAutoVideos,
+  attachAutoVideosToResults,
   type LeagueSyncPayload
 } from "@/lib/syncSources";
 
@@ -20,7 +22,8 @@ export async function GET() {
     il15753S, il15753G,
     esFull,
     itFull,
-    deFull
+    deFull,
+    discoveredVideos
   ] = await Promise.all([
     fetchLogligStandings("15751"),
     fetchLogligGames("15751"),
@@ -30,35 +33,40 @@ export async function GET() {
     fetchLogligGames("15753"),
     fetchSpainFullSync(),
     fetchFipicItalyFullSync(),
-    fetchGermanyFullSync()
+    fetchGermanyFullSync(),
+    discoverAutoVideos()
   ]);
 
   const leagues: Record<string, LeagueSyncPayload> = {};
+  const videosByMatchKey: Record<string, string> = {};
+
+  const attach = (lg: Omit<LeagueSyncPayload, "lastSync"> | null, key: string) => {
+    if (!lg) return;
+    if (lg.results && lg.results.length) {
+      const { results, matchedByKey } = attachAutoVideosToResults(lg.results, discoveredVideos);
+      Object.assign(videosByMatchKey, matchedByKey);
+      // Also export any directly scraped videoUrl (e.g. FIPIC RIVEDI)
+      results.forEach(g => {
+        if (g.videoUrl) videosByMatchKey[`${g.home}|${g.away}|${g.date}`] = g.videoUrl;
+      });
+      leagues[key] = { ...lg, results, lastSync: nowStr };
+    } else {
+      leagues[key] = { ...lg, lastSync: nowStr };
+    }
+  };
 
   if (il15751S || il15751G) {
-    leagues["15751"] = {
-      ...(il15751S ? { standings: il15751S } : {}),
-      ...(il15751G ? { results: il15751G.results, upcoming: il15751G.upcoming } : {}),
-      lastSync: nowStr
-    };
+    attach({ ...(il15751S ? { standings: il15751S } : {}), ...(il15751G ? { results: il15751G.results, upcoming: il15751G.upcoming } : {}) }, "15751");
   }
   if (il15752S || il15752G) {
-    leagues["15752"] = {
-      ...(il15752S ? { standings: il15752S } : {}),
-      ...(il15752G ? { results: il15752G.results, upcoming: il15752G.upcoming } : {}),
-      lastSync: nowStr
-    };
+    attach({ ...(il15752S ? { standings: il15752S } : {}), ...(il15752G ? { results: il15752G.results, upcoming: il15752G.upcoming } : {}) }, "15752");
   }
   if (il15753S || il15753G) {
-    leagues["15753"] = {
-      ...(il15753S ? { standings: il15753S } : {}),
-      ...(il15753G ? { results: il15753G.results, upcoming: il15753G.upcoming } : {}),
-      lastSync: nowStr
-    };
+    attach({ ...(il15753S ? { standings: il15753S } : {}), ...(il15753G ? { results: il15753G.results, upcoming: il15753G.upcoming } : {}) }, "15753");
   }
-  if (esFull) leagues["ES_SL"] = { ...esFull, lastSync: nowStr };
-  if (itFull) leagues["IT_SA"] = { ...itFull, lastSync: nowStr };
-  if (deFull) leagues["DE_RBBL1"] = { ...deFull, lastSync: nowStr };
+  attach(esFull, "ES_SL");
+  attach(itFull, "IT_SA");
+  attach(deFull, "DE_RBBL1");
 
   const videos: Record<string, string> = {};
   for (const [k, v] of Object.entries(videosData)) {
@@ -68,7 +76,10 @@ export async function GET() {
   return NextResponse.json({
     syncedAt: new Date().toISOString(),
     schedule: "daily (06:00 UTC)",
+    autoVideosDiscovered: discoveredVideos.length,
     leagues,
-    videos
+    videos,
+    videosByMatchKey,
+    discoveredFeed: discoveredVideos.slice(0, 60)
   });
 }
