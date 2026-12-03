@@ -661,66 +661,99 @@ export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "l
   }
 }
 
-/* ============================================
-   5. EUROPEAN TEAM LOGOS LIVE SCRAPER (SPAIN)
-   ============================================ */
-const ES_LOGO_PAGES = [
-  "https://www.bsrvalladolid.com/clasificacion/",
-  "https://www.bilbaobsr.com/calendar-2025-26-2/"
-];
+/* ===================================================
+   5. EUROPEAN CLUB SITE LOGOS LIVE EXTRACTOR (ES + IT)
+   =================================================== */
+const CLUB_HOMEPAGES: Record<string, string> = {
+  // Spain
+  "BSR AMIAB ALBACETE": "https://www.amiab.com/",
+  "MIDEBA EXTREMADURA": "https://midebaextremadura.es/",
+  "CD ILUNION": "https://www.cdilunion.com/",
+  // Italy
+  "Crich Pdm Treviso": "https://pdmtreviso.it/",
+  "Menarini Volpi Rosse": "https://www.volpirosse.it/",
+  "Vumbaca Mobility Solutions Rc": "https://reggiobic.it/"
+};
 
-const ES_LOGO_KEYWORDS: [string, string[]][] = [
-  ["BSR AMIAB ALBACETE", ["albacete", "amiab"]],
-  ["CD ILUNION", ["ilunion"]],
-  ["AMIVEL REYES GUTIÉRREZ", ["amivel", "velez"]],
-  ["BBK BILBAO BSR", ["bilbao", "bidaideak"]],
-  ["FUNDACION ALIADOS", ["aliados", "valladolid"]],
-  ["ECONY GRAN CANARIA", ["econy", "canaria"]],
-  ["MENARINI JOVENTUT", ["joventut", "badalona"]],
-  ["MIDEBA EXTREMADURA", ["mideba", "extremadura", "badajoz"]]
-];
+function extractSiteLogoFromHtml(html: string, baseUrl: string): string | null {
+  const $ = cheerio.load(html);
+  const candidates: string[] = [];
 
-function matchEsClubFromMeta(text: string): string | null {
-  const low = normalizeForMatch(text);
-  for (const [club, keys] of ES_LOGO_KEYWORDS) {
-    if (keys.some(k => low.includes(k))) return club;
+  // Priority 1: explicit header / navbar / custom-logo images
+  $("header img, .custom-logo, .site-logo img, .navbar-brand img, .logo img, img.logo, img[class*='logo' i], img[alt*='logo' i]").each((_, el) => {
+    const raw = ($(el).attr("data-src") || $(el).attr("data-lazy-src") || $(el).attr("src") || "").trim();
+    if (raw && !raw.startsWith("data:") && !/cookie|flag|facebook|twitter|instagram|youtube|whatsapp|search/i.test(raw)) {
+      candidates.push(raw);
+    }
+  });
+
+  // Priority 2: high-res apple-touch-icon / site icon
+  $("link[rel='apple-touch-icon'], link[rel='icon'][sizes*='192'], link[rel='icon'][sizes*='180'], link[rel='icon'][sizes*='152'], link[rel='shortcut icon'], link[rel='icon']").each((_, el) => {
+    const href = ($(el).attr("href") || "").trim();
+    if (href && !href.startsWith("data:")) candidates.push(href);
+  });
+
+  // Priority 3: og:image fallback
+  const og = $("meta[property='og:image']").attr("content")?.trim();
+  if (og) candidates.push(og);
+
+  for (const c of candidates) {
+    try {
+      return new URL(c, baseUrl).toString();
+    } catch {}
   }
   return null;
 }
 
 export async function fetchSpainTeamLogos(): Promise<Record<string, string>> {
   const logos: Record<string, string> = {};
-  const pages = await Promise.allSettled(
-    ES_LOGO_PAGES.map(async (url) => {
+
+  // 1. Fetch official club homepages in parallel
+  const entries = Object.entries(CLUB_HOMEPAGES);
+  const siteResults = await Promise.allSettled(
+    entries.map(async ([teamName, url]) => {
       const res = await fetch(url, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
       if (!res.ok) return null;
-      return { url, html: await res.text() };
+      const logo = extractSiteLogoFromHtml(await res.text(), url);
+      return logo ? ([teamName, logo] as const) : null;
     })
   );
-
-  for (const p of pages) {
-    if (p.status !== "fulfilled" || !p.value) continue;
-    const { url, html } = p.value;
-    const $ = cheerio.load(html);
-    $("tr, .sp-data-table tr, .team, .equipo, .match, img").each((_, el) => {
-      const $el = $(el);
-      const $img = $el.is("img") ? $el : $el.find("img").first();
-      if (!$img.length) return;
-      const rawSrc = ($img.attr("data-src") || $img.attr("src") || "").trim();
-      if (!rawSrc || rawSrc.startsWith("data:") || /sprite|icon|arrow|flag|facebook|twitter|instagram|youtube/i.test(rawSrc)) return;
-      const meta = [
-        $img.attr("alt") || "",
-        $img.attr("title") || "",
-        rawSrc,
-        $el.is("img") ? "" : $el.text().slice(0, 140)
-      ].join(" ");
-      const club = matchEsClubFromMeta(meta);
-      if (club && !logos[club]) {
-        try {
-          logos[club] = new URL(rawSrc, url).toString();
-        } catch {}
-      }
-    });
+  for (const r of siteResults) {
+    if (r.status === "fulfilled" && r.value) {
+      logos[r.value[0]] = r.value[1];
+    }
   }
+
+  // 2. Also scan bilbaobsr.com teams directory for Amivel & any missing Spanish crests
+  try {
+    const res = await fetch("https://www.bilbaobsr.com/equipos-division-de-honor/", {
+      next: { revalidate: DAILY_REVALIDATE },
+      headers: FETCH_HEADERS
+    });
+    if (res.ok) {
+      const $ = cheerio.load(await res.text());
+      const esKeys: [string, string[]][] = [
+        ["AMIVEL REYES GUTIÉRREZ", ["amivel"]],
+        ["BSR AMIAB ALBACETE", ["amiab", "albacete"]],
+        ["CD ILUNION", ["ilunion"]],
+        ["MIDEBA EXTREMADURA", ["mideba"]],
+        ["MENARINI JOVENTUT", ["joventut"]],
+        ["FUNDACION ALIADOS", ["aliados", "valladolid", "grupo-norte"]],
+        ["ECONY GRAN CANARIA", ["econy", "canaria"]],
+        ["BBK BILBAO BSR", ["bilbao", "bidaideak"]]
+      ];
+      $("img").each((_, el) => {
+        const raw = ($(el).attr("data-src") || $(el).attr("src") || "").trim();
+        if (!raw || raw.startsWith("data:")) return;
+        const meta = normalizeForMatch(`${$(el).attr("alt") || ""} ${$(el).attr("title") || ""} ${raw}`);
+        for (const [club, keys] of esKeys) {
+          if (!logos[club] && keys.some(k => meta.includes(k))) {
+            try { logos[club] = new URL(raw, "https://www.bilbaobsr.com/").toString(); } catch {}
+          }
+        }
+      });
+    }
+  } catch {}
+
   return logos;
 }
