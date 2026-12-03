@@ -472,7 +472,7 @@
     </div>
   </div>
 
-  <footer class="border-t border-slate-200 bg-white py-4 px-4 text-center text-xs text-slate-500">
+  <footer id="portalFooterText" class="border-t border-slate-200 bg-white py-4 px-4 text-center text-xs text-slate-500">
     פורטל תחרויות כדורסל בכיסאות גלגלים ישראל · נתוני אמת מ-Loglig (עונת 2026/27 · ליגת העל, לאומית א׳ ולאומית ב׳)
   </footer>
 
@@ -1198,6 +1198,12 @@
       document.getElementById('brandSubTitle').textContent = c.sub;
       document.getElementById('headerLogligLink').href = l.tableUrl;
       document.getElementById('headerLogligLink').textContent = `${c.sourceLabel.split(' ')[0]} ↗`;
+      const ftEl = document.getElementById('portalFooterText');
+      if (ftEl) {
+        ftEl.textContent = state.country === 'IL'
+          ? 'פורטל תחרויות כדורסל בכיסאות גלגלים ישראל · נתוני אמת מ-Loglig (עונת 2026/27 · ליגת העל, לאומית א׳ ולאומית ב׳)'
+          : `פורטל כדורסל בכיסאות גלגלים · ${c.title} (עונת 2026/27 · ${c.sourceLabel})`;
+      }
       document.getElementById('countrySourceBadge').textContent = `מקור רשמי: ${c.sourceLabel}`;
       document.getElementById('activeLeaguePill').textContent = l.name;
 
@@ -1481,7 +1487,11 @@
     function renderClasificacion() {
       const l = getLeague();
       document.getElementById('standingsTitle').textContent = `טבלת דירוג — ${l.name} (שלב 1)`;
-      document.getElementById('standingsLogligBtn').href = l.tableUrl;
+      const standingsSrcBtn = document.getElementById('standingsLogligBtn');
+      standingsSrcBtn.href = l.tableUrl;
+      standingsSrcBtn.textContent = state.country === 'IL'
+        ? 'טבלה ב-Loglig ↗'
+        : `טבלה ב-${COUNTRIES[state.country].sourceLabel.split(' ')[0]} ↗`;
 
       const enriched = l.standings.map(s => {
         const hasPF = typeof s.pf === 'number' && typeof s.pa === 'number';
@@ -1681,7 +1691,7 @@
             <table class="w-full text-xs sm:text-sm text-center border-collapse tabular-nums">
               <thead>
                 <tr class="border-b border-slate-200 text-slate-500 font-extrabold">
-                  <th class="py-1.5 px-2 text-right">רבעים (Loglig)</th>
+                  <th class="py-1.5 px-2 text-right">${/^1575/.test(String(l.id)) ? 'רבעים (Loglig)' : 'רבעים'}</th>
                   ${qLabels.map(q => `<th class="py-1.5 px-2">${q}</th>`).join('')}
                   <th class="py-1.5 px-2 text-slate-900">סופי</th>
                 </tr>
@@ -1689,7 +1699,7 @@
               <tbody>
                 <tr class="border-b border-slate-100">
                   <td class="py-2 px-2 text-right font-bold text-slate-900">${g.home}</td>
-                  ${hasQ ? g.qHome.map((v, i) => `<td class="py-2 px-2 ${v > g.qAway[i] ? 'font-black text-[#0038b8]' : 'text-slate-600'}">${v}</td>`).join('') : '<td colspan="4" class="py-2 text-slate-400">אין פירוט רבעים ב-Loglig</td>'}
+                  ${hasQ ? g.qHome.map((v, i) => `<td class="py-2 px-2 ${v > g.qAway[i] ? 'font-black text-[#0038b8]' : 'text-slate-600'}">${v}</td>`).join('') : `<td colspan="4" class="py-2 text-slate-400">${/^1575/.test(String(l.id)) ? 'אין פירוט רבעים ב-Loglig' : 'אין פירוט רבעים זמין'}</td>`}
                   <td class="py-2 px-2 font-black text-slate-950">${g.homeScore}</td>
                 </tr>
                 <tr>
@@ -1704,6 +1714,20 @@
       `;
       document.querySelectorAll('[data-mc-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.mcTeam, l.id)));
 
+      const isILMatch = /^1575/.test(String(l.id));
+      if (!isILMatch && state.matchSubTab === 'estadisticas') state.matchSubTab = 'resumen';
+      const estTabBtn = document.querySelector('[data-match-sub="estadisticas"]');
+      if (estTabBtn) {
+        estTabBtn.classList.toggle('hidden', !isILMatch);
+        estTabBtn.style.display = isILMatch ? '' : 'none';
+      }
+      const chartSubEl = document.getElementById('matchChartSub');
+      if (chartSubEl) {
+        chartSubEl.textContent = isILMatch
+          ? 'מבוסס על תוצאות הרבעים המאומתות מ-Loglig'
+          : 'מבוסס על נתוני המשחק הרשמיים של הליגה';
+      }
+
       document.querySelectorAll('.match-sub-btn').forEach(b => {
         const act = b.dataset.matchSub === state.matchSubTab;
         b.classList.toggle('scored-tab-active', act);
@@ -1716,7 +1740,9 @@
       });
       document.getElementById('matchSubResumen').classList.toggle('hidden', state.matchSubTab !== 'resumen');
       document.getElementById('matchSubVideo').classList.toggle('hidden', state.matchSubTab !== 'video');
-      document.getElementById('matchSubEstadisticas').classList.toggle('hidden', state.matchSubTab !== 'estadisticas');
+      const estPanelEl = document.getElementById('matchSubEstadisticas');
+      estPanelEl.classList.toggle('hidden', !isILMatch || state.matchSubTab !== 'estadisticas');
+      estPanelEl.style.display = (isILMatch && state.matchSubTab === 'estadisticas') ? '' : 'none';
 
       const vBox = document.getElementById('matchSubVideo');
       const vUrl = getMatchVideoUrl(g);
