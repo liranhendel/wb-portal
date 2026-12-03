@@ -1215,7 +1215,7 @@
         <button data-tick-match="${r.id}" data-tick-league="${r.lid}" class="shrink-0 inline-flex items-center gap-1.5 bg-white/8 hover:bg-white/18 border border-white/12 px-2.5 py-1 rounded-full transition">
           <span class="text-sky-300 font-bold tabular-nums">${(r.date || '').slice(0, 5)}</span>
           <span class="text-white/90">${r.home}</span>
-          <span class="tabular-nums font-black text-amber-300">${r.homeScore}:${r.awayScore}</span>
+          <span class="inline-flex items-center gap-0.5 tabular-nums font-black text-amber-300" dir="rtl"><span>${r.homeScore}</span><span class="text-white/50">:</span><span>${r.awayScore}</span></span>
           ${getMatchVideoUrl(r) ? '<span class="text-rose-400 font-black" title="זמין לצפייה">▶</span>' : ''}
           <span class="text-white/90">${r.away}</span>
         </button>
