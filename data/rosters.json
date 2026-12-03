@@ -1,0 +1,2220 @@
+{
+  "15751::אילן ספיבק רמת גן": [
+    {
+      "name": "איברהים בהו",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "חכים קשוע",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "מקס פקרמן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מרין אטיאס",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נתן בוז'נה",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "עילי ירחי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "עשהאל שבו",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "ראדי דאגמין",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "רן ברבי",
+      "classification": "3.0",
+      "approved": false
+    }
+  ],
+  "15751::ארז ספיבק ר״ג": [
+    {
+      "name": "אביגיל בריסק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אור דרעי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ארי חיים רפאל פולנדר",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "חמזה קאסם",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "טל דגן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "טל רם",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יהושע אליזרוב",
+      "classification": "2.0",
+      "approved": false
+    },
+    {
+      "name": "ישי טוכפלד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מיכל מרק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מתן ברון",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "שובל בן דוד",
+      "classification": "2.0",
+      "approved": true
+    }
+  ],
+  "15751::אריות חיפה": [
+    {
+      "name": "אברהם קדוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אהרון יהודה אימרגרין",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אור אדטו",
+      "classification": "2.5",
+      "approved": false
+    },
+    {
+      "name": "אליהו בן עטר",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "אלכס אודסקי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דוד אבוזגלו",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "דניאל אלפסי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יבגני אברמוב",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "ערן לויטה",
+      "classification": "3.0",
+      "approved": false
+    },
+    {
+      "name": "שי צור",
+      "classification": "1.0",
+      "approved": true
+    }
+  ],
+  "15751::בית הלוחם תל-אביב": [
+    {
+      "name": "איתי ארנליב",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "אלון גריידינגר",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "אלרואי בן שלוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דוד בן נון",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "דניאל הרשקו",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דרור טוויטו",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "זיו אליהו",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "ירדן הרשקו",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "ליאור איבניצקי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "משה טבשי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "ניר מלמוד",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "פלג זלצמן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רועי פיין",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "תומר ששון",
+      "classification": "2.0",
+      "approved": false
+    }
+  ],
+  "15751::חוסן ב״ש": [
+    {
+      "name": "אימאן אבו עדיה",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אפרת עבדי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דוד הכהן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "יהודה טרגנסקי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יקיר מויאל",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מאיר עזריה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נועם בן אור",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "רזי דוידוב",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "רחמים עזריה",
+      "classification": "1.0",
+      "approved": true
+    }
+  ],
+  "15751::חזי ראשל״צ": [
+    {
+      "name": "אורי ברכה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתן פפרבאום",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אלון יצחק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלרם קלימי",
+      "classification": "1.5",
+      "approved": true
+    },
+    {
+      "name": "ארזי אלמוג",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "גיא פפרבאום",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "גל ישראלי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דור בן שיטרית",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "הלן בודיאנסקי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מנשה לוי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "מעיין זיקרי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מעין כהן",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "נסים נגר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שחר לוין",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15751::כרישי חדרה": [
+    {
+      "name": "אבי בן שמחון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אבי קורדובה",
+      "classification": "2.5",
+      "approved": false
+    },
+    {
+      "name": "איתי אלימלך",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "גנאדי גכטמן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "דותן מישר",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "יוסף סוארי",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "יניר עוז",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "מורג עוז",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מישל לב",
+      "classification": "2.0",
+      "approved": false
+    },
+    {
+      "name": "עידו מימון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שי חיים",
+      "classification": "2.0",
+      "approved": true
+    }
+  ],
+  "15751::מג׳ד אל כרום": [
+    {
+      "name": "אחמד חג'אזי",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "אנס דיאב",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "הלאל מסרי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "וליד בסול",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "יאסמין עכריה",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "יוסוף מנאע",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "לירן הנדל",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "מהראן חמדאן",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "מוחמד רפאעי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מחמוד חמדן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "סאלח שאהין",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "שניר כוחן",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15751::צה״ל תל אביב": [
+    {
+      "name": "אבי לרמן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "אוהד כהן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "איתי אדלר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלישע מדן",
+      "classification": "3.0",
+      "approved": false
+    },
+    {
+      "name": "אלעד טולדנו",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "יוסף קרסנטי",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "מוטי הררי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מורן סמואל",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "נדב מנחם",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "עוז בואניש",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "עמית שחר",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "רועי רוזנברג",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "רותם פיליפס",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "שוהם ורנר",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "שחר הלפרין",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "שחר שילוני",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15752::(עתודה) אלון ספיבק ר״ג": [
+    {
+      "name": "איתמר תפילין",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "חמזה קאסם",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "טל דגן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "יהב קשת",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ישי טוכפלד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ליאור איבניצקי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מוחמד גבאלי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מתן ברון",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "נתן בוז'נה",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "עילי ירחי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רן ברבי",
+      "classification": "3.0",
+      "approved": false
+    }
+  ],
+  "15752::אילן חיפה": [
+    {
+      "name": "אבישי אלמקייס",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אוהד משה",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "אורי מורג",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אלי בן סימון",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אלמוג אטיה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "טל מורג",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מוחמד מחאג'נה",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "נדב ווהל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "פבל זסלבסקי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "רווה בן סימון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שחר מורג",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15752::ביה״ל תל אביב א": [
+    {
+      "name": "אדם שימקייביץ",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אופק פטריק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתי אדלר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלון גריידינגר",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "אלון המר",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אלרואי בן שלוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ברק ברזילי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "דוד קורן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "דניאל הרשקו",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דניאל קורדוני",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "חן אלקבץ",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יאיר רוהקר",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יובל ספקטור",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "יוסף קרסנטי",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "כנרת וואלך",
+      "classification": "1.5",
+      "approved": false
+    },
+    {
+      "name": "כפיר ניימרק",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "מוני צדקיהו",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "מתן פרידמן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "נדב מנחם",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "שמוליק רם",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "תומר בניסטי",
+      "classification": "1.0",
+      "approved": false
+    }
+  ],
+  "15752::בית הלוחם חיפה": [
+    {
+      "name": "אברהם קדוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אילן מיצביץ",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "אימן עלי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אסי הייב",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "בני עידן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "דניאל אלפסי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יניב אבו חמוד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מורג עוז",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מורן מלכי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "משה אוזלבו",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "ריזיק סאלח",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "תומר אבוזגלו",
+      "classification": "4.5",
+      "approved": false
+    }
+  ],
+  "15752::בית הלוחם ירושלים": [
+    {
+      "name": "אביעד אנטמן",
+      "classification": "2.0",
+      "approved": false
+    },
+    {
+      "name": "אברהם קדוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אהרון גולדברג",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "אושרי אבוקסיס",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אייל שרטוב",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אלון בנטולילה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אליאב סיטסמר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלרועי קאפח",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אראל ביטון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אריה כץ",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "בנימין זאב שטיינברג",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "ג'יימס יאיר ברודר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חגי ויצמן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "חנניה בן שמעון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יהונתן עומר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "לוי טל יצחק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מרדכי גבאי",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "מרדכי כהן",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "ניצן קרביץ",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נתנאל איזיק",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "עוז בואניש",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רון פורמן",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "רון שני",
+      "classification": "1.5",
+      "approved": true
+    },
+    {
+      "name": "שמעון חמיאש",
+      "classification": "2.0",
+      "approved": true
+    }
+  ],
+  "15752::כאבול": [
+    {
+      "name": "אבראהים עיאשי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "ארתור קורס",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "בלאל עביד",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "ג'יהאד מיעארי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "גיל גרוס",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "גנאדי גכטמן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מוחמד אבו ריא",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מחמוד ג'ודי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "מחמוד רואד",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "ערן לויטה",
+      "classification": "3.5",
+      "approved": false
+    }
+  ],
+  "15752::עדי נגב - נחלת ערן": [
+    {
+      "name": "איתי מלול",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "בני טרקאי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ברק חצור",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "ואליד אבו נאדי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יעל מימון",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "ליעד אלעד אוריאל",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "נועם בן חמו",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "עומר אבו סולב",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "עמרם עמי כהן",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "פסהה אוגצ'או",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "שגיא שדה",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15752::ערבה ספיבק ר״ג": [
+    {
+      "name": "אבי ויינברג",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "אביגיל בריסק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אבירן אוחנה",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "בלעום הילאל",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "ברוך מסאמי",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "גל ארואסטי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חגית גל",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "יעקב אשקר",
+      "classification": "3.0",
+      "approved": false
+    },
+    {
+      "name": "יצחק גוטליב",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מאיר בן אבו",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מרין אטיאס",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נאורה אבן זהב",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "נור יאסין",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "נתנאל גולן",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "עידו שקורי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "ערן תמיר",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "רובי אגוז",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "רחל סעיד",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "תום ארקין",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15752::צה״ל ת״א -א": [
+    {
+      "name": "אלישע עזרא",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "גלעד כהן",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "דודו זלוף",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חגי גרינפלד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חגי קריטי",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "יובל רמון",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יובל שטוסר",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "ירדן הרשקו",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "עמית טובישביץ",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "צביקה גזיאל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ציון יעקב",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "רז ליבני",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "רז קפלן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רמי תייר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שמוליק כרמלי",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15752::צעירים לאומית א": [
+    {
+      "name": "אבי רובין",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "אוהד כהן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "אופק אסרף",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלישע מדן",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "אלעד טולדנו",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "אלקנה לוי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "הלל לנסקי",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "יואב אנגל",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "יואב ענבר",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "יצחק שוורץ",
+      "classification": "1.5",
+      "approved": true
+    },
+    {
+      "name": "ליאור איבניצקי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מורן סמואל",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "מנדי לנדאו",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "נוב קופרשטיין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ניר מלמוד",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "סער חי עמיקם",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "עוז בואניש",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רויטל שמש",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "רותם ענבר",
+      "classification": "2.0",
+      "approved": false
+    },
+    {
+      "name": "שוהם ורנר",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "שחר אקשטיין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שחר שילוני",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15753::ב.הלוחם ים -שומר החומות": [
+    {
+      "name": "אהרון - רוני גוזלן",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "אהרון גולדברג",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "אלחנן הכהן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אלי צומי",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "בנימין זאב שטיינברג",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "דרור אילון",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "הלל אביגדור לוין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "טוהר גוזלן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יהודה דודו",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יעקב טובול",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "יצחק עובדיה",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "לוי טל יצחק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מוטי גבאי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מושיק אזן",
+      "classification": "3.0",
+      "approved": false
+    },
+    {
+      "name": "משה רווח",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "מתן ישי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "רז יקיר נוסבוים",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שחר יצחק קארה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שמעון כהן",
+      "classification": "4.0",
+      "approved": false
+    }
+  ],
+  "15753::בית הלוחם באר שבע": [
+    {
+      "name": "איתי אברבנאל",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "אלון פטשניק",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "אלעד גודקר",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "בני שימלשוולי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "בני שימלשוולי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "ויאל ליפובצקי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יגאל דמרי",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "יעקב סבח",
+      "classification": "2.5",
+      "approved": false
+    },
+    {
+      "name": "יצחק טדגי",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "משה סעדה",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "נתן אזולאי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "סילברמן אריאל",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "עומר פרגון",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "עמוס לילו",
+      "classification": "2.0",
+      "approved": true
+    }
+  ],
+  "15753::בית הלוחם ירושלים": [
+    {
+      "name": "אברהם קדוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלון בנטולילה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אראל ביטון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אריה כץ",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "בועז קשי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "בן לוי",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "בנימין זאב שטיינברג",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "ג'יימס יאיר ברודר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דביר פשקו",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חנניה בן שמעון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יובל צדוק",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "יובל שולץ",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יוסף זקן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יוסף חיים ישראל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "רועי בן טולילה",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "שחר דניאל בנטולילה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שמעון ביטון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שמעון חמיאש",
+      "classification": "2.0",
+      "approved": true
+    }
+  ],
+  "15753::הגולן- ביה״ל חיפה": [
+    {
+      "name": "אבישי עראקי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אביתר איצקוביץ",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אברהם יהושוע",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אוריה לוי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתי מאור",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתן זלצר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יהושוע חי גלבוע",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "יוסף אפל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ינון כהן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "נדב שטיינר",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "עמנואל צבי רוזן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "צור חיים אלקין וקס",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רועי דוד זוהר",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רחמים חיאט",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שוקי אפל",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "שי דמתי",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15753::חוסן באר שבע": [
+    {
+      "name": "אילון עוז",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אפרת אליאני רוסק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אריאל חיים",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "דוד הכהן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "הדס רוסק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ישראל ינקוביץ",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "כרמל עוז",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "ליאור קלימקין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מישל בוחניק",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "נועם בן חמו",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "נועם רוסק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "רזי דוידוב",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "רחמים אמנו",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "רחמים עזריה",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "שנל קלימקין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שקד עוז",
+      "classification": "4.5",
+      "approved": false
+    }
+  ],
+  "15753::כרמיאל": [
+    {
+      "name": "איברהים טריף",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איוב אבו מדין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתי פדידה",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אסי הייב",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "ואסים גאנם",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יניב אבו חמוד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "כרמי עביד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "לואי מרעי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מקבל שופאניה",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "משה בר חן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "נזיה קבלאן",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "סאהר אבו עביד",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "עביד ווהבה",
+      "classification": "1.5",
+      "approved": false
+    },
+    {
+      "name": "ריזיק סאלח",
+      "classification": "4.5",
+      "approved": false
+    }
+  ],
+  "15753::נשים ביה״ל אשדוד": [
+    {
+      "name": "אביגיל בריסק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אביגיל שיראל נבט",
+      "classification": "",
+      "approved": false
+    },
+    {
+      "name": "אור דרעי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אסתר בצלאל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "הלן בודיאנסקי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מורן מלכי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מטי ויס",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "מיכל מרק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מרין אטיאס",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שיר סולימני",
+      "classification": "4.0",
+      "approved": true
+    }
+  ],
+  "15753::עדי נגב - נחלת ערן": [
+    {
+      "name": "איוב ארבעיה",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אסף מנצור",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "גדי סלוביק",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "גל טלמור",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דויד קלבייב",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דניאל קון",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "ואליד אבו נאדי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ויאל ליפובצקי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יגל יעקב ויצמן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "יובל מאיר שטרית",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "ירמי רבנשטיין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נווה בן אבוט",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נועם ניסים שיליאן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "עומר אבו סולב",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ראפת מבארק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "שני בן רומנו",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "תמיר אסטרייך",
+      "classification": "4.5",
+      "approved": false
+    }
+  ],
+  "15753::צעירים ב ביה״ל ת״א": [
+    {
+      "name": "אבי רובין",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "אדם שימקייביץ",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אופק אסרף",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלון המר",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אלקנה לוי",
+      "classification": "",
+      "approved": false
+    },
+    {
+      "name": "ברוך טויטו",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "גלעד כהן",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "דוד בן נון",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "הלל לנסקי",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "חגי גרינפלד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יואב אנגל",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "יובל ספקטור",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "יצחק שוורץ",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "לירן סימנדייב",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "נוב קופרשטיין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "עידו אברהם וייס",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "עמית טובישביץ",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ערן גרומי",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "רויטל שמש",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "שחר אקשטיין",
+      "classification": "",
+      "approved": true
+    }
+  ],
+  "15753::שלום ראשל״צ": [
+    {
+      "name": "אדיר שמש",
+      "classification": "1.5",
+      "approved": true
+    },
+    {
+      "name": "אורי ברכה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתן פפרבאום",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אלון יצחק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלרם קלימי",
+      "classification": "1.5",
+      "approved": true
+    },
+    {
+      "name": "אסתר אדרי",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "ארזי אלמוג",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "גבי ימיני",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "גדליה מילנר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "גיא פפרבאום",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דניאלה עדן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חיים ארי רפאל פולנדר",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "יוסי אסלן",
+      "classification": "3.0",
+      "approved": false
+    },
+    {
+      "name": "יעקב בן שטרית",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "ליליה צארב",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מוטי נגר",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מימון אדרי",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "מעיין זיקרי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מרדכי מריע",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מרום עיני",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "משה סימו",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נועם כהן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נתי סייג",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "קריגמן דניאל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שחר לוין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "תומר מוריץ",
+      "classification": "4.5",
+      "approved": false
+    }
+  ]
+}

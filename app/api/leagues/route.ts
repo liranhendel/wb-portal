@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
 import videosData from "@/data/videos.json";
+import rostersData from "@/data/rosters.json";
 import {
   fetchLogligStandings,
   fetchLogligGames,
+  fetchLogligTeamRosters,
   fetchSpainFullSync,
   fetchFipicItalyFullSync,
   fetchGermanyFullSync,
   fetchSpainTeamLogos,
   discoverAutoVideos,
   attachAutoVideosToResults,
-  type LeagueSyncPayload
+  type LeagueSyncPayload,
+  type RosterPlayer
 } from "@/lib/syncSources";
 
 export const revalidate = 3600; // Daily full sync (24h ISR + Vercel Cron)
@@ -18,9 +21,9 @@ export async function GET() {
   const nowStr = new Date().toLocaleDateString("he-IL");
 
   const [
-    il15751S, il15751G,
-    il15752S, il15752G,
-    il15753S, il15753G,
+    il15751S, il15751G, il15751R,
+    il15752S, il15752G, il15752R,
+    il15753S, il15753G, il15753R,
     esFull,
     itFull,
     deFull,
@@ -29,10 +32,13 @@ export async function GET() {
   ] = await Promise.all([
     fetchLogligStandings("15751"),
     fetchLogligGames("15751"),
+    fetchLogligTeamRosters("15751"),
     fetchLogligStandings("15752"),
     fetchLogligGames("15752"),
+    fetchLogligTeamRosters("15752"),
     fetchLogligStandings("15753"),
     fetchLogligGames("15753"),
+    fetchLogligTeamRosters("15753"),
     fetchSpainFullSync(),
     fetchFipicItalyFullSync(),
     fetchGermanyFullSync(),
@@ -47,12 +53,30 @@ export async function GET() {
     ...(itFull?.teamLogos || {})
   };
 
+  const teamRosters: Record<string, RosterPlayer[]> = {};
+  for (const [k, pls] of Object.entries(rostersData as Record<string, RosterPlayer[]>)) {
+    teamRosters[k] = pls;
+  }
+  const mergeScraped = (lid: string, scraped: Record<string, RosterPlayer[]>) => {
+    for (const [team, pls] of Object.entries(scraped || {})) {
+      const k = `${lid}::${team}`;
+      const existing = teamRosters[k] || [];
+      const byName = new Map(existing.map(p => [p.name, p]));
+      for (const p of pls) {
+        if (!byName.has(p.name)) byName.set(p.name, p);
+      }
+      teamRosters[k] = Array.from(byName.values());
+    }
+  };
+  mergeScraped("15751", il15751R);
+  mergeScraped("15752", il15752R);
+  mergeScraped("15753", il15753R);
+
   const attach = (lg: Omit<LeagueSyncPayload, "lastSync"> | null, key: string) => {
     if (!lg) return;
     if (lg.results && lg.results.length) {
       const { results, matchedByKey } = attachAutoVideosToResults(lg.results, discoveredVideos);
       Object.assign(videosByMatchKey, matchedByKey);
-      // Also export any directly scraped videoUrl (e.g. FIPIC RIVEDI) into both map and feed
       results.forEach(g => {
         if (g.videoUrl) {
           videosByMatchKey[`${g.home}|${g.away}|${g.date}`] = g.videoUrl;
@@ -91,6 +115,7 @@ export async function GET() {
     videos,
     videosByMatchKey,
     teamLogos,
+    teamRosters,
     discoveredFeed: discoveredVideos.slice(0, 200)
   });
 }

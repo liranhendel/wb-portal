@@ -38,6 +38,12 @@ export interface UpcomingGame {
   venue: string;
 }
 
+export interface RosterPlayer {
+  number?: string;
+  name: string;
+  classification?: string;
+}
+
 export interface LeagueSyncPayload {
   standings?: StandingRow[];
   results?: GameResult[];
@@ -860,4 +866,78 @@ export async function fetchSpainTeamLogos(): Promise<Record<string, string>> {
   } catch {}
 
   return logos;
+}
+
+
+/* ==========================================
+   LOGLIG TEAM ROSTERS SCRAPER
+   ========================================== */
+export async function fetchLogligTeamRosters(leagueId: string): Promise<Record<string, RosterPlayer[]>> {
+  const rosters: Record<string, RosterPlayer[]> = {};
+  try {
+    const indexUrl = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&seasonId=1795&union=31`;
+    const res = await fetch(indexUrl, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
+    if (!res.ok) return rosters;
+    const $ = cheerio.load(await res.text());
+
+    const teamLinks: { name: string; url: string }[] = [];
+    const seenUrls = new Set<string>();
+    $('a[href*="TeamSchedulesLink"], a[href*="Team/"]').each((_, el) => {
+      const href = ($(el).attr("href") || "").trim();
+      const rawName = $(el).text().replace(/\s+/g, " ").trim();
+      if (!href || !rawName || rawName.length < 2) return;
+      try {
+        const absUrl = new URL(href, "https://www.loglig.com:2053/").toString();
+        if (!seenUrls.has(absUrl)) {
+          seenUrls.add(absUrl);
+          teamLinks.push({ name: normalizeIlTeam(rawName), url: absUrl });
+        }
+      } catch {}
+    });
+
+    const teamPages = await Promise.allSettled(
+      teamLinks.slice(0, 16).map(async (t) => {
+        const tRes = await fetch(t.url, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
+        if (!tRes.ok) return null;
+        const $$ = cheerio.load(await tRes.text());
+        const players: RosterPlayer[] = [];
+        const seenNames = new Set<string>();
+
+        $$("table tbody tr, .players-list tr, #players-table tr").each((__, tr) => {
+          const cells = $$(tr).find("td").map((___, td) => $$(td).text().replace(/\s+/g, " ").trim()).get();
+          if (cells.length < 2) return;
+          // Skip schedule/game rows (which have dates like dd/mm/yyyy or scores like 71-60)
+          const joined = cells.join(" ");
+          if (/\d{2}\/\d{2}\/\d{4}/.test(joined) || /^\d{1,3}\s*[-:]\s*\d{1,3}$/.test(joined)) return;
+
+          const numCell = cells.find(c => /^#?\d{1,2}$/.test(c));
+          const nameCell = cells.find(c =>
+            c.length >= 4 &&
+            c.length <= 40 &&
+            /[\u0590-\u05ffA-Za-z]{2,}/.test(c) &&
+            !/\d{2,}/.test(c) &&
+            !/^(שם|שחקן|מס|תפקיד|גיל|גובה|נק|סיווג)$/i.test(c)
+          );
+          if (nameCell && !seenNames.has(nameCell)) {
+            seenNames.add(nameCell);
+            players.push({
+              number: numCell ? numCell.replace("#", "") : undefined,
+              name: nameCell
+            });
+          }
+        });
+
+        return players.length ? { team: t.name, players } : null;
+      })
+    );
+
+    for (const r of teamPages) {
+      if (r.status === "fulfilled" && r.value) {
+        rosters[r.value.team] = r.value.players;
+      }
+    }
+  } catch {
+    // Graceful fallback if Loglig team pages are unavailable
+  }
+  return rosters;
 }

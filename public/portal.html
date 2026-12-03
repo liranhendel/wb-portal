@@ -307,7 +307,15 @@
 
     <!-- VIEW B: CLASIFICACIÓN (11-COLUMN SORTABLE + FORM DOTS + VISUAL BAR) -->
     <section id="view-clasificacion" class="hidden space-y-4 anim-in">
-      <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl p-2 shadow-sm">
+        <div class="inline-flex gap-1 bg-slate-100 p-1 rounded-xl">
+          <button id="standingsModeTableBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-[#0038b8] shadow-sm transition">🏆 טבלת דירוג</button>
+          <button id="standingsModePlayersBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition">📊 סטטיסטיקת שחקנים ומובילים</button>
+        </div>
+        <span id="standingsDecodedBadge" class="text-[11px] font-bold text-slate-500 px-2"></span>
+      </div>
+
+      <div id="standingsTableWrap" class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
         <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-l from-slate-50 to-white">
           <div>
             <h2 class="font-black text-base text-slate-900" id="standingsTitle">טבלת דירוג</h2>
@@ -339,6 +347,8 @@
           </table>
         </div>
       </div>
+
+      <div id="leaguePlayersStatsWrap" class="hidden space-y-4"></div>
     </section>
 
     <!-- VIEW C: EQUIPOS -->
@@ -403,7 +413,7 @@
         <div class="inline-flex items-center gap-1 bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-1 shadow-sm">
           <button data-match-sub="resumen" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">סיכום ומהלך</button>
           <button data-match-sub="video" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">▶ שידור / צפייה</button>
-          <button data-match-sub="estadisticas" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">טופס וסטטיסטיקה</button>
+          <button data-match-sub="estadisticas" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">📄 טופס AI וקלעים</button>
         </div>
         <div id="matchChartModeToggle" class="inline-flex items-center gap-1 bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-1 shadow-sm text-xs">
           <button data-chart-mode="lead" class="chart-mode-btn px-3 py-1 rounded-lg font-extrabold transition">גרף יתרון</button>
@@ -422,13 +432,7 @@
 
       <div id="matchSubVideo" class="hidden bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4"></div>
 
-      <div id="matchSubEstadisticas" class="hidden bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5">
-        <div class="flex items-center gap-2 text-slate-900 font-black text-sm">
-          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-[#0038b8]"></i>
-          <span>סטטיסטיקת שחקנים ומהלך-אחר-מהלך</span>
-        </div>
-        <p class="text-xs text-slate-600 leading-relaxed">באתר Loglig לא מפורסם טופס קלעים אישי עבור משחק זה, ולכן טבלת השחקנים נשארת ריקה (ללא נתוני דמו). כל תוצאות הרבעים והמדדים הקבוצתיים מאומתים אחד לאחד מול Loglig.</p>
-      </div>
+      <div id="matchSubEstadisticas" class="hidden space-y-4"></div>
     </section>
 
     <!-- DETAIL VIEW 2: TEAM PROFILE -->
@@ -449,6 +453,7 @@
         <p class="text-[11px] text-slate-500 mb-3">לחץ על כל תוצאה למטה לפתיחת מרכז המשחק המלא</p>
         <div class="relative h-56"><canvas id="teamGameDiffChart"></canvas></div>
       </div>
+      <div id="teamRosterStatsCard"></div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" id="teamMatchesSplit"></div>
     </section>
 
@@ -1103,6 +1108,11 @@
       editingVideoMatchKey: null,
       sortCol: 'pts',
       sortDir: 'desc',
+      standingsMode: 'table',
+      playerSortCol: 'ppg',
+      playerSortDir: 'desc',
+      playerFilterTeam: 'ALL',
+      playerSearch: '',
       teamSearch: '',
       showAllLeagues: false,
       activeMatchId: null,
@@ -1501,6 +1511,26 @@
     // ===================== VIEW B: CLASIFICACIÓN =====================
     function renderClasificacion() {
       const l = getLeague();
+      const { decodedGamesCount } = aggregateLeaguePlayerStats(l);
+      const badgeEl = document.getElementById('standingsDecodedBadge');
+      if (badgeEl) badgeEl.textContent = decodedGamesCount ? `${decodedGamesCount} משחקים עם נתוני שחקנים` : 'העלה טופס משחק לחישוב מובילים';
+
+      const tblBtn = document.getElementById('standingsModeTableBtn');
+      const plsBtn = document.getElementById('standingsModePlayersBtn');
+      const tblWrap = document.getElementById('standingsTableWrap');
+      const plsWrap = document.getElementById('leaguePlayersStatsWrap');
+      if (tblBtn && plsBtn && tblWrap && plsWrap) {
+        const isPlayers = state.standingsMode === 'players';
+        tblWrap.classList.toggle('hidden', isPlayers);
+        plsWrap.classList.toggle('hidden', !isPlayers);
+        tblBtn.className = `px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${!isPlayers ? 'bg-white text-[#0038b8] shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+        plsBtn.className = `px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${isPlayers ? 'bg-white text-[#0038b8] shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+        if (isPlayers) {
+          renderLeaguePlayersLeaderboard(l);
+          return;
+        }
+      }
+
       document.getElementById('standingsTitle').textContent = `טבלת דירוג — ${l.name} (שלב 1)`;
       const standingsSrcBtn = document.getElementById('standingsLogligBtn');
       standingsSrcBtn.href = l.tableUrl;
@@ -1657,6 +1687,2907 @@
       if (h2hBtn && h2h) h2hBtn.addEventListener('click', () => openMatchCenter(h2h.id, state.leagueId));
     }
 
+
+    // ===================== AI SCORESHEET DECODER, ROSTERS & PLAYER STATS =====================
+    const SCORESHEET_STORAGE_KEY = 'wb_decoded_scoresheets_v1';
+    const ROSTERS_STORAGE_KEY = 'wb_team_rosters_v1';
+
+    const SEEDED_ROSTERS = {
+  "15751::אילן ספיבק רמת גן": [
+    {
+      "name": "איברהים בהו",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "חכים קשוע",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "מקס פקרמן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מרין אטיאס",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נתן בוז'נה",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "עילי ירחי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "עשהאל שבו",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "ראדי דאגמין",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "רן ברבי",
+      "classification": "3.0",
+      "approved": false
+    }
+  ],
+  "15751::ארז ספיבק ר״ג": [
+    {
+      "name": "אביגיל בריסק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אור דרעי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ארי חיים רפאל פולנדר",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "חמזה קאסם",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "טל דגן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "טל רם",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יהושע אליזרוב",
+      "classification": "2.0",
+      "approved": false
+    },
+    {
+      "name": "ישי טוכפלד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מיכל מרק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מתן ברון",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "שובל בן דוד",
+      "classification": "2.0",
+      "approved": true
+    }
+  ],
+  "15751::אריות חיפה": [
+    {
+      "name": "אברהם קדוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אהרון יהודה אימרגרין",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אור אדטו",
+      "classification": "2.5",
+      "approved": false
+    },
+    {
+      "name": "אליהו בן עטר",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "אלכס אודסקי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דוד אבוזגלו",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "דניאל אלפסי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יבגני אברמוב",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "ערן לויטה",
+      "classification": "3.0",
+      "approved": false
+    },
+    {
+      "name": "שי צור",
+      "classification": "1.0",
+      "approved": true
+    }
+  ],
+  "15751::בית הלוחם תל-אביב": [
+    {
+      "name": "איתי ארנליב",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "אלון גריידינגר",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "אלרואי בן שלוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דוד בן נון",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "דניאל הרשקו",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דרור טוויטו",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "זיו אליהו",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "ירדן הרשקו",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "ליאור איבניצקי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "משה טבשי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "ניר מלמוד",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "פלג זלצמן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רועי פיין",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "תומר ששון",
+      "classification": "2.0",
+      "approved": false
+    }
+  ],
+  "15751::חוסן ב״ש": [
+    {
+      "name": "אימאן אבו עדיה",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אפרת עבדי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דוד הכהן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "יהודה טרגנסקי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יקיר מויאל",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מאיר עזריה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נועם בן אור",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "רזי דוידוב",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "רחמים עזריה",
+      "classification": "1.0",
+      "approved": true
+    }
+  ],
+  "15751::חזי ראשל״צ": [
+    {
+      "name": "אורי ברכה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתן פפרבאום",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אלון יצחק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלרם קלימי",
+      "classification": "1.5",
+      "approved": true
+    },
+    {
+      "name": "ארזי אלמוג",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "גיא פפרבאום",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "גל ישראלי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דור בן שיטרית",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "הלן בודיאנסקי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מנשה לוי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "מעיין זיקרי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מעין כהן",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "נסים נגר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שחר לוין",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15751::כרישי חדרה": [
+    {
+      "name": "אבי בן שמחון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אבי קורדובה",
+      "classification": "2.5",
+      "approved": false
+    },
+    {
+      "name": "איתי אלימלך",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "גנאדי גכטמן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "דותן מישר",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "יוסף סוארי",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "יניר עוז",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "מורג עוז",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מישל לב",
+      "classification": "2.0",
+      "approved": false
+    },
+    {
+      "name": "עידו מימון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שי חיים",
+      "classification": "2.0",
+      "approved": true
+    }
+  ],
+  "15751::מג׳ד אל כרום": [
+    {
+      "name": "אחמד חג'אזי",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "אנס דיאב",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "הלאל מסרי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "וליד בסול",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "יאסמין עכריה",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "יוסוף מנאע",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "לירן הנדל",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "מהראן חמדאן",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "מוחמד רפאעי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מחמוד חמדן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "סאלח שאהין",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "שניר כוחן",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15751::צה״ל תל אביב": [
+    {
+      "name": "אבי לרמן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "אוהד כהן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "איתי אדלר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלישע מדן",
+      "classification": "3.0",
+      "approved": false
+    },
+    {
+      "name": "אלעד טולדנו",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "יוסף קרסנטי",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "מוטי הררי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מורן סמואל",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "נדב מנחם",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "עוז בואניש",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "עמית שחר",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "רועי רוזנברג",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "רותם פיליפס",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "שוהם ורנר",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "שחר הלפרין",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "שחר שילוני",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15752::(עתודה) אלון ספיבק ר״ג": [
+    {
+      "name": "איתמר תפילין",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "חמזה קאסם",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "טל דגן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "יהב קשת",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ישי טוכפלד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ליאור איבניצקי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מוחמד גבאלי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מתן ברון",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "נתן בוז'נה",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "עילי ירחי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רן ברבי",
+      "classification": "3.0",
+      "approved": false
+    }
+  ],
+  "15752::אילן חיפה": [
+    {
+      "name": "אבישי אלמקייס",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אוהד משה",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "אורי מורג",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אלי בן סימון",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אלמוג אטיה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "טל מורג",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מוחמד מחאג'נה",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "נדב ווהל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "פבל זסלבסקי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "רווה בן סימון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שחר מורג",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15752::ביה״ל תל אביב א": [
+    {
+      "name": "אדם שימקייביץ",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אופק פטריק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתי אדלר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלון גריידינגר",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "אלון המר",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אלרואי בן שלוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ברק ברזילי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "דוד קורן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "דניאל הרשקו",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דניאל קורדוני",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "חן אלקבץ",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יאיר רוהקר",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יובל ספקטור",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "יוסף קרסנטי",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "כנרת וואלך",
+      "classification": "1.5",
+      "approved": false
+    },
+    {
+      "name": "כפיר ניימרק",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "מוני צדקיהו",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "מתן פרידמן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "נדב מנחם",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "שמוליק רם",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "תומר בניסטי",
+      "classification": "1.0",
+      "approved": false
+    }
+  ],
+  "15752::בית הלוחם חיפה": [
+    {
+      "name": "אברהם קדוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אילן מיצביץ",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "אימן עלי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אסי הייב",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "בני עידן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "דניאל אלפסי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יניב אבו חמוד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מורג עוז",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מורן מלכי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "משה אוזלבו",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "ריזיק סאלח",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "תומר אבוזגלו",
+      "classification": "4.5",
+      "approved": false
+    }
+  ],
+  "15752::בית הלוחם ירושלים": [
+    {
+      "name": "אביעד אנטמן",
+      "classification": "2.0",
+      "approved": false
+    },
+    {
+      "name": "אברהם קדוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אהרון גולדברג",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "אושרי אבוקסיס",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אייל שרטוב",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אלון בנטולילה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אליאב סיטסמר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלרועי קאפח",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אראל ביטון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אריה כץ",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "בנימין זאב שטיינברג",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "ג'יימס יאיר ברודר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חגי ויצמן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "חנניה בן שמעון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יהונתן עומר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "לוי טל יצחק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מרדכי גבאי",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "מרדכי כהן",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "ניצן קרביץ",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נתנאל איזיק",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "עוז בואניש",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רון פורמן",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "רון שני",
+      "classification": "1.5",
+      "approved": true
+    },
+    {
+      "name": "שמעון חמיאש",
+      "classification": "2.0",
+      "approved": true
+    }
+  ],
+  "15752::כאבול": [
+    {
+      "name": "אבראהים עיאשי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "ארתור קורס",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "בלאל עביד",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "ג'יהאד מיעארי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "גיל גרוס",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "גנאדי גכטמן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מוחמד אבו ריא",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מחמוד ג'ודי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "מחמוד רואד",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "ערן לויטה",
+      "classification": "3.5",
+      "approved": false
+    }
+  ],
+  "15752::עדי נגב - נחלת ערן": [
+    {
+      "name": "איתי מלול",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "בני טרקאי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ברק חצור",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "ואליד אבו נאדי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יעל מימון",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "ליעד אלעד אוריאל",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "נועם בן חמו",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "עומר אבו סולב",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "עמרם עמי כהן",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "פסהה אוגצ'או",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "שגיא שדה",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15752::ערבה ספיבק ר״ג": [
+    {
+      "name": "אבי ויינברג",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "אביגיל בריסק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אבירן אוחנה",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "בלעום הילאל",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "ברוך מסאמי",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "גל ארואסטי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חגית גל",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "יעקב אשקר",
+      "classification": "3.0",
+      "approved": false
+    },
+    {
+      "name": "יצחק גוטליב",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מאיר בן אבו",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מרין אטיאס",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נאורה אבן זהב",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "נור יאסין",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "נתנאל גולן",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "עידו שקורי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "ערן תמיר",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "רובי אגוז",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "רחל סעיד",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "תום ארקין",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15752::צה״ל ת״א -א": [
+    {
+      "name": "אלישע עזרא",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "גלעד כהן",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "דודו זלוף",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חגי גרינפלד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חגי קריטי",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "יובל רמון",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יובל שטוסר",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "ירדן הרשקו",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "עמית טובישביץ",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "צביקה גזיאל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ציון יעקב",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "רז ליבני",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "רז קפלן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רמי תייר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שמוליק כרמלי",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15752::צעירים לאומית א": [
+    {
+      "name": "אבי רובין",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "אוהד כהן",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "אופק אסרף",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלישע מדן",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "אלעד טולדנו",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "אלקנה לוי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "הלל לנסקי",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "יואב אנגל",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "יואב ענבר",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "יצחק שוורץ",
+      "classification": "1.5",
+      "approved": true
+    },
+    {
+      "name": "ליאור איבניצקי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מורן סמואל",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "מנדי לנדאו",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "נוב קופרשטיין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ניר מלמוד",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "סער חי עמיקם",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "עוז בואניש",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רויטל שמש",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "רותם ענבר",
+      "classification": "2.0",
+      "approved": false
+    },
+    {
+      "name": "שוהם ורנר",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "שחר אקשטיין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שחר שילוני",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15753::ב.הלוחם ים -שומר החומות": [
+    {
+      "name": "אהרון - רוני גוזלן",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "אהרון גולדברג",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "אלחנן הכהן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אלי צומי",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "בנימין זאב שטיינברג",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "דרור אילון",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "הלל אביגדור לוין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "טוהר גוזלן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יהודה דודו",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יעקב טובול",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "יצחק עובדיה",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "לוי טל יצחק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "מוטי גבאי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מושיק אזן",
+      "classification": "3.0",
+      "approved": false
+    },
+    {
+      "name": "משה רווח",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "מתן ישי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "רז יקיר נוסבוים",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שחר יצחק קארה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שמעון כהן",
+      "classification": "4.0",
+      "approved": false
+    }
+  ],
+  "15753::בית הלוחם באר שבע": [
+    {
+      "name": "איתי אברבנאל",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "אלון פטשניק",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "אלעד גודקר",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "בני שימלשוולי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "בני שימלשוולי",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "ויאל ליפובצקי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יגאל דמרי",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "יעקב סבח",
+      "classification": "2.5",
+      "approved": false
+    },
+    {
+      "name": "יצחק טדגי",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "משה סעדה",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "נתן אזולאי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "סילברמן אריאל",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "עומר פרגון",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "עמוס לילו",
+      "classification": "2.0",
+      "approved": true
+    }
+  ],
+  "15753::בית הלוחם ירושלים": [
+    {
+      "name": "אברהם קדוש",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלון בנטולילה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אראל ביטון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אריה כץ",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "בועז קשי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "בן לוי",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "בנימין זאב שטיינברג",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "ג'יימס יאיר ברודר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דביר פשקו",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חנניה בן שמעון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יובל צדוק",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "יובל שולץ",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יוסף זקן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יוסף חיים ישראל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "רועי בן טולילה",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "שחר דניאל בנטולילה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שמעון ביטון",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שמעון חמיאש",
+      "classification": "2.0",
+      "approved": true
+    }
+  ],
+  "15753::הגולן- ביה״ל חיפה": [
+    {
+      "name": "אבישי עראקי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אביתר איצקוביץ",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אברהם יהושוע",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אוריה לוי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתי מאור",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתן זלצר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יהושוע חי גלבוע",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "יוסף אפל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ינון כהן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "נדב שטיינר",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "עמנואל צבי רוזן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "צור חיים אלקין וקס",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רועי דוד זוהר",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "רחמים חיאט",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שוקי אפל",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "שי דמתי",
+      "classification": "4.5",
+      "approved": true
+    }
+  ],
+  "15753::חוסן באר שבע": [
+    {
+      "name": "אילון עוז",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אפרת אליאני רוסק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אריאל חיים",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "דוד הכהן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "הדס רוסק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ישראל ינקוביץ",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "כרמל עוז",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "ליאור קלימקין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מישל בוחניק",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "נועם בן חמו",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "נועם רוסק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "רזי דוידוב",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "רחמים אמנו",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "רחמים עזריה",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "שנל קלימקין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שקד עוז",
+      "classification": "4.5",
+      "approved": false
+    }
+  ],
+  "15753::כרמיאל": [
+    {
+      "name": "איברהים טריף",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איוב אבו מדין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתי פדידה",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אסי הייב",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "ואסים גאנם",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יניב אבו חמוד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "כרמי עביד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "לואי מרעי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מקבל שופאניה",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "משה בר חן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "נזיה קבלאן",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "סאהר אבו עביד",
+      "classification": "4.0",
+      "approved": false
+    },
+    {
+      "name": "עביד ווהבה",
+      "classification": "1.5",
+      "approved": false
+    },
+    {
+      "name": "ריזיק סאלח",
+      "classification": "4.5",
+      "approved": false
+    }
+  ],
+  "15753::נשים ביה״ל אשדוד": [
+    {
+      "name": "אביגיל בריסק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אביגיל שיראל נבט",
+      "classification": "",
+      "approved": false
+    },
+    {
+      "name": "אור דרעי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אסתר בצלאל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "הלן בודיאנסקי",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מורן מלכי",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "מטי ויס",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "מיכל מרק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מרין אטיאס",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שיר סולימני",
+      "classification": "4.0",
+      "approved": true
+    }
+  ],
+  "15753::עדי נגב - נחלת ערן": [
+    {
+      "name": "איוב ארבעיה",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אסף מנצור",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "גדי סלוביק",
+      "classification": "1.0",
+      "approved": true
+    },
+    {
+      "name": "גל טלמור",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דויד קלבייב",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דניאל קון",
+      "classification": "3.5",
+      "approved": false
+    },
+    {
+      "name": "ואליד אבו נאדי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ויאל ליפובצקי",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "יגל יעקב ויצמן",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "יובל מאיר שטרית",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "ירמי רבנשטיין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נווה בן אבוט",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נועם ניסים שיליאן",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "עומר אבו סולב",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ראפת מבארק",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "שני בן רומנו",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "תמיר אסטרייך",
+      "classification": "4.5",
+      "approved": false
+    }
+  ],
+  "15753::צעירים ב ביה״ל ת״א": [
+    {
+      "name": "אבי רובין",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "אדם שימקייביץ",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אופק אסרף",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלון המר",
+      "classification": "4.0",
+      "approved": true
+    },
+    {
+      "name": "אלקנה לוי",
+      "classification": "",
+      "approved": false
+    },
+    {
+      "name": "ברוך טויטו",
+      "classification": "3.5",
+      "approved": true
+    },
+    {
+      "name": "גלעד כהן",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "דוד בן נון",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "הלל לנסקי",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "חגי גרינפלד",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "יואב אנגל",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "יובל ספקטור",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "יצחק שוורץ",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "לירן סימנדייב",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "נוב קופרשטיין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "עידו אברהם וייס",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "עמית טובישביץ",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "ערן גרומי",
+      "classification": "",
+      "approved": true
+    },
+    {
+      "name": "רויטל שמש",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "שחר אקשטיין",
+      "classification": "",
+      "approved": true
+    }
+  ],
+  "15753::שלום ראשל״צ": [
+    {
+      "name": "אדיר שמש",
+      "classification": "1.5",
+      "approved": true
+    },
+    {
+      "name": "אורי ברכה",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "איתן פפרבאום",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "אלון יצחק",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "אלרם קלימי",
+      "classification": "1.5",
+      "approved": true
+    },
+    {
+      "name": "אסתר אדרי",
+      "classification": "2.0",
+      "approved": true
+    },
+    {
+      "name": "ארזי אלמוג",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "גבי ימיני",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "גדליה מילנר",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "גיא פפרבאום",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "דניאלה עדן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "חיים ארי רפאל פולנדר",
+      "classification": "1.0",
+      "approved": false
+    },
+    {
+      "name": "יוסי אסלן",
+      "classification": "3.0",
+      "approved": false
+    },
+    {
+      "name": "יעקב בן שטרית",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "ליליה צארב",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מוטי נגר",
+      "classification": "3.0",
+      "approved": true
+    },
+    {
+      "name": "מימון אדרי",
+      "classification": "2.5",
+      "approved": true
+    },
+    {
+      "name": "מעיין זיקרי",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מרדכי מריע",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "מרום עיני",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "משה סימו",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נועם כהן",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "נתי סייג",
+      "classification": "4.5",
+      "approved": false
+    },
+    {
+      "name": "קריגמן דניאל",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "שחר לוין",
+      "classification": "4.5",
+      "approved": true
+    },
+    {
+      "name": "תומר מוריץ",
+      "classification": "4.5",
+      "approved": false
+    }
+  ]
+};
+    let LIVE_TEAM_ROSTERS = {};
+
+    function loadSavedScoresheets() {
+      try { return JSON.parse(localStorage.getItem(SCORESHEET_STORAGE_KEY) || '{}'); } catch { return {}; }
+    }
+    function saveDecodedScoresheet(matchKey, data) {
+      try {
+        const all = loadSavedScoresheets();
+        if (data) all[matchKey] = data;
+        else delete all[matchKey];
+        localStorage.setItem(SCORESHEET_STORAGE_KEY, JSON.stringify(all));
+      } catch {}
+    }
+
+    function loadSavedRosters() {
+      try { return JSON.parse(localStorage.getItem(ROSTERS_STORAGE_KEY) || '{}'); } catch { return {}; }
+    }
+    function saveTeamRoster(teamName, players) {
+      if (!teamName || !Array.isArray(players)) return;
+      try {
+        const all = loadSavedRosters();
+        const merged = mergeRosterLists(all[teamName] || [], players);
+        all[teamName] = merged;
+        localStorage.setItem(ROSTERS_STORAGE_KEY, JSON.stringify(all));
+      } catch {}
+    }
+    function normPlayerName(s) {
+      return String(s || '').replace(/["״׳']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+    function mergeRosterLists(...lists) {
+      const map = new Map();
+      lists.flat().forEach(p => {
+        if (!p || !p.name) return;
+        const key = normPlayerName(p.name);
+        if (!key) return;
+        const prev = map.get(key) || {};
+        map.set(key, {
+          name: p.name.trim(),
+          number: p.number || prev.number || '',
+          classification: p.classification || prev.classification || '',
+          approved: p.approved !== undefined ? p.approved : prev.approved
+        });
+      });
+      return Array.from(map.values());
+    }
+    function getTeamRoster(teamName, leagueId) {
+      if (!teamName) return [];
+      const saved = loadSavedRosters();
+      const lid = leagueId || state.leagueId;
+      const scopedKey = `${lid}::${teamName}`;
+      return mergeRosterLists(
+        SEEDED_ROSTERS[scopedKey] || SEEDED_ROSTERS[teamName] || [],
+        LIVE_TEAM_ROSTERS[scopedKey] || LIVE_TEAM_ROSTERS[teamName] || [],
+        saved[scopedKey] || saved[teamName] || []
+      );
+    }
+
+    function aggregateLeaguePlayerStats(league) {
+      const allSheets = loadSavedScoresheets();
+      const playerMap = new Map();
+      let decodedGamesCount = 0;
+
+      const addTeamPlayers = (teamName, players, matchDate) => {
+        if (!Array.isArray(players)) return;
+        players.forEach(p => {
+          const cleanName = (p.name || '').trim();
+          if (!cleanName) return;
+          const key = `${teamName}::${normPlayerName(cleanName)}`;
+          if (!playerMap.has(key)) {
+            playerMap.set(key, {
+              name: cleanName,
+              team: teamName,
+              number: p.number || '',
+              classification: p.classification || '',
+              gp: 0,
+              totalPts: 0,
+              highPts: 0,
+              totalFouls: 0,
+              fg2: 0,
+              fg3: 0,
+              ftM: 0,
+              ftA: 0,
+              hasShooting: false,
+              lastDate: matchDate || ''
+            });
+          }
+          const rec = playerMap.get(key);
+          const pts = Number(p.points) || 0;
+          const fls = Number(p.fouls) || 0;
+          rec.gp += 1;
+          rec.totalPts += pts;
+          if (pts > rec.highPts) rec.highPts = pts;
+          rec.totalFouls += fls;
+          if (p.number && !rec.number) rec.number = p.number;
+          if (p.classification && !rec.classification) rec.classification = p.classification;
+          if (p.fg2Made != null || p.fg3Made != null || p.ftMade != null) rec.hasShooting = true;
+          rec.fg2 += Number(p.fg2Made) || 0;
+          rec.fg3 += Number(p.fg3Made) || 0;
+          rec.ftM += Number(p.ftMade) || 0;
+          rec.ftA += Number(p.ftAttempted) || 0;
+        });
+      };
+
+      (league.results || []).forEach(g => {
+        const mKey = `${g.home}|${g.away}|${g.date}`;
+        const sheet = allSheets[mKey];
+        if (!sheet) return;
+        decodedGamesCount += 1;
+        addTeamPlayers(g.home, sheet.homeTeam?.players, g.date);
+        addTeamPlayers(g.away, sheet.awayTeam?.players, g.date);
+      });
+
+      const list = Array.from(playerMap.values()).map(r => ({
+        ...r,
+        ppg: r.gp ? r.totalPts / r.gp : 0,
+        fpg: r.gp ? r.totalFouls / r.gp : 0
+      }));
+      return { players: list, decodedGamesCount };
+    }
+
+    function renderLeaguePlayersLeaderboard(l) {
+      const wrap = document.getElementById('leaguePlayersStatsWrap');
+      if (!wrap) return;
+      const { players, decodedGamesCount } = aggregateLeaguePlayerStats(l);
+
+      if (!players.length) {
+        const latestGame = [...(l.results || [])].sort((a, b) => parseDateKey(b.date).localeCompare(parseDateKey(a.date)))[0];
+        wrap.innerHTML = `
+          <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-6 sm:p-8 text-center shadow-sm space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-[#0038b8] text-2xl inline-flex items-center justify-center mx-auto">📊</div>
+            <h3 class="font-black text-base text-slate-900">סטטיסטיקת שחקנים ומובילים — ${l.name}</h3>
+            <p class="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+              עדיין לא פוענחו טפסי משחק בליגה זו. ברגע שתעלה טופס משחק (תמונה או PDF) בלשונית <b>📄 טופס AI וקלעים</b> של משחק כלשהו, כל הקלעים, הממוצעים, השיאים וההשוואות יופיעו כאן אוטומטית.
+            </p>
+            ${latestGame ? `
+              <button id="jumpToFirstDecodeBtn" class="bg-[#0038b8] hover:bg-blue-800 text-white font-black text-xs px-4 py-2.5 rounded-full shadow-sm transition">
+                📄 העלה טופס למשחק: ${latestGame.home} נגד ${latestGame.away}
+              </button>
+            ` : ''}
+          </div>
+        `;
+        const jBtn = document.getElementById('jumpToFirstDecodeBtn');
+        if (jBtn && latestGame) {
+          jBtn.addEventListener('click', () => openMatchCenter(latestGame.id, l.id, 'estadisticas'));
+        }
+        return;
+      }
+
+      const byPpg = [...players].sort((a, b) => b.ppg - a.ppg || b.totalPts - a.totalPts);
+      const byHigh = [...players].sort((a, b) => b.highPts - a.highPts || b.ppg - a.ppg);
+      const byTotal = [...players].sort((a, b) => b.totalPts - a.totalPts || b.ppg - a.ppg);
+      const leaderPpg = byPpg[0];
+      const leaderHigh = byHigh[0];
+      const leaderTotal = byTotal[0];
+
+      const teamsInStats = Array.from(new Set(players.map(p => p.team))).sort();
+      const q = (state.playerSearch || '').trim().toLowerCase();
+      let filtered = players.filter(p => {
+        if (state.playerFilterTeam !== 'ALL' && p.team !== state.playerFilterTeam) return false;
+        if (q && !p.name.toLowerCase().includes(q) && !p.team.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const mult = state.playerSortDir === 'desc' ? -1 : 1;
+      filtered.sort((a, b) => {
+        const va = a[state.playerSortCol] ?? 0;
+        const vb = b[state.playerSortCol] ?? 0;
+        if (va !== vb) return (va > vb ? 1 : -1) * mult;
+        return b.ppg - a.ppg || b.totalPts - a.totalPts;
+      });
+
+      wrap.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="bg-white/95 border border-amber-200 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-[11px] font-extrabold text-amber-700">🔥 מלך הסלים (ממוצע)</div>
+              <div class="font-black text-sm text-slate-900 truncate mt-0.5">${leaderPpg.name}</div>
+              <div class="text-[11px] text-slate-500 truncate">${leaderPpg.team}</div>
+            </div>
+            <div class="text-left shrink-0">
+              <div class="text-2xl font-black text-[#0038b8] tabular-nums">${leaderPpg.ppg.toFixed(1)}</div>
+              <div class="text-[10px] text-slate-500">נק׳ למשחק</div>
+            </div>
+          </div>
+          <div class="bg-white/95 border border-blue-200 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-[11px] font-extrabold text-[#0038b8]">💥 שיא משחק בודד</div>
+              <div class="font-black text-sm text-slate-900 truncate mt-0.5">${leaderHigh.name}</div>
+              <div class="text-[11px] text-slate-500 truncate">${leaderHigh.team}</div>
+            </div>
+            <div class="text-left shrink-0">
+              <div class="text-2xl font-black text-[#0038b8] tabular-nums">${leaderHigh.highPts}</div>
+              <div class="text-[10px] text-slate-500">נקודות</div>
+            </div>
+          </div>
+          <div class="bg-white/95 border border-emerald-200 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-[11px] font-extrabold text-emerald-700">🎯 סך נקודות מצטבר</div>
+              <div class="font-black text-sm text-slate-900 truncate mt-0.5">${leaderTotal.name}</div>
+              <div class="text-[11px] text-slate-500 truncate">${leaderTotal.team} (${leaderTotal.gp} מש׳)</div>
+            </div>
+            <div class="text-left shrink-0">
+              <div class="text-2xl font-black text-emerald-700 tabular-nums">${leaderTotal.totalPts}</div>
+              <div class="text-[10px] text-slate-500">סה״כ נק׳</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
+          <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-l from-slate-50 to-white">
+            <div>
+              <h2 class="font-black text-base text-slate-900">סטטיסטיקת שחקנים — ${l.name}</h2>
+              <p class="text-[11px] text-slate-500">מחושב מתוך ${decodedGamesCount} טפסי משחק מפוענחים · לחץ על כותרת עמודה למיון</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="playerStatsSearch" type="text" value="${state.playerSearch || ''}" placeholder="חיפוש שחקן..." class="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 w-36 sm:w-44" />
+              <select id="playerStatsTeamSelect" class="bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800">
+                <option value="ALL">כל הקבוצות</option>
+                ${teamsInStats.map(tm => `<option value="${tm}" ${state.playerFilterTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-right border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] sm:text-[11px] font-extrabold text-slate-600 select-none">
+                  <th class="py-2.5 px-2 text-center">#</th>
+                  <th class="py-2.5 px-2">שחקן</th>
+                  <th class="py-2.5 px-2">קבוצה</th>
+                  <th data-psort="gp" class="psort-th cursor-pointer hover:text-[#0038b8] py-2.5 px-2 text-center">מש׳</th>
+                  <th data-psort="totalPts" class="psort-th cursor-pointer hover:text-[#0038b8] py-2.5 px-2 text-center">נק׳</th>
+                  <th data-psort="ppg" class="psort-th cursor-pointer hover:text-[#0038b8] py-2.5 px-2 text-center">ממוצע</th>
+                  <th data-psort="highPts" class="psort-th cursor-pointer hover:text-[#0038b8] py-2.5 px-2 text-center">שיא</th>
+                  <th class="hidden md:table-cell py-2.5 px-2 text-center">2 / 3 / עונ׳</th>
+                  <th data-psort="totalFouls" class="psort-th cursor-pointer hover:text-[#0038b8] py-2.5 px-2 text-center">עב׳</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${filtered.map((p, idx) => {
+                  const col = getTeamColor(p.team);
+                  const shootTxt = p.hasShooting ? `${p.fg2}×2 · ${p.fg3}×3 · ${p.ftM}${p.ftA ? '/' + p.ftA : ''} FT` : '—';
+                  return `
+                    <tr class="hover:bg-blue-50/50 transition" style="border-right: 4px solid ${col};">
+                      <td class="py-2.5 px-2 text-center font-black tabular-nums text-slate-500">${idx + 1}</td>
+                      <td class="py-2.5 px-2">
+                        <div class="font-extrabold text-slate-900 flex items-center gap-1.5">
+                          ${p.number ? `<span class="text-[10px] font-black text-slate-400 tabular-nums">#${p.number}</span>` : ''}
+                          <span>${p.name}</span>
+                          ${p.classification ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-bold tabular-nums">${p.classification}</span>` : ''}
+                        </div>
+                      </td>
+                      <td class="py-2.5 px-2">
+                        <button data-p-team="${p.team}" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[#0038b8]">
+                          ${renderTeamBadge(p.team, 'w-5 h-5', 'text-[8px]')}
+                          <span class="truncate max-w-[120px] sm:max-w-none">${p.team}</span>
+                        </button>
+                      </td>
+                      <td class="py-2.5 px-2 text-center tabular-nums text-slate-700">${p.gp}</td>
+                      <td class="py-2.5 px-2 text-center tabular-nums font-bold text-slate-900">${p.totalPts}</td>
+                      <td class="py-2.5 px-2 text-center tabular-nums font-black text-[#0038b8]">${p.ppg.toFixed(1)}</td>
+                      <td class="py-2.5 px-2 text-center tabular-nums font-bold text-emerald-700">${p.highPts}</td>
+                      <td class="hidden md:table-cell py-2.5 px-2 text-center tabular-nums text-[11px] text-slate-600" dir="ltr">${shootTxt}</td>
+                      <td class="py-2.5 px-2 text-center tabular-nums text-slate-600">${p.totalFouls}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      const sInput = document.getElementById('playerStatsSearch');
+      if (sInput) sInput.addEventListener('input', e => { state.playerSearch = e.target.value; renderLeaguePlayersLeaderboard(l); });
+      const tSel = document.getElementById('playerStatsTeamSelect');
+      if (tSel) tSel.addEventListener('change', e => { state.playerFilterTeam = e.target.value; renderLeaguePlayersLeaderboard(l); });
+      wrap.querySelectorAll('.psort-th').forEach(th => th.addEventListener('click', () => {
+        const col = th.dataset.psort;
+        if (state.playerSortCol === col) state.playerSortDir = state.playerSortDir === 'desc' ? 'asc' : 'desc';
+        else { state.playerSortCol = col; state.playerSortDir = 'desc'; }
+        renderLeaguePlayersLeaderboard(l);
+      }));
+      wrap.querySelectorAll('[data-p-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.pTeam, l.id)));
+    }
+
+    let pendingScoresheetFile = null; // { dataUrl, mimeType, fileName }
+    let editingPlayerRowKey = null;   // "home|idx" or "away|idx"
+
+    function renderTeamBoxTable(teamObj, fallbackName, expectedScore, sideKey) {
+      const rawPlayers = Array.isArray(teamObj?.players) ? teamObj.players : [];
+      const players = rawPlayers.map((p, origIdx) => ({ ...p, _origIdx: origIdx }));
+      players.sort((a, b) => (Number(b.points) || 0) - (Number(a.points) || 0));
+      const topPts = players.length ? (Number(players[0].points) || 0) : 0;
+      const sumPts = players.reduce((acc, p) => acc + (Number(p.points) || 0), 0);
+      const hasClass = players.some(p => p.classification);
+      const hasShooting = players.some(p => p.fg2Made != null || p.fg3Made != null || p.ftMade != null);
+      const teamTitle = teamObj?.name || fallbackName;
+      const col = getTeamColor(fallbackName);
+      const rosterOpts = getTeamRoster(fallbackName, state.activeMatchLeagueId || state.leagueId);
+      const dlId = `roster-dl-${sideKey}`;
+
+      return `
+        <div class="bg-white/95 border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+          <datalist id="${dlId}">
+            ${rosterOpts.map(r => `<option value="${r.name}">${r.number ? '#' + r.number + ' ' : ''}${r.name}</option>`).join('')}
+          </datalist>
+          <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50" style="border-right: 4px solid ${col};">
+            <div class="flex items-center gap-2 min-w-0">
+              ${renderTeamBadge(fallbackName, 'w-8 h-8', 'text-[10px]')}
+              <div class="min-w-0">
+                <div class="font-black text-xs sm:text-sm text-slate-900 truncate">${teamTitle}</div>
+                ${teamObj?.coach ? `<div class="text-[10px] text-slate-500">מאמן: ${teamObj.coach}</div>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <button data-add-player="${sideKey}" class="text-[10px] font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded-full transition">+ שחקן</button>
+              <div class="text-left">
+                <div class="text-sm font-black text-[#0038b8] tabular-nums">${teamObj?.totalScore ?? expectedScore} נק׳</div>
+                <div class="text-[10px] font-bold ${sumPts === (teamObj?.totalScore ?? expectedScore) ? 'text-emerald-600' : 'text-amber-600'}">סכום שחקנים: ${sumPts}</div>
+              </div>
+            </div>
+          </div>
+          ${players.length ? `
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-right border-collapse">
+                <thead>
+                  <tr class="bg-slate-50/70 border-b border-slate-200 text-[10px] font-extrabold text-slate-500">
+                    <th class="py-2 px-1.5 text-center w-9">#</th>
+                    <th class="py-2 px-2">שחקן</th>
+                    ${hasClass ? '<th class="py-2 px-1 text-center">סיווג</th>' : ''}
+                    <th class="py-2 px-1.5 text-center">נק׳</th>
+                    <th class="py-2 px-1 text-center">עב׳</th>
+                    ${hasShooting ? '<th class="py-2 px-2 text-center hidden sm:table-cell">2 / 3 / עונ׳</th>' : ''}
+                    <th class="py-2 px-1.5 text-center w-10"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${players.map(p => {
+                    const rowKey = `${sideKey}|${p._origIdx}`;
+                    if (editingPlayerRowKey === rowKey) {
+                      return `
+                        <tr class="bg-blue-50/70">
+                          <td class="py-1.5 px-1"><input id="ep-num" type="text" value="${p.number || ''}" class="w-9 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs font-bold" /></td>
+                          <td class="py-1.5 px-1"><input id="ep-name" list="${dlId}" type="text" value="${p.name || ''}" class="w-full min-w-[110px] bg-white border border-blue-300 rounded px-1.5 py-1 text-xs font-bold" /></td>
+                          ${hasClass ? `<td class="py-1.5 px-1"><input id="ep-cls" type="text" value="${p.classification || ''}" class="w-10 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs" /></td>` : ''}
+                          <td class="py-1.5 px-1"><input id="ep-pts" type="number" value="${Number(p.points) || 0}" class="w-12 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs font-black" /></td>
+                          <td class="py-1.5 px-1"><input id="ep-fls" type="number" value="${p.fouls ?? ''}" class="w-10 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs" /></td>
+                          ${hasShooting ? `<td class="py-1.5 px-1 hidden sm:table-cell text-center text-[10px] text-slate-500">עריכה</td>` : ''}
+                          <td class="py-1.5 px-1 text-center whitespace-nowrap">
+                            <button data-save-player="${rowKey}" class="text-emerald-700 font-black px-1 hover:bg-emerald-100 rounded" title="שמור">✓</button>
+                            <button data-cancel-player="1" class="text-slate-500 font-black px-1 hover:bg-slate-200 rounded" title="ביטול">✕</button>
+                          </td>
+                        </tr>
+                      `;
+                    }
+                    const pts = Number(p.points) || 0;
+                    const isTop = topPts > 0 && pts === topPts;
+                    const shotStr = [
+                      p.fg2Made != null ? `${p.fg2Made}×2` : '',
+                      p.fg3Made != null ? `${p.fg3Made}×3` : '',
+                      p.ftMade != null ? `${p.ftMade}${p.ftAttempted != null ? '/' + p.ftAttempted : ''} FT` : ''
+                    ].filter(Boolean).join(' · ');
+                    return `
+                      <tr class="${isTop ? 'bg-amber-50/50' : 'hover:bg-slate-50/60'}">
+                        <td class="py-2 px-1.5 text-center font-black tabular-nums text-slate-500">${p.number || '—'}</td>
+                        <td class="py-2 px-2 font-bold text-slate-900">
+                          ${isTop ? '<span title="מלך הסלים">🔥 </span>' : ''}${p.name || 'שחקן'}${p.starter ? ' <span class="text-[9px] text-blue-600 font-black">★</span>' : ''}
+                        </td>
+                        ${hasClass ? `<td class="py-2 px-1 text-center tabular-nums text-slate-500">${p.classification || '—'}</td>` : ''}
+                        <td class="py-2 px-1.5 text-center font-black tabular-nums text-[#0038b8]">${pts}</td>
+                        <td class="py-2 px-1 text-center tabular-nums ${(Number(p.fouls) || 0) >= 5 ? 'text-rose-600 font-black' : 'text-slate-600'}">${p.fouls ?? '—'}</td>
+                        ${hasShooting ? `<td class="py-2 px-2 text-center tabular-nums text-[10px] text-slate-600 hidden sm:table-cell" dir="ltr">${shotStr || '—'}</td>` : ''}
+                        <td class="py-2 px-1.5 text-center">
+                          <button data-edit-player="${rowKey}" class="text-slate-400 hover:text-[#0038b8] text-[11px]" title="ערוך שם או נתוני שחקן">✏️</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : '<div class="p-4 text-xs text-slate-500 text-center">לא זוהו שורות שחקנים לקבוצה זו בטופס.</div>'}
+        </div>
+      `;
+    }
+
+    function buildWhatsAppSummaryFromSheet(g, sheet) {
+      const topList = (teamObj, label) => {
+        const pls = [...(teamObj?.players || [])].sort((a, b) => (Number(b.points) || 0) - (Number(a.points) || 0)).filter(p => (Number(p.points) || 0) > 0);
+        if (!pls.length) return '';
+        const lines = pls.slice(0, 6).map(p => `• ${p.name}${p.number ? ` (#${p.number})` : ''}: ${p.points} נק׳`);
+        return `*${label}:*\n${lines.join('\n')}`;
+      };
+      const qH = sheet?.quarterScores?.home || g.qHome;
+      const qA = sheet?.quarterScores?.away || g.qAway;
+      const qLine = (Array.isArray(qH) && Array.isArray(qA))
+        ? `רבעים: ${qH.map((v, i) => `${v}:${qA[i]}`).join(' | ')}\n`
+        : '';
+      return [
+        `🏀 *${g.home} ${g.homeScore} – ${g.awayScore} ${g.away}*`,
+        `${g.date}${g.venue ? ` · ${g.venue}` : ''}`,
+        qLine.trim(),
+        topList(sheet.homeTeam, g.home),
+        topList(sheet.awayTeam, g.away)
+      ].filter(Boolean).join('\n\n');
+    }
+
+    function renderMatchScoresheetPanel(g, l) {
+      const container = document.getElementById('matchSubEstadisticas');
+      if (!container) return;
+      const mKey = `${g.home}|${g.away}|${g.date}`;
+      const saved = loadSavedScoresheets()[mKey] || null;
+      const homeRoster = getTeamRoster(g.home, l.id);
+      const awayRoster = getTeamRoster(g.away, l.id);
+
+      if (saved?.quarterScores?.home && saved?.quarterScores?.away && !g.qHome) {
+        g.qHome = saved.quarterScores.home;
+        g.qAway = saved.quarterScores.away;
+      }
+
+      const rosterHintNote = (homeRoster.length || awayRoster.length)
+        ? `סגל מוכר לפענוח מדויק: ${g.home} (${homeRoster.length} שחקנים) · ${g.away} (${awayRoster.length} שחקנים)`
+        : 'מחלץ אוטומטית קלעים, נקודות, עבירות, תוצאות רבעים, סיווג, מאמנים ושופטים';
+
+      const uploadCardHtml = `
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-slate-900 font-black text-sm">
+              <span class="w-7 h-7 rounded-lg bg-[#0038b8]/10 text-[#0038b8] inline-flex items-center justify-center">✨</span>
+              <span>פענוח טופס משחק באמצעות AI</span>
+            </div>
+            <span class="text-[11px] font-bold text-slate-500">תומך בתמונות (JPG/PNG) ובקבצי PDF · הדבקה ישירה עם Ctrl+V</span>
+          </div>
+
+          <label id="scoresheetDropZone" class="block border-2 border-dashed border-slate-300 hover:border-[#0038b8] bg-slate-50/70 hover:bg-blue-50/40 rounded-2xl p-4 text-center cursor-pointer transition">
+            <input id="scoresheetFileInput" type="file" accept="image/*,application/pdf" class="hidden" />
+            <div class="space-y-1">
+              <div class="text-xs sm:text-sm font-extrabold text-slate-800">
+                ${pendingScoresheetFile ? `📄 קובץ מוכן לפענוח: ${pendingScoresheetFile.fileName}` : 'לחץ לבחירת טופס משחק, גרור קובץ לכאן או הדבק צילום מסך'}
+              </div>
+              <div class="text-[11px] text-slate-500">${rosterHintNote}</div>
+            </div>
+          </label>
+
+          <div id="scoresheetPreviewWrap" class="${pendingScoresheetFile ? '' : 'hidden'} flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="flex items-center gap-3 min-w-0">
+              ${pendingScoresheetFile && pendingScoresheetFile.mimeType.startsWith('image/')
+                ? `<img src="${pendingScoresheetFile.dataUrl}" alt="טופס משחק" class="w-16 h-16 object-cover rounded-lg border border-slate-200 shrink-0" />`
+                : '<span class="w-12 h-12 rounded-lg bg-rose-100 text-rose-700 font-black text-xs inline-flex items-center justify-center shrink-0">PDF</span>'}
+              <div class="min-w-0">
+                <div class="text-xs font-black text-slate-900 truncate">${pendingScoresheetFile?.fileName || ''}</div>
+                <div class="text-[11px] text-slate-500">${g.home} נגד ${g.away}</div>
+              </div>
+            </div>
+            <button id="runAiDecodeBtn" class="bg-[#0038b8] hover:bg-blue-800 text-white font-black text-xs px-4 py-2 rounded-full shadow-sm transition inline-flex items-center gap-1.5 shrink-0">
+              <span>פענח טופס עם AI ✨</span>
+            </button>
+          </div>
+
+          <div id="scoresheetStatusMsg" class="hidden text-xs font-bold rounded-xl px-3.5 py-2.5"></div>
+        </div>
+      `;
+
+      let decodedHtml = '';
+      if (saved) {
+        const refs = Array.isArray(saved.referees) && saved.referees.length ? saved.referees.join(', ') : null;
+        decodedHtml = `
+          <div class="bg-white/95 border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">✓ פוענח ע״י AI</span>
+                ${saved.mvp ? `<span class="text-xs font-black text-amber-700">⭐ מצטיין: ${saved.mvp}</span>` : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="copySheetWaBtn" class="text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-full transition">📋 העתק לוואטסאפ</button>
+                <button id="exportSheetJsonBtn" class="text-[11px] font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-1.5 rounded-full transition">⬇ JSON</button>
+                <button id="clearSavedSheetBtn" class="text-[11px] font-bold text-rose-600 hover:underline px-2 py-1">נקה טופס</button>
+              </div>
+            </div>
+
+            ${saved.summaryHe ? `<p class="text-xs sm:text-sm text-slate-700 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3">${saved.summaryHe}</p>` : ''}
+            <div class="flex flex-wrap gap-3 text-[11px] text-slate-600 font-semibold">
+              ${refs ? `<span>🏁 שופטים: <b class="text-slate-900">${refs}</b></span>` : ''}
+              ${saved.venue ? `<span>📍 אולם: <b class="text-slate-900">${saved.venue}</b></span>` : ''}
+              <span class="text-[#0038b8]">💡 ניתן ללחוץ על ✏️ בכל שורה לתיקון מהיר ולשמירה בסגל הקבוצה</span>
+            </div>
+            ${saved.confidenceNote ? `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ הערת פענוח: ${saved.confidenceNote}</div>` : ''}
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            ${renderTeamBoxTable(saved.homeTeam, g.home, g.homeScore, 'home')}
+            ${renderTeamBoxTable(saved.awayTeam, g.away, g.awayScore, 'away')}
+          </div>
+        `;
+      }
+
+      container.innerHTML = uploadCardHtml + decodedHtml;
+
+      const handleFileObj = (file) => {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          pendingScoresheetFile = {
+            dataUrl: String(reader.result || ''),
+            mimeType: file.type || 'image/jpeg',
+            fileName: file.name || 'scoresheet.png'
+          };
+          renderMatchScoresheetPanel(g, l);
+        };
+        reader.readAsDataURL(file);
+      };
+
+      const fileInput = document.getElementById('scoresheetFileInput');
+      if (fileInput) fileInput.addEventListener('change', (e) => handleFileObj(e.target.files?.[0]));
+
+      const dropZone = document.getElementById('scoresheetDropZone');
+      if (dropZone) {
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-[#0038b8]', 'bg-blue-50/50'); });
+        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-[#0038b8]', 'bg-blue-50/50'); });
+        dropZone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-[#0038b8]', 'bg-blue-50/50');
+          handleFileObj(e.dataTransfer?.files?.[0]);
+        });
+      }
+
+      const runBtn = document.getElementById('runAiDecodeBtn');
+      const statusEl = document.getElementById('scoresheetStatusMsg');
+      if (runBtn && pendingScoresheetFile) {
+        runBtn.addEventListener('click', async () => {
+          runBtn.disabled = true;
+          runBtn.innerHTML = '<span>מפענח נתונים... ⏳</span>';
+          statusEl.className = 'text-xs font-bold rounded-xl px-3.5 py-2.5 bg-blue-50 text-[#0038b8] border border-blue-200';
+          statusEl.textContent = 'סורק את טופס המשחק, מצליב מול סגלי הקבוצות ומאמת נקודות...';
+          statusEl.classList.remove('hidden');
+
+          try {
+            const resp = await fetch('/api/decode-scoresheet', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                fileDataUrl: pendingScoresheetFile.dataUrl,
+                mimeType: pendingScoresheetFile.mimeType,
+                fileName: pendingScoresheetFile.fileName,
+                matchContext: {
+                  home: g.home,
+                  away: g.away,
+                  date: g.date,
+                  homeScore: g.homeScore,
+                  awayScore: g.awayScore,
+                  leagueName: l.name,
+                  homeRoster,
+                  awayRoster
+                }
+              })
+            });
+            const json = await resp.json();
+            if (!resp.ok || !json.ok) {
+              throw new Error(json.error || 'הפענוח נכשל');
+            }
+            saveDecodedScoresheet(mKey, json.data);
+            if (json.data?.homeTeam?.players) saveTeamRoster(g.home, json.data.homeTeam.players);
+            if (json.data?.awayTeam?.players) saveTeamRoster(g.away, json.data.awayTeam.players);
+            if (json.data?.quarterScores?.home && json.data?.quarterScores?.away && !g.qHome) {
+              g.qHome = json.data.quarterScores.home;
+              g.qAway = json.data.quarterScores.away;
+            }
+            pendingScoresheetFile = null;
+            editingPlayerRowKey = null;
+            renderMatchCenter();
+          } catch (err) {
+            runBtn.disabled = false;
+            runBtn.innerHTML = '<span>פענח טופס עם AI ✨</span>';
+            statusEl.className = 'text-xs font-bold rounded-xl px-3.5 py-2.5 bg-rose-50 text-rose-700 border border-rose-200';
+            statusEl.textContent = err.message || 'אירעה שגיאה בפענוח הטופס';
+          }
+        });
+      }
+
+      if (saved) {
+        container.querySelectorAll('[data-edit-player]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            editingPlayerRowKey = btn.dataset.editPlayer;
+            renderMatchScoresheetPanel(g, l);
+          });
+        });
+        container.querySelectorAll('[data-cancel-player]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            editingPlayerRowKey = null;
+            renderMatchScoresheetPanel(g, l);
+          });
+        });
+        container.querySelectorAll('[data-save-player]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const [side, idxStr] = btn.dataset.savePlayer.split('|');
+            const idx = parseInt(idxStr, 10);
+            const teamObj = side === 'home' ? saved.homeTeam : saved.awayTeam;
+            const teamName = side === 'home' ? g.home : g.away;
+            if (teamObj && Array.isArray(teamObj.players) && teamObj.players[idx]) {
+              const p = teamObj.players[idx];
+              const nName = document.getElementById('ep-name')?.value?.trim();
+              const nNum = document.getElementById('ep-num')?.value?.trim();
+              const nCls = document.getElementById('ep-cls')?.value?.trim();
+              const nPts = parseInt(document.getElementById('ep-pts')?.value || '0', 10);
+              const nFls = document.getElementById('ep-fls')?.value;
+              if (nName) p.name = nName;
+              p.number = nNum || null;
+              if (nCls !== undefined) p.classification = nCls || null;
+              p.points = Number.isNaN(nPts) ? 0 : nPts;
+              p.fouls = nFls === '' ? null : parseInt(nFls, 10);
+              saveDecodedScoresheet(mKey, saved);
+              saveTeamRoster(teamName, [p]);
+            }
+            editingPlayerRowKey = null;
+            renderMatchScoresheetPanel(g, l);
+          });
+        });
+        container.querySelectorAll('[data-add-player]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const side = btn.dataset.addPlayer;
+            const teamObj = side === 'home' ? saved.homeTeam : saved.awayTeam;
+            if (teamObj) {
+              if (!Array.isArray(teamObj.players)) teamObj.players = [];
+              const newIdx = teamObj.players.length;
+              teamObj.players.push({ number: '', name: 'שחקן חדש', points: 0, fouls: 0 });
+              saveDecodedScoresheet(mKey, saved);
+              editingPlayerRowKey = `${side}|${newIdx}`;
+              renderMatchScoresheetPanel(g, l);
+            }
+          });
+        });
+
+        const waBtn = document.getElementById('copySheetWaBtn');
+        if (waBtn) {
+          waBtn.addEventListener('click', () => {
+            const txt = buildWhatsAppSummaryFromSheet(g, saved);
+            navigator.clipboard?.writeText(txt);
+            waBtn.textContent = '✓ הועתק!';
+            setTimeout(() => { waBtn.textContent = '📋 העתק לוואטסאפ'; }, 1800);
+          });
+        }
+        const jsonBtn = document.getElementById('exportSheetJsonBtn');
+        if (jsonBtn) {
+          jsonBtn.addEventListener('click', () => {
+            const blob = new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `scoresheet-${g.id || 'match'}.json`;
+            a.click();
+          });
+        }
+        const clrBtn = document.getElementById('clearSavedSheetBtn');
+        if (clrBtn) {
+          clrBtn.addEventListener('click', () => {
+            saveDecodedScoresheet(mKey, null);
+            editingPlayerRowKey = null;
+            renderMatchScoresheetPanel(g, l);
+          });
+        }
+      }
+    }
+
+    document.addEventListener('paste', (e) => {
+      if (state.detailView !== 'match' || state.matchSubTab !== 'estadisticas') return;
+      const item = Array.from(e.clipboardData?.items || []).find(it => it.type.startsWith('image/'));
+      if (!item) return;
+      const file = item.getAsFile();
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingScoresheetFile = { dataUrl: String(reader.result || ''), mimeType: file.type || 'image/png', fileName: 'pasted-scoresheet.png' };
+        renderMatchCenter();
+      };
+      reader.readAsDataURL(file);
+    });
+
     // ===================== DETAIL VIEW 1: MATCH CENTER =====================
     let matchLeadChartInst = null;
     function openMatchCenter(matchId, leagueId, initialSubTab) {
@@ -1730,11 +4661,10 @@
       document.querySelectorAll('[data-mc-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.mcTeam, l.id)));
 
       const isILMatch = /^1575/.test(String(l.id));
-      if (!isILMatch && state.matchSubTab === 'estadisticas') state.matchSubTab = 'resumen';
       const estTabBtn = document.querySelector('[data-match-sub="estadisticas"]');
       if (estTabBtn) {
-        estTabBtn.classList.toggle('hidden', !isILMatch);
-        estTabBtn.style.display = isILMatch ? '' : 'none';
+        estTabBtn.classList.remove('hidden');
+        estTabBtn.style.display = '';
       }
       const chartSubEl = document.getElementById('matchChartSub');
       if (chartSubEl) {
@@ -1756,8 +4686,9 @@
       document.getElementById('matchSubResumen').classList.toggle('hidden', state.matchSubTab !== 'resumen');
       document.getElementById('matchSubVideo').classList.toggle('hidden', state.matchSubTab !== 'video');
       const estPanelEl = document.getElementById('matchSubEstadisticas');
-      estPanelEl.classList.toggle('hidden', !isILMatch || state.matchSubTab !== 'estadisticas');
-      estPanelEl.style.display = (isILMatch && state.matchSubTab === 'estadisticas') ? '' : 'none';
+      estPanelEl.classList.toggle('hidden', state.matchSubTab !== 'estadisticas');
+      estPanelEl.style.display = state.matchSubTab === 'estadisticas' ? '' : 'none';
+      renderMatchScoresheetPanel(g, l);
 
       const vBox = document.getElementById('matchSubVideo');
       const vUrl = getMatchVideoUrl(g);
@@ -1967,6 +4898,61 @@
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } } }
       });
 
+      const rosterCard = document.getElementById('teamRosterStatsCard');
+      if (rosterCard) {
+        const { players: allLeaguePlayers } = aggregateLeaguePlayerStats(l);
+        const teamPlayed = allLeaguePlayers.filter(p => p.team === t.name);
+        const playedMap = new Map(teamPlayed.map(p => [normPlayerName(p.name), p]));
+        const knownRoster = getTeamRoster(t.name, l.id);
+        knownRoster.forEach(r => {
+          const k = normPlayerName(r.name);
+          if (!playedMap.has(k)) {
+            playedMap.set(k, {
+              name: r.name, team: t.name, number: r.number || '', classification: r.classification || '',
+              gp: 0, totalPts: 0, ppg: 0, highPts: 0, totalFouls: 0
+            });
+          }
+        });
+        const mergedRoster = Array.from(playedMap.values()).sort((a, b) => b.totalPts - a.totalPts || (Number(a.number) || 99) - (Number(b.number) || 99));
+        rosterCard.innerHTML = mergedRoster.length ? `
+          <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <h3 class="font-black text-sm text-slate-900">סגל וסטטיסטיקת שחקנים (${mergedRoster.length})</h3>
+              <span class="text-[11px] font-bold text-slate-500">מתעדכן אוטומטית מפענוח טפסי משחק</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-right border-collapse">
+                <thead>
+                  <tr class="bg-slate-50/70 border-b border-slate-200 text-[10px] font-extrabold text-slate-500">
+                    <th class="py-2 px-2 text-center w-9">#</th>
+                    <th class="py-2 px-2">שחקן</th>
+                    <th class="py-2 px-2 text-center">סיווג</th>
+                    <th class="py-2 px-2 text-center">מש׳</th>
+                    <th class="py-2 px-2 text-center">נק׳</th>
+                    <th class="py-2 px-2 text-center">ממוצע</th>
+                    <th class="py-2 px-2 text-center">שיא</th>
+                    <th class="py-2 px-2 text-center">עב׳</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${mergedRoster.map(p => `
+                    <tr class="hover:bg-slate-50/60">
+                      <td class="py-2 px-2 text-center font-black tabular-nums text-slate-500">${p.number || '—'}</td>
+                      <td class="py-2 px-2 font-bold text-slate-900">${p.name}</td>
+                      <td class="py-2 px-2 text-center tabular-nums text-slate-500">${p.classification || '—'}</td>
+                      <td class="py-2 px-2 text-center tabular-nums text-slate-700">${p.gp || '—'}</td>
+                      <td class="py-2 px-2 text-center tabular-nums font-bold text-slate-900">${p.gp ? p.totalPts : '—'}</td>
+                      <td class="py-2 px-2 text-center tabular-nums font-black text-[#0038b8]">${p.gp ? p.ppg.toFixed(1) : '—'}</td>
+                      <td class="py-2 px-2 text-center tabular-nums text-emerald-700 font-bold">${p.gp ? p.highPts : '—'}</td>
+                      <td class="py-2 px-2 text-center tabular-nums text-slate-600">${p.gp ? p.totalFouls : '—'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : '';
+      }
       document.getElementById('teamMatchesSplit').innerHTML = `
         <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2.5">
           <h3 class="font-black text-sm text-slate-900">תוצאות (${teamResults.length})</h3>
@@ -2059,6 +5045,8 @@
       renderAll();
 
     });
+    document.getElementById('standingsModeTableBtn')?.addEventListener('click', () => { state.standingsMode = 'table'; renderClasificacion(); });
+    document.getElementById('standingsModePlayersBtn')?.addEventListener('click', () => { state.standingsMode = 'players'; renderClasificacion(); });
     document.querySelectorAll('.sort-th').forEach(th => th.addEventListener('click', () => {
       const col = th.dataset.sort;
       if (state.sortCol === col) state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
@@ -2148,6 +5136,13 @@
               }
               if (Array.isArray(liveLg.upcoming) && liveLg.upcoming.length) LEAGUES[id].upcoming = liveLg.upcoming;
               if (liveLg.lastSync) LEAGUES[id].lastSync = liveLg.lastSync;
+            });
+          }
+          if (payload.teamRosters && typeof payload.teamRosters === 'object') {
+            Object.entries(payload.teamRosters).forEach(([teamName, players]) => {
+              if (Array.isArray(players) && players.length) {
+                LIVE_TEAM_ROSTERS[teamName] = mergeRosterLists(LIVE_TEAM_ROSTERS[teamName] || [], players);
+              }
             });
           }
           if (payload.teamLogos && typeof payload.teamLogos === 'object') {
