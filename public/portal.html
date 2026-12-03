@@ -4197,6 +4197,21 @@
       wrap.querySelectorAll('[data-p-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.pTeam, l.id)));
     }
 
+    function isSheetAdminUnlocked() {
+      try { return sessionStorage.getItem('wb_sheet_admin_unlocked') === '1'; } catch { return false; }
+    }
+    function requireSheetAdmin() {
+      if (isSheetAdminUnlocked()) return true;
+      const code = window.prompt('הזן קוד ניהול לפתיחת עריכה ותיקון טופס:');
+      if (!code) return false;
+      if (code.trim().toUpperCase() === 'ADMIN26') {
+        try { sessionStorage.setItem('wb_sheet_admin_unlocked', '1'); } catch {}
+        return true;
+      }
+      alert('קוד ניהול שגוי');
+      return false;
+    }
+
     let pendingScoresheetFile = null; // { dataUrl, mimeType, fileName }
     let editingPlayerRowKey = null;   // "home|idx" or "away|idx"
 
@@ -4259,7 +4274,11 @@
                           ${hasClass ? `<td class="py-1.5 px-1"><input id="ep-cls" type="text" value="${p.classification || ''}" class="w-10 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs" /></td>` : ''}
                           <td class="py-1.5 px-1"><input id="ep-pts" type="number" value="${Number(p.points) || 0}" class="w-12 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs font-black" /></td>
                           <td class="py-1.5 px-1"><input id="ep-fls" type="number" value="${p.fouls ?? ''}" class="w-10 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs" /></td>
-                          ${hasShooting ? `<td class="py-1.5 px-1 hidden sm:table-cell text-center text-[10px] text-slate-500">עריכה</td>` : ''}
+                          ${hasShooting ? `<td class="py-1.5 px-1 hidden sm:table-cell text-center whitespace-nowrap">
+                            <input id="ep-fg2" type="number" placeholder="2" value="${p.fg2Made ?? ''}" class="w-8 text-center bg-white border border-blue-300 rounded px-0.5 py-0.5 text-[10px]" title="סלי 2" />
+                            <input id="ep-fg3" type="number" placeholder="3" value="${p.fg3Made ?? ''}" class="w-8 text-center bg-white border border-blue-300 rounded px-0.5 py-0.5 text-[10px]" title="שלשות" />
+                            <input id="ep-ft" type="number" placeholder="FT" value="${p.ftMade ?? ''}" class="w-8 text-center bg-white border border-blue-300 rounded px-0.5 py-0.5 text-[10px]" title="עונשין" />
+                          </td>` : ''}
                           <td class="py-1.5 px-1 text-center whitespace-nowrap">
                             <button data-save-player="${rowKey}" class="text-emerald-700 font-black px-1 hover:bg-emerald-100 rounded" title="שמור">✓</button>
                             <button data-cancel-player="1" class="text-slate-500 font-black px-1 hover:bg-slate-200 rounded" title="ביטול">✕</button>
@@ -4411,6 +4430,13 @@
       let decodedHtml = '';
       if (saved) {
         const refs = Array.isArray(saved.referees) && saved.referees.length ? saved.referees.join(', ') : null;
+        const hSum = (saved.homeTeam?.players || []).reduce((s, x) => s + (Number(x.points) || 0), 0);
+        const aSum = (saved.awayTeam?.players || []).reduce((s, x) => s + (Number(x.points) || 0), 0);
+        const hOk = hSum === g.homeScore;
+        const aOk = aSum === g.awayScore;
+        const validationBanner = (hOk && aOk)
+          ? `<div class="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">✓ אימות מתמטי מלא: סכום נקודות השחקנים תואם לתוצאת המשחק (${g.homeScore}–${g.awayScore})</div>`
+          : `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ נדרש תיקון נקודות: ${!hOk ? `${g.home} (${hSum}/${g.homeScore}) ` : ''}${!aOk ? `${g.away} (${aSum}/${g.awayScore})` : ''} · לחץ ✏️ בכל שורה לתיקון מהיר</div>`;
         decodedHtml = `
           <div class="bg-white/95 border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4419,7 +4445,9 @@
                 ${saved.mvp ? `<span class="text-xs font-black text-amber-700">⭐ מצטיין: ${saved.mvp}</span>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-2">
+                <button id="toggleSheetAdminBtn" class="text-[11px] font-extrabold ${isSheetAdminUnlocked() ? 'bg-blue-50 text-[#0038b8] border border-blue-200' : 'bg-slate-100 text-slate-700'} px-3 py-1.5 rounded-full transition">${isSheetAdminUnlocked() ? '🔓 עריכה פתוחה' : '🔒 עריכה (קוד)'}</button>
                 <button id="copySheetWaBtn" class="text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-full transition">📋 העתק לוואטסאפ</button>
+                <button id="importSheetJsonBtn" class="text-[11px] font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-1.5 rounded-full transition">📥 ייבא JSON</button>
                 <button id="exportSheetJsonBtn" class="text-[11px] font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-1.5 rounded-full transition">⬇ JSON</button>
                 <button id="clearSavedSheetBtn" class="text-[11px] font-bold text-rose-600 hover:underline px-2 py-1">נקה טופס</button>
               </div>
@@ -4431,6 +4459,7 @@
               ${saved.venue ? `<span>📍 אולם: <b class="text-slate-900">${saved.venue}</b></span>` : ''}
               <span class="text-[#0038b8]">💡 ניתן ללחוץ על ✏️ בכל שורה לתיקון מהיר ולשמירה בסגל הקבוצה</span>
             </div>
+            ${validationBanner}
             ${saved.confidenceNote ? `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ הערת פענוח: ${saved.confidenceNote}</div>` : ''}
           </div>
 
@@ -4545,6 +4574,7 @@
       if (saved) {
         container.querySelectorAll('[data-edit-player]').forEach(btn => {
           btn.addEventListener('click', () => {
+            if (!requireSheetAdmin()) return;
             editingPlayerRowKey = btn.dataset.editPlayer;
             renderMatchScoresheetPanel(g, l);
           });
@@ -4568,11 +4598,17 @@
               const nCls = document.getElementById('ep-cls')?.value?.trim();
               const nPts = parseInt(document.getElementById('ep-pts')?.value || '0', 10);
               const nFls = document.getElementById('ep-fls')?.value;
+              const nFg2 = document.getElementById('ep-fg2')?.value;
+              const nFg3 = document.getElementById('ep-fg3')?.value;
+              const nFt = document.getElementById('ep-ft')?.value;
               if (nName) p.name = nName;
               p.number = nNum || null;
               if (nCls !== undefined) p.classification = nCls || null;
               p.points = Number.isNaN(nPts) ? 0 : nPts;
               p.fouls = nFls === '' ? null : parseInt(nFls, 10);
+              if (nFg2 !== undefined) p.fg2Made = nFg2 === '' ? null : parseInt(nFg2, 10);
+              if (nFg3 !== undefined) p.fg3Made = nFg3 === '' ? null : parseInt(nFg3, 10);
+              if (nFt !== undefined) p.ftMade = nFt === '' ? null : parseInt(nFt, 10);
               saveDecodedScoresheet(mKey, saved);
               saveTeamRoster(teamName, [p]);
             }
@@ -4582,6 +4618,7 @@
         });
         container.querySelectorAll('[data-add-player]').forEach(btn => {
           btn.addEventListener('click', () => {
+            if (!requireSheetAdmin()) return;
             const side = btn.dataset.addPlayer;
             const teamObj = side === 'home' ? saved.homeTeam : saved.awayTeam;
             if (teamObj) {
@@ -4595,6 +4632,35 @@
           });
         });
 
+        const adminBtn = document.getElementById('toggleSheetAdminBtn');
+        if (adminBtn) {
+          adminBtn.addEventListener('click', () => {
+            if (isSheetAdminUnlocked()) {
+              try { sessionStorage.removeItem('wb_sheet_admin_unlocked'); } catch {}
+              editingPlayerRowKey = null;
+            } else {
+              requireSheetAdmin();
+            }
+            renderMatchScoresheetPanel(g, l);
+          });
+        }
+        const impBtn = document.getElementById('importSheetJsonBtn');
+        if (impBtn) {
+          impBtn.addEventListener('click', () => {
+            if (!requireSheetAdmin()) return;
+            const raw = window.prompt('הדבק כאן JSON מאומת של טופס המשחק:');
+            if (!raw) return;
+            try {
+              const obj = JSON.parse(raw);
+              saveDecodedScoresheet(mKey, obj);
+              if (obj.homeTeam?.players) saveTeamRoster(`${l.id}::${g.home}`, obj.homeTeam.players);
+              if (obj.awayTeam?.players) saveTeamRoster(`${l.id}::${g.away}`, obj.awayTeam.players);
+              renderMatchCenter();
+            } catch {
+              alert('ה-JSON שהודבק אינו תקין.');
+            }
+          });
+        }
         const waBtn = document.getElementById('copySheetWaBtn');
         if (waBtn) {
           waBtn.addEventListener('click', () => {
@@ -4617,6 +4683,7 @@
         const clrBtn = document.getElementById('clearSavedSheetBtn');
         if (clrBtn) {
           clrBtn.addEventListener('click', () => {
+            if (!requireSheetAdmin()) return;
             saveDecodedScoresheet(mKey, null);
             editingPlayerRowKey = null;
             renderMatchScoresheetPanel(g, l);
