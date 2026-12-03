@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { fetchLogligStandings, fetchFipicItalyStandings } from "@/lib/syncSources";
+import {
+  fetchLogligStandings,
+  fetchLogligGames,
+  fetchSpainFullSync,
+  fetchFipicItalyFullSync,
+  fetchGermanyFullSync
+} from "@/lib/syncSources";
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -11,11 +17,16 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const [p, a, b, it] = await Promise.all([
+  const [pS, pG, aS, aG, bS, bG, es, it, de] = await Promise.all([
     fetchLogligStandings("15751"),
+    fetchLogligGames("15751"),
     fetchLogligStandings("15752"),
+    fetchLogligGames("15752"),
     fetchLogligStandings("15753"),
-    fetchFipicItalyStandings()
+    fetchLogligGames("15753"),
+    fetchSpainFullSync(),
+    fetchFipicItalyFullSync(),
+    fetchGermanyFullSync()
   ]);
 
   revalidatePath("/api/leagues");
@@ -25,10 +36,12 @@ export async function GET(req: NextRequest) {
     ok: true,
     syncedAt: new Date().toISOString(),
     counts: {
-      israelPremier: p?.length ?? 0,
-      israelLeumitA: a?.length ?? 0,
-      israelLeumitB: b?.length ?? 0,
-      italySerieA: it?.length ?? 0
+      israelPremier: { standings: pS?.length ?? 0, results: pG?.results.length ?? 0 },
+      israelLeumitA: { standings: aS?.length ?? 0, results: aG?.results.length ?? 0 },
+      israelLeumitB: { standings: bS?.length ?? 0, results: bG?.results.length ?? 0 },
+      spainSuperLiga: { standings: es?.standings?.length ?? 0, results: es?.results?.length ?? 0 },
+      italySerieA: { standings: it?.standings?.length ?? 0, results: it?.results?.length ?? 0 },
+      germanyRBBL1: { standings: de?.standings?.length ?? 0, results: de?.results?.length ?? 0 }
     }
   });
 }
