@@ -5421,8 +5421,11 @@
                 LEAGUES[id].results = mergedResults;
               }
               if (Array.isArray(liveLg.upcoming) && liveLg.upcoming.length) {
-                const playedKeys = new Set((LEAGUES[id].results || []).map(r => `${r.home}|${r.away}|${r.date}`));
-                LEAGUES[id].upcoming = liveLg.upcoming.filter(u => !playedKeys.has(`${u.home}|${u.away}|${u.date}`));
+                const validUp = liveLg.upcoming.filter(u => u.home && u.away && !/^(ליגת העל|ליגה לאומית א|לאומית ב)$/.test(u.away));
+                if (validUp.length) {
+                  const playedKeys = new Set((LEAGUES[id].results || []).map(r => `${r.home}|${r.away}|${r.date}`));
+                  LEAGUES[id].upcoming = validUp.filter(u => !playedKeys.has(`${u.home}|${u.away}|${u.date}`));
+                }
               }
               if (liveLg.lastSync) LEAGUES[id].lastSync = liveLg.lastSync;
             });

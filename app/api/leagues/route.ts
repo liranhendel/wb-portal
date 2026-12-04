@@ -19,6 +19,7 @@ export const revalidate = 300; // Daily full sync (24h ISR + Vercel Cron)
 
 export async function GET(req: NextRequest) {
   const fresh = req.nextUrl.searchParams.get("fresh") === "1";
+  const debug = req.nextUrl.searchParams.get("debug") === "1";
   const nowStr = new Date().toLocaleDateString("he-IL");
 
   const [
@@ -108,6 +109,19 @@ export async function GET(req: NextRequest) {
     if (!k.startsWith("_") && typeof v === "string") videos[k] = v;
   }
 
+
+  let debugSample: unknown = undefined;
+  if (debug) {
+    try {
+      const r = await fetch("https://www.loglig.com:2053/LeagueTable/Schedules/15751?seasonId=1795&union=31", { cache: "no-store" });
+      const html = await r.text();
+      const rows = html.match(/<tr[\s\S]*?<\/tr>/gi) || [];
+      debugSample = { status: r.status, totalTr: rows.length, sampleTr: rows.slice(0, 4) };
+    } catch (e) {
+      debugSample = { error: String(e) };
+    }
+  }
+
   return NextResponse.json({
     syncedAt: new Date().toISOString(),
     schedule: "daily (06:00 UTC)",
@@ -117,6 +131,7 @@ export async function GET(req: NextRequest) {
     videosByMatchKey,
     teamLogos,
     teamRosters,
-    discoveredFeed: discoveredVideos.slice(0, 200)
+    discoveredFeed: discoveredVideos.slice(0, 200),
+    ...(debug ? { debugSample } : {})
   });
 }
