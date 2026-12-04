@@ -5402,7 +5402,8 @@
                   prevByKey.set(`${g.home}|${g.away}|${g.date}`, g);
                 });
                 const seenLiveKeys = new Set();
-                const mergedResults = liveLg.results.map(g => {
+                const validLiveRes = liveLg.results.filter(g => g.home && g.away && g.away !== 'למשחק' && g.home !== 'למשחק');
+                const mergedResults = validLiveRes.map(g => {
                   const k = `${g.home}|${g.away}|${g.date}`;
                   seenLiveKeys.add(k);
                   const prev = prevByKey.get(k);
@@ -5421,7 +5422,7 @@
                 LEAGUES[id].results = mergedResults;
               }
               if (Array.isArray(liveLg.upcoming) && liveLg.upcoming.length) {
-                const validUp = liveLg.upcoming.filter(u => u.home && u.away && !/^(ליגת העל|ליגה לאומית א|לאומית ב)$/.test(u.away));
+                const validUp = liveLg.upcoming.filter(u => u.home && u.away && u.away !== 'למשחק' && u.home !== 'למשחק' && !/^(ליגת העל|ליגה לאומית א|לאומית ב)$/.test(u.away));
                 if (validUp.length) {
                   const playedKeys = new Set((LEAGUES[id].results || []).map(r => `${r.home}|${r.away}|${r.date}`));
                   LEAGUES[id].upcoming = validUp.filter(u => !playedKeys.has(`${u.home}|${u.away}|${u.date}`));

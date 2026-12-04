@@ -433,11 +433,14 @@ export async function fetchLogligGames(leagueId: string, fresh = false): Promise
 
         // All team names & score cells in Loglig Schedules appear AFTER the date/time column
         const afterDate = cells.slice(dateIdx + 1).filter(x => x.length > 0 && !/^\d{1,2}:\d{2}$/.test(x));
-        const teamNames = afterDate.filter(x => /[\u0590-\u05ffA-Za-z]{2,}/.test(x) && !/^(vs|נגד|נגמר|טכני)$/i.test(x));
+        const teamNames = afterDate.filter(x =>
+          /[\u0590-\u05ffA-Za-z]{2,}/.test(x) &&
+          !/^(vs|נגד|נגמר|סיום|טכני|למשחק|לפרטים|פרטים|צפייה|סטטיסטיקה)$/i.test(x)
+        );
         if (teamNames.length < 2) return;
 
         const home = normalizeIlTeam(teamNames[0]);
-        const away = normalizeIlTeam(teamNames[teamNames.length - 1]);
+        const away = normalizeIlTeam(teamNames[1]);
         if (!home || !away || home === away) return;
 
         let hs = NaN;
