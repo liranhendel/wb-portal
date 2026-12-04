@@ -66,6 +66,31 @@ const FETCH_HEADERS = {
   "Accept-Language": "he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7"
 };
 
+const FETCH_TIMEOUT_MS = 12000;
+
+/** fetch עם תקרת זמן, כדי שמקור חיצוני תקוע לא יתפוס את כל התשובה עד שהפונקציה נחתכת. */
+function fetchT(input: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(input, { ...init, signal: init.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+}
+
+/**
+ * קישור וידאו שנגרד מדף חיצוני. מקבלים רק https לכתובות יוטיוב ידועות ומחזירים את הכתובת המנורמלת.
+ * כך `javascript:` או כתובת לאתר אחר לא מגיעים לדפדפן של הגולשים.
+ */
+function safeYoutubeUrl(href: string | undefined): string | undefined {
+  if (!href) return undefined;
+  try {
+    const u = new URL(href.trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return undefined;
+    const host = u.hostname.toLowerCase().replace(/^(www|m)\./, "");
+    if (host !== "youtube.com" && host !== "youtu.be") return undefined;
+    u.protocol = "https:";
+    return u.href;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Official YouTube channels scanned daily (zero API key, public RSS + /streams) */
 export const AUTO_VIDEO_CHANNELS: { label: string; handle?: string; channelId?: string }[] = [
   // Spain & Europe
@@ -220,7 +245,7 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
   // 1. Fetch /streams HTML to discover recent live/VOD streams & resolve channelId if needed
   if (ch.handle) {
     try {
-      const res = await fetch(`https://www.youtube.com/${ch.handle}/streams`, {
+      const res = await fetchT(`https://www.youtube.com/${ch.handle}/streams`, {
         next: { revalidate: DAILY_REVALIDATE },
         headers: {
           ...FETCH_HEADERS,
@@ -255,7 +280,7 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
   // 2. Fetch public YouTube Atom/RSS feed (fast, stable XML)
   if (channelId) {
     try {
-      const rssRes = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, {
+      const rssRes = await fetchT(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, {
         next: { revalidate: DAILY_REVALIDATE },
         headers: FETCH_HEADERS
       });
@@ -294,13 +319,13 @@ async function fetchFipicRisultatiVideos(): Promise<DiscoveredVideo[]> {
   const found: DiscoveredVideo[] = [];
   const seen = new Set<string>();
   const responses = await Promise.allSettled(
-    pages.map(u => fetch(u, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS }))
+    pages.map(u => fetchT(u, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS }))
   );
   for (const r of responses) {
     if (r.status !== "fulfilled" || !r.value.ok) continue;
     const $ = cheerio.load(await r.value.text());
     $('a[href*="youtube.com"], a[href*="youtu.be"]').each((_, el) => {
-      const href = ($(el).attr("href") || "").trim();
+      const href = safeYoutubeUrl($(el).attr("href")) || "";
       if (!href || seen.has(href)) return;
       if (!/(watch\?v=|youtu\.be\/|youtube\.com\/live\/)/i.test(href)) return;
       const rowText = $(el).closest("tr, li, .match, .row, div").text().replace(/\s+/g, " ").trim();
@@ -355,7 +380,7 @@ export function attachAutoVideosToResults(
 export async function fetchLogligStandings(leagueId: string, fresh = false): Promise<StandingRow[] | null> {
   try {
     const url = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&seasonId=1795&union=31`;
-    const res = await fetch(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
+    const res = await fetchT(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
     if (!res.ok) return null;
     const $ = cheerio.load(await res.text());
     const rows: StandingRow[] = [];
@@ -397,7 +422,7 @@ export async function fetchLogligGames(leagueId: string, fresh = false): Promise
   ];
   for (const url of urls) {
     try {
-      const res = await fetch(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
+      const res = await fetchT(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
       if (!res.ok) continue;
       const $ = cheerio.load(await res.text());
       const results: GameResult[] = [];
@@ -493,7 +518,7 @@ export async function fetchLogligGames(leagueId: string, fresh = false): Promise
    =========================== */
 export async function fetchSpainFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
   try {
-    const res = await fetch("https://www.bilbaobsr.com/calendar-2025-26-2/", {
+    const res = await fetchT("https://www.bilbaobsr.com/calendar-2025-26-2/", {
       next: { revalidate: DAILY_REVALIDATE },
       headers: FETCH_HEADERS
     });
@@ -579,31 +604,31 @@ function parseItalianDate(raw: string): string {
 export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
   try {
     const [standingsRes, resP0, resP10, resP20, resP30, resP40, calRes] = await Promise.all([
-      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/classifica-serie-a", {
+      fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/classifica-serie-a", {
         next: { revalidate: DAILY_REVALIDATE },
         headers: FETCH_HEADERS
       }),
-      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati", {
+      fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati", {
         next: { revalidate: DAILY_REVALIDATE },
         headers: FETCH_HEADERS
       }),
-      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=10", {
+      fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=10", {
         next: { revalidate: DAILY_REVALIDATE },
         headers: FETCH_HEADERS
       }),
-      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=20", {
+      fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=20", {
         next: { revalidate: DAILY_REVALIDATE },
         headers: FETCH_HEADERS
       }),
-      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=30", {
+      fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=30", {
         next: { revalidate: DAILY_REVALIDATE },
         headers: FETCH_HEADERS
       }),
-      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=40", {
+      fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=40", {
         next: { revalidate: DAILY_REVALIDATE },
         headers: FETCH_HEADERS
       }),
-      fetch("https://www.federipic.it/attivita-sportiva/campionati/serie-a/calendario-serie-a", {
+      fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/calendario-serie-a", {
         next: { revalidate: DAILY_REVALIDATE },
         headers: FETCH_HEADERS
       })
@@ -658,7 +683,7 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
         seen.add(key);
 
         // Automatically extract official FIPIC RIVEDI / LIVE YouTube link from the row
-        const ytLink = $(el).find('a[href*="youtube.com"], a[href*="youtu.be"]').first().attr("href")?.trim();
+        const ytLink = safeYoutubeUrl($(el).find('a[href*="youtube.com"], a[href*="youtu.be"]').first().attr("href"));
 
         results.push({
           id: slugId("it", home, away, date),
@@ -740,7 +765,7 @@ function parseGeniusDate(raw: string): { date: string; time: string } {
 
 export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
   try {
-    const res = await fetch("https://rollstuhlbasketball.de/ergebnisse/", {
+    const res = await fetchT("https://rollstuhlbasketball.de/ergebnisse/", {
       next: { revalidate: DAILY_REVALIDATE },
       headers: FETCH_HEADERS
     });
@@ -852,7 +877,7 @@ export async function fetchSpainTeamLogos(): Promise<Record<string, string>> {
       for (const url of urls) {
         try {
           const isYt = /youtube\.com/i.test(url);
-          const res = await fetch(url, {
+          const res = await fetchT(url, {
             next: { revalidate: DAILY_REVALIDATE },
             headers: isYt
               ? { ...FETCH_HEADERS, Cookie: "SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg" }
@@ -874,7 +899,7 @@ export async function fetchSpainTeamLogos(): Promise<Record<string, string>> {
 
   // 2. Also scan bilbaobsr.com teams directory for Amivel & any missing Spanish crests
   try {
-    const res = await fetch("https://www.bilbaobsr.com/equipos-division-de-honor/", {
+    const res = await fetchT("https://www.bilbaobsr.com/equipos-division-de-honor/", {
       next: { revalidate: DAILY_REVALIDATE },
       headers: FETCH_HEADERS
     });
@@ -917,7 +942,7 @@ export async function fetchLogligTeamRosters(leagueId: string): Promise<Record<s
   const rosters: Record<string, RosterPlayer[]> = {};
   try {
     const indexUrl = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&seasonId=1795&union=31`;
-    const res = await fetch(indexUrl, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
+    const res = await fetchT(indexUrl, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
     if (!res.ok) return rosters;
     const $ = cheerio.load(await res.text());
 
@@ -938,7 +963,7 @@ export async function fetchLogligTeamRosters(leagueId: string): Promise<Record<s
 
     const teamPages = await Promise.allSettled(
       teamLinks.slice(0, 16).map(async (t) => {
-        const tRes = await fetch(t.url, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
+        const tRes = await fetchT(t.url, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
         if (!tRes.ok) return null;
         const $$ = cheerio.load(await tRes.text());
         const players: RosterPlayer[] = [];

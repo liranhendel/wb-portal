@@ -8,9 +8,11 @@ const nextConfig: NextConfig = {
     ]
   },
   async rewrites() {
-    return [
-      { source: "/", destination: "/portal.html" }
-    ];
+    // הדף הראשי הוא public/portal.html. beforeFiles מגיש אותו תחת "/" ישירות (200, בלי הפניה),
+    // כך שקישורי שיתוף ותצוגות מקדימות של וואטסאפ ופייסבוק קוראים את תגיות ה-OG של הדף עצמו.
+    return {
+      beforeFiles: [{ source: "/", destination: "/portal.html" }]
+    };
   }
 };
 
