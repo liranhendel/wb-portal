@@ -9,8 +9,17 @@
   <meta property="og:locale" content="he_IL" />
   <meta property="og:title" content="כדורסל בכיסאות גלגלים - ישראל · פורטל התחרויות" />
   <meta property="og:description" content="טבלאות, תוצאות בזמן אמת, סטטיסטיקת שחקנים, גביע המדינה וליגות אירופה." />
-  <meta property="og:image" content="/backgrounds/bg-premier.jpg" />
+  <meta property="og:site_name" content="פורטל כדורסל בכיסאות גלגלים" />
+  <meta property="og:url" content="https://wb-portal-iota.vercel.app/" />
+  <meta property="og:image" content="https://wb-portal-iota.vercel.app/og-1200x630.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="פורטל כדורסל בכיסאות גלגלים - טבלאות, תוצאות ושידורים" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="כדורסל בכיסאות גלגלים - ישראל · פורטל התחרויות" />
+  <meta name="twitter:description" content="טבלאות, תוצאות בזמן אמת, סטטיסטיקת שחקנים, גביע המדינה וליגות אירופה." />
+  <meta name="twitter:image" content="https://wb-portal-iota.vercel.app/og-1200x630.jpg" />
+  <link rel="canonical" href="https://wb-portal-iota.vercel.app/" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%230038b8'/%3E%3Ccircle cx='18' cy='18' r='9' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3Cpath d='M9 18h18M18 9v18' stroke='%2393c5fd' stroke-width='1.8'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -503,6 +512,30 @@
   </footer>
 
   <script>
+    // ---- הגנת XSS: כל נתון חיצוני שנכנס ל-innerHTML עובר דרך esc(), וכל כתובת דרך safeUrl() ----
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, ch => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+      ));
+    }
+    // כתובת http/https בלבד (כתובת יחסית הופכת למוחלטת). javascript:, data: וכו' מוחלפים במחרוזת ריקה.
+    function safeUrl(u) {
+      try {
+        const x = new URL(String(u ?? '').trim(), location.href);
+        return (x.protocol === 'https:' || x.protocol === 'http:') ? x.href : '';
+      } catch (e) { return ''; }
+    }
+    // הודעת השגיאה של השרת בכניסת מנהל (קוד שגוי / יותר מדי ניסיונות / ניהול לא זמין).
+    async function adminAuthError(res) {
+      try { const j = await res.json(); if (j && typeof j.error === 'string' && j.error) return j.error; } catch (e) {}
+      return 'קוד ניהול שגוי';
+    }
+    // תצוגה מקדימה של טופס שהועלה: תמונות base64 בלבד.
+    function safeImageDataUrl(u) {
+      const s = String(u ?? '');
+      return /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(s) ? s : '';
+    }
+
     const LEAGUES = {
       '15751': {
         id: '15751',
@@ -851,11 +884,11 @@
         <div class="rounded-2xl p-4 sm:p-5 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background: linear-gradient(115deg, #0a142f 0%, #0038b8 60%, #b45309 100%);">
           <div>
             <div class="inline-flex items-center gap-1.5 text-[11px] font-black bg-amber-400 text-slate-950 px-2.5 py-0.5 rounded-full mb-1.5">🏆 הגרלת גביע המדינה הרשמית</div>
-            <h2 class="text-xl sm:text-2xl font-black tracking-tight">${cup.title}</h2>
-            <p class="text-xs text-blue-100/90 mt-1">${cup.formatNote}</p>
+            <h2 class="text-xl sm:text-2xl font-black tracking-tight">${esc(cup.title)}</h2>
+            <p class="text-xs text-blue-100/90 mt-1">${esc(cup.formatNote)}</p>
           </div>
           <div class="text-xs font-bold bg-white/15 border border-white/25 px-3.5 py-2 rounded-xl shrink-0">
-            <div>מוקדמות: ${cup.prelims.length} משחקים</div>
+            <div>מוקדמות: ${esc(cup.prelims.length)} משחקים</div>
             <div>רבעי גמר: 4 מפגשים</div>
           </div>
         </div>
@@ -863,12 +896,12 @@
 
       function teamRowHtml(name, isTBD) {
         if (isTBD) {
-          return `<div class="flex items-center gap-2 py-1.5 text-xs text-slate-500 italic"><span class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 text-xs font-bold flex items-center justify-center shrink-0">?</span><span class="truncate">${name}</span></div>`;
+          return `<div class="flex items-center gap-2 py-1.5 text-xs text-slate-500 italic"><span class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 text-xs font-bold flex items-center justify-center shrink-0">?</span><span class="truncate">${esc(name)}</span></div>`;
         }
         return `
-          <button data-cup-team="${name}" class="w-full text-right flex items-center gap-2.5 py-1.5 hover:text-[#0038b8] transition group">
+          <button data-cup-team="${esc(name)}" class="w-full text-right flex items-center gap-2.5 py-1.5 hover:text-[#0038b8] transition group">
             ${renderTeamBadge(name, 'w-8 h-8', 'text-[10px]')}
-            <span class="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-[#0038b8] truncate">${name}</span>
+            <span class="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-[#0038b8] truncate">${esc(name)}</span>
           </button>
         `;
       }
@@ -881,11 +914,11 @@
             <div class="text-xs font-black text-[#0038b8] text-center pb-2 border-b-2 border-[#0038b8]">מוקדמות</div>
             ${cup.prelims.map(p => `
               <div class="rounded-xl border border-blue-200 bg-blue-50/50 p-3 shadow-sm space-y-1">
-                <div class="text-[10px] font-black text-[#0038b8] mb-1">משחק מוקדמות ${cup.prelims.length > 1 ? p.num : ''}</div>
+                <div class="text-[10px] font-black text-[#0038b8] mb-1">משחק מוקדמות ${esc(cup.prelims.length > 1 ? p.num : '')}</div>
                 ${teamRowHtml(p.teamA, false)}
                 <div class="border-t border-blue-200/70"></div>
                 ${teamRowHtml(p.teamB, false)}
-                <div class="pt-1.5 mt-1 border-t border-blue-200/70 text-[10px] font-bold text-slate-600 tabular-nums">${p.dates.join(' · ')}</div>
+                <div class="pt-1.5 mt-1 border-t border-blue-200/70 text-[10px] font-bold text-slate-600 tabular-nums">${esc(p.dates.join(' · '))}</div>
               </div>
             `).join('')}
           </div>
@@ -894,13 +927,13 @@
           <div class="space-y-3">
             <div class="text-xs font-black text-slate-900 text-center pb-2 border-b-2 border-slate-900">רבע גמר</div>
             ${cup.quarters.map(q => `
-              <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-1" style="border-right: 4px solid ${getTeamColor(q.teamA)};">
-                <div class="text-[10px] font-black text-slate-400">רבע גמר ${q.num}</div>
+              <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-1" style="border-right: 4px solid ${esc(getTeamColor(q.teamA))};">
+                <div class="text-[10px] font-black text-slate-400">רבע גמר ${esc(q.num)}</div>
                 ${teamRowHtml(q.teamA, false)}
                 <div class="border-t border-slate-100"></div>
                 ${teamRowHtml(q.teamB, !!q.isTBD_B)}
                 <div class="pt-1.5 mt-1 border-t border-slate-100 space-y-0.5">
-                  ${q.dates.map(d => `<div class="text-[10px] font-bold text-[#0038b8] tabular-nums">${d}</div>`).join('')}
+                  ${q.dates.map(d => `<div class="text-[10px] font-bold text-[#0038b8] tabular-nums">${esc(d)}</div>`).join('')}
                 </div>
               </div>
             `).join('')}
@@ -953,26 +986,26 @@
         if (state.copaMobileStage === 'prelims') {
           mHtml = cup.prelims.map(p => `
             <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border border-blue-200 p-4 shadow-sm space-y-2.5" style="border-right: 4px solid #0038b8;">
-              <div class="text-xs font-black text-[#0038b8]">משחק מוקדמות ${cup.prelims.length > 1 ? p.num : ''}</div>
+              <div class="text-xs font-black text-[#0038b8]">משחק מוקדמות ${esc(cup.prelims.length > 1 ? p.num : '')}</div>
               <div class="space-y-1.5">
                 ${teamRowHtml(p.teamA, false)}
                 <div class="border-t border-slate-100"></div>
                 ${teamRowHtml(p.teamB, false)}
               </div>
-              <div class="pt-2 border-t border-slate-100 text-xs font-bold text-slate-600 tabular-nums">${p.dates.join(' · ')}</div>
+              <div class="pt-2 border-t border-slate-100 text-xs font-bold text-slate-600 tabular-nums">${esc(p.dates.join(' · '))}</div>
             </div>
           `).join('');
         } else if (state.copaMobileStage === 'quarters') {
           mHtml = cup.quarters.map(q => `
-            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5" style="border-right: 4px solid ${getTeamColor(q.teamA)};">
-              <div class="text-xs font-black text-slate-900">רבע גמר ${q.num}</div>
+            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5" style="border-right: 4px solid ${esc(getTeamColor(q.teamA))};">
+              <div class="text-xs font-black text-slate-900">רבע גמר ${esc(q.num)}</div>
               <div class="space-y-1.5">
                 ${teamRowHtml(q.teamA, false)}
                 <div class="border-t border-slate-100"></div>
                 ${teamRowHtml(q.teamB, !!q.isTBD_B)}
               </div>
               <div class="pt-2 border-t border-slate-100 space-y-1">
-                ${q.dates.map(d => `<div class="text-xs font-extrabold text-[#0038b8] tabular-nums">${d}</div>`).join('')}
+                ${q.dates.map(d => `<div class="text-xs font-extrabold text-[#0038b8] tabular-nums">${esc(d)}</div>`).join('')}
               </div>
             </div>
           `).join('');
@@ -1097,12 +1130,12 @@
       const url = getTeamLogoUrl(name);
       const mono = getMonogram(name);
       if (url) {
-        return `<span class="relative ${sizeCls} rounded-full bg-white shadow-md overflow-hidden inline-flex items-center justify-center shrink-0" style="border: 2px solid ${col}44;">
-          <img src="${url}" alt="${name}" class="w-full h-full object-contain ${/thuringia|bulls/i.test(name) ? 'scale-[2.2]' : /stefano/i.test(name) ? 'scale-[1.28]' : 'scale-[1.12] p-0.5'}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
-          <span style="display:none;background:${col}" class="w-full h-full rounded-full text-white ${textCls} font-black items-center justify-center">${mono}</span>
+        return `<span class="relative ${esc(sizeCls)} rounded-full bg-white shadow-md overflow-hidden inline-flex items-center justify-center shrink-0" style="border: 2px solid ${esc(col)}44;">
+          <img src="${esc(safeUrl(url))}" alt="${esc(name)}" class="w-full h-full object-contain ${esc(/thuringia|bulls/i.test(name) ? 'scale-[2.2]' : /stefano/i.test(name) ? 'scale-[1.28]' : 'scale-[1.12] p-0.5')}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+          <span style="display:none;background:${esc(col)}" class="w-full h-full rounded-full text-white ${esc(textCls)} font-black items-center justify-center">${esc(mono)}</span>
         </span>`;
       }
-      return `<span class="${sizeCls} rounded-full text-white ${textCls} font-black inline-flex items-center justify-center shrink-0 shadow-md" style="background:${col}; border: 2px solid rgba(255,255,255,0.6);">${mono}</span>`;
+      return `<span class="${esc(sizeCls)} rounded-full text-white ${esc(textCls)} font-black inline-flex items-center justify-center shrink-0 shadow-md" style="background:${esc(col)}; border: 2px solid rgba(255,255,255,0.6);">${esc(mono)}</span>`;
     }
 
 
@@ -1212,22 +1245,22 @@
       if (!items.length && (lg.upcoming || []).length) {
         el.innerHTML = lg.upcoming.slice(0, 6).map(u => `
           <span class="shrink-0 inline-flex items-center gap-1.5 bg-white/8 border border-white/12 px-2.5 py-1 rounded-full">
-            <span class="text-sky-300 font-bold">${u.date.slice(0, 5)}</span>
-            <span class="text-white/90">${u.home}</span>
+            <span class="text-sky-300 font-bold">${esc(u.date.slice(0, 5))}</span>
+            <span class="text-white/90">${esc(u.home)}</span>
             <span class="text-white/50">–</span>
-            <span class="text-white/90">${u.away}</span>
+            <span class="text-white/90">${esc(u.away)}</span>
           </span>
         `).join('');
         return;
       }
 
       el.innerHTML = items.map(r => `
-        <button data-tick-match="${r.id}" data-tick-league="${r.lid}" class="shrink-0 inline-flex items-center gap-1.5 bg-white/8 hover:bg-white/18 border border-white/12 px-2.5 py-1 rounded-full transition">
-          <span class="text-sky-300 font-bold tabular-nums">${(r.date || '').slice(0, 5)}</span>
-          <span class="text-white/90">${r.home}</span>
-          <span class="inline-flex items-center gap-0.5 tabular-nums font-black text-amber-300" dir="rtl"><span>${r.homeScore}</span><span class="text-white/50">:</span><span>${r.awayScore}</span></span>
+        <button data-tick-match="${esc(r.id)}" data-tick-league="${esc(r.lid)}" class="shrink-0 inline-flex items-center gap-1.5 bg-white/8 hover:bg-white/18 border border-white/12 px-2.5 py-1 rounded-full transition">
+          <span class="text-sky-300 font-bold tabular-nums">${esc((r.date || '').slice(0, 5))}</span>
+          <span class="text-white/90">${esc(r.home)}</span>
+          <span class="inline-flex items-center gap-0.5 tabular-nums font-black text-amber-300" dir="rtl"><span>${esc(r.homeScore)}</span><span class="text-white/50">:</span><span>${esc(r.awayScore)}</span></span>
           ${getMatchVideoUrl(r) ? '<span class="text-rose-400 font-black" title="זמין לצפייה">▶</span>' : ''}
-          <span class="text-white/90">${r.away}</span>
+          <span class="text-white/90">${esc(r.away)}</span>
         </button>
       `).join('');
       el.querySelectorAll('[data-tick-match]').forEach(b => b.addEventListener('click', () => {
@@ -1245,7 +1278,7 @@
       // Update header branding & country buttons
       document.getElementById('brandMainTitle').textContent = c.title;
       document.getElementById('brandSubTitle').textContent = c.sub;
-      document.getElementById('headerLogligLink').href = l.tableUrl;
+      document.getElementById('headerLogligLink').href = safeUrl(l.tableUrl) || '#';
       document.getElementById('headerLogligLink').textContent = `${c.sourceLabel.split(' ')[0]} ↗`;
       const ftEl = document.getElementById('portalFooterText');
       if (ftEl) {
@@ -1292,18 +1325,18 @@
           const active = id === state.leagueId;
           const leader = [...lg.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a))[0];
           return `
-            <button data-pick-league="${id}" class="dyn-card text-right rounded-2xl p-4 sm:p-5 border-2 flex flex-col justify-between relative overflow-hidden ${active ? 'fed-header-bg text-white border-[#0038b8] shadow-xl' : 'bg-white/95 backdrop-blur-[2px] text-slate-900 border-slate-200/90 hover:border-[#0038b8]'}">
+            <button data-pick-league="${esc(id)}" class="dyn-card text-right rounded-2xl p-4 sm:p-5 border-2 flex flex-col justify-between relative overflow-hidden ${esc(active ? 'fed-header-bg text-white border-[#0038b8] shadow-xl' : 'bg-white/95 backdrop-blur-[2px] text-slate-900 border-slate-200/90 hover:border-[#0038b8]')}">
               <div>
                 <div class="flex items-center justify-between gap-2 mb-2">
-                  <span class="text-[10px] font-black px-2.5 py-0.5 rounded-full ${active ? 'bg-white text-[#0038b8]' : 'bg-blue-50 text-[#0038b8]'}">★ ${active ? 'ליגה נבחרת' : 'שלב 1'}</span>
-                  <span class="text-[11px] font-bold tabular-nums ${active ? 'text-blue-100' : 'text-slate-500'}">${lg.standings.length} קבוצות</span>
+                  <span class="text-[10px] font-black px-2.5 py-0.5 rounded-full ${esc(active ? 'bg-white text-[#0038b8]' : 'bg-blue-50 text-[#0038b8]')}">★ ${esc(active ? 'ליגה נבחרת' : 'שלב 1')}</span>
+                  <span class="text-[11px] font-bold tabular-nums ${esc(active ? 'text-blue-100' : 'text-slate-500')}">${esc(lg.standings.length)} קבוצות</span>
                 </div>
-                <div class="font-black text-xl tracking-tight">${lg.name}</div>
-                <div class="text-xs mt-1.5 ${active ? 'text-blue-100' : 'text-slate-500'}">מוליכה: <strong class="${active ? 'text-amber-300' : 'text-slate-900'}">${leader ? leader.name : ''}</strong> <span class="tabular-nums">(${leader.w}-${leader.l})</span></div>
+                <div class="font-black text-xl tracking-tight">${esc(lg.name)}</div>
+                <div class="text-xs mt-1.5 ${esc(active ? 'text-blue-100' : 'text-slate-500')}">מוליכה: <strong class="${esc(active ? 'text-amber-300' : 'text-slate-900')}">${esc(leader ? leader.name : '')}</strong> <span class="tabular-nums">(${esc(leader.w)}-${esc(leader.l)})</span></div>
               </div>
-              <div class="mt-3.5 pt-2.5 border-t ${active ? 'border-white/20 text-blue-100' : 'border-slate-100 text-slate-500'} flex items-center justify-between text-[11px] font-bold">
-                <span class="tabular-nums">${lg.results.length} תוצאות · ${lg.upcoming.length} קרובים</span>
-                <span class="${active ? 'text-white' : 'text-[#0038b8]'}">הצג ←</span>
+              <div class="mt-3.5 pt-2.5 border-t ${esc(active ? 'border-white/20 text-blue-100' : 'border-slate-100 text-slate-500')} flex items-center justify-between text-[11px] font-bold">
+                <span class="tabular-nums">${esc(lg.results.length)} תוצאות · ${esc(lg.upcoming.length)} קרובים</span>
+                <span class="${esc(active ? 'text-white' : 'text-[#0038b8]')}">הצג ←</span>
               </div>
             </button>
           `;
@@ -1328,13 +1361,13 @@
           <div class="fed-header-bg text-white rounded-2xl p-5 sm:p-6 shadow-xl border border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div class="inline-flex items-center gap-1.5 text-[11px] font-black bg-white/15 border border-white/25 px-3 py-0.5 rounded-full mb-2">
-                <span>${c.flag}</span><span>ליגה ראשונה · עונת 2026/27</span>
+                <span>${esc(c.flag)}</span><span>ליגה ראשונה · עונת 2026/27</span>
               </div>
-              <h2 class="text-2xl sm:text-3xl font-black tracking-tight">${l.name}</h2>
-              <p class="text-xs sm:text-sm text-white/85 mt-1">מוליכת הטבלה: <strong class="text-amber-300">${leader.name} (${leader.w}-${leader.l})</strong> · ${l.standings.length} קבוצות · ${l.results.length} תוצאות אחרונות</p>
+              <h2 class="text-2xl sm:text-3xl font-black tracking-tight">${esc(l.name)}</h2>
+              <p class="text-xs sm:text-sm text-white/85 mt-1">מוליכת הטבלה: <strong class="text-amber-300">${esc(leader.name)} (${esc(leader.w)}-${esc(leader.l)})</strong> · ${esc(l.standings.length)} קבוצות · ${esc(l.results.length)} תוצאות אחרונות</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <a href="${l.tableUrl}" target="_blank" rel="noopener noreferrer" class="bg-white text-slate-900 font-extrabold text-xs px-4 py-2 rounded-full shadow hover:bg-slate-100 transition">לאתר ההתאחדות ↗</a>
+              <a href="${esc(safeUrl(l.tableUrl))}" target="_blank" rel="noopener noreferrer" class="bg-white text-slate-900 font-extrabold text-xs px-4 py-2 rounded-full shadow hover:bg-slate-100 transition">לאתר ההתאחדות ↗</a>
             </div>
           </div>
         `;
@@ -1344,9 +1377,9 @@
             <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center gap-2">
               <span class="text-xs font-black text-slate-900 inline-flex items-center gap-1.5 ml-1">🇮🇱 שחקנים ישראלים בליגה:</span>
               ${l.israeliPlayers.map(p => `
-                <button data-iso-team="${p.team}" class="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-full border transition hover:scale-[1.02] theme-soft-bg">
-                  <span>${p.name}</span>
-                  <span class="opacity-70">· ${p.team}</span>
+                <button data-iso-team="${esc(p.team)}" class="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-full border transition hover:scale-[1.02] theme-soft-bg">
+                  <span>${esc(p.name)}</span>
+                  <span class="opacity-70">· ${esc(p.team)}</span>
                 </button>
               `).join('')}
             </div>
@@ -1370,25 +1403,25 @@
 
       const sp = document.getElementById('leagueSpotlightStrip');
       sp.innerHTML = `
-        <button data-spot-team="${bestOff.name}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
-          <div class="text-[10px] font-extrabold theme-text">${hasPF ? '🔥 ההתקפה הפורייה' : '📈 ההפרש הטוב בליגה'}</div>
-          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${bestOff.name}</div>
+        <button data-spot-team="${esc(bestOff.name)}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
+          <div class="text-[10px] font-extrabold theme-text">${esc(hasPF ? '🔥 ההתקפה הפורייה' : '📈 ההפרש הטוב בליגה')}</div>
+          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${esc(bestOff.name)}</div>
           <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">${hasPF ? (bestOff.pf / (bestOff.gp || 1)).toFixed(1) + ' נק׳ למשחק' : '<span dir="ltr">+' + getTeamDiff(bestOff) + '</span> הפרש'}</div>
         </button>
-        <button data-spot-team="${bestDef.name}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
-          <div class="text-[10px] font-extrabold text-emerald-700">${hasPF ? '🛡️ ההגנה החזקה' : '⭐ מוליכת הטבלה'}</div>
-          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${bestDef.name}</div>
-          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">${hasPF ? (bestDef.pa / (bestDef.gp || 1)).toFixed(1) + ' ספיגה למשחק' : bestDef.pts + ' נקודות'}</div>
+        <button data-spot-team="${esc(bestDef.name)}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
+          <div class="text-[10px] font-extrabold text-emerald-700">${esc(hasPF ? '🛡️ ההגנה החזקה' : '⭐ מוליכת הטבלה')}</div>
+          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${esc(bestDef.name)}</div>
+          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">${esc(hasPF ? (bestDef.pa / (bestDef.gp || 1)).toFixed(1) + ' ספיגה למשחק' : bestDef.pts + ' נקודות')}</div>
         </button>
-        <button data-spot-match="${closest.id}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
+        <button data-spot-match="${esc(closest.id)}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
           <div class="text-[10px] font-extrabold text-amber-700">⚡ המשחק הצמוד</div>
-          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${closest.home} ${closest.homeScore}:${closest.awayScore} ${closest.away}</div>
-          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">הפרש ${Math.abs(closest.homeScore - closest.awayScore)} · ${closest.date}</div>
+          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${esc(closest.home)} ${esc(closest.homeScore)}:${esc(closest.awayScore)} ${esc(closest.away)}</div>
+          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">הפרש ${esc(Math.abs(closest.homeScore - closest.awayScore))} · ${esc(closest.date)}</div>
         </button>
         <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
           <div class="text-[10px] font-extrabold text-slate-500">🏆 בלתי מנוצחות</div>
-          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${unbeaten.length ? unbeaten.map(u => u.name).join(' · ') : 'אין כרגע'}</div>
-          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">${unbeaten.length} מתוך ${l.standings.length} קבוצות</div>
+          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${esc(unbeaten.length ? unbeaten.map(u => u.name).join(' · ') : 'אין כרגע')}</div>
+          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">${esc(unbeaten.length)} מתוך ${esc(l.standings.length)} קבוצות</div>
         </div>
       `;
       sp.querySelectorAll('[data-spot-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.spotTeam, state.leagueId)));
@@ -1409,13 +1442,13 @@
 
       const rc = document.getElementById('roundCarousel');
       rc.innerHTML = [
-        `<button data-round="ALL" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition ${state.selectedRound === 'ALL' ? 'scored-pill-active' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0038b8]'}">כל המחזורים</button>`,
+        `<button data-round="ALL" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition ${esc(state.selectedRound === 'ALL' ? 'scored-pill-active' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0038b8]')}">כל המחזורים</button>`,
         ...rounds.map(r => {
           const active = state.selectedRound === String(r);
           const isCurrent = (r === 5);
-          return `<button data-round="${r}" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition inline-flex items-center gap-1.5 ${active ? 'scored-pill-active' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0038b8]'}">
-            <span>מחזור ${r}</span>
-            ${isCurrent ? `<span class="text-[9px] px-1.5 py-0.5 rounded-full ${active ? 'bg-white text-[#0038b8]' : 'bg-[#0038b8] text-white'}">נוכחי</span>` : ''}
+          return `<button data-round="${esc(r)}" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition inline-flex items-center gap-1.5 ${esc(active ? 'scored-pill-active' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0038b8]')}">
+            <span>מחזור ${esc(r)}</span>
+            ${isCurrent ? `<span class="text-[9px] px-1.5 py-0.5 rounded-full ${esc(active ? 'bg-white text-[#0038b8]' : 'bg-[#0038b8] text-white')}">נוכחי</span>` : ''}
           </button>`;
         })
       ].join('');
@@ -1425,8 +1458,8 @@
       const vSel = document.getElementById('filterVenueSelect');
       const teams = l.standings.map(s => s.name);
       const venues = [...new Set(all.map(m => m.venue).filter(Boolean))].sort();
-      tSel.innerHTML = `<option value="">כל הקבוצות (${teams.length})</option>` + teams.map(t => `<option value="${t}" ${state.filterTeam === t ? 'selected' : ''}>${t}</option>`).join('');
-      vSel.innerHTML = `<option value="">כל האולמות (${venues.length})</option>` + venues.map(v => `<option value="${v}" ${state.filterVenue === v ? 'selected' : ''}>${v}</option>`).join('');
+      tSel.innerHTML = `<option value="">כל הקבוצות (${esc(teams.length)})</option>` + teams.map(t => `<option value="${esc(t)}" ${esc(state.filterTeam === t ? 'selected' : '')}>${esc(t)}</option>`).join('');
+      vSel.innerHTML = `<option value="">כל האולמות (${esc(venues.length)})</option>` + venues.map(v => `<option value="${esc(v)}" ${esc(state.filterVenue === v ? 'selected' : '')}>${esc(v)}</option>`).join('');
       document.getElementById('togglePastGames').checked = state.showPast;
       document.getElementById('toggleVideoOnly').checked = state.videoOnly;
 
@@ -1451,7 +1484,7 @@
       if (chips.length) {
         bar.classList.remove('hidden');
         bar.innerHTML = `<span class="text-[11px] font-bold text-slate-500">מסננים:</span>` +
-          chips.map(c => `<button data-clear="${c.clear}" class="inline-flex items-center gap-1 bg-blue-50 text-[#0038b8] border border-blue-200 font-bold px-2.5 py-0.5 rounded-full">${c.label} <span>✕</span></button>`).join('') +
+          chips.map(c => `<button data-clear="${esc(c.clear)}" class="inline-flex items-center gap-1 bg-blue-50 text-[#0038b8] border border-blue-200 font-bold px-2.5 py-0.5 rounded-full">${esc(c.label)} <span>✕</span></button>`).join('') +
           `<button data-clear="all" class="text-slate-500 hover:text-rose-600 font-bold underline mr-1">נקה הכל</button>`;
         bar.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => {
           const c = b.dataset.clear;
@@ -1476,8 +1509,8 @@
         <div class="space-y-2.5">
           <div class="flex items-center gap-2 text-xs font-black text-slate-900 bg-white/85 backdrop-blur-sm px-3 py-1 rounded-full w-fit shadow-sm">
             <span class="w-2.5 h-2.5 rounded-full bg-[#0038b8] ring-4 ring-blue-100"></span>
-            <span>${formatHebrewDate(date)}</span>
-            <span class="text-slate-400 font-semibold tabular-nums">(${date})</span>
+            <span>${esc(formatHebrewDate(date))}</span>
+            <span class="text-slate-400 font-semibold tabular-nums">(${esc(date)})</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             ${list.map(m => {
@@ -1486,41 +1519,41 @@
               const aWin = m.ended && m.awayScore > m.homeScore;
               const isClose = m.ended && Math.abs(m.homeScore - m.awayScore) <= 5;
               return `
-                <div class="dyn-card bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between" style="border-right: 4px solid ${hc}; border-left: 4px solid ${ac};">
+                <div class="dyn-card bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between" style="border-right: 4px solid ${esc(hc)}; border-left: 4px solid ${esc(ac)};">
                   <div class="p-4 space-y-3">
                     <div class="flex items-center justify-between text-[11px]">
-                      <span class="font-bold text-slate-500 tabular-nums">${m.roundNum ? `מחזור ${m.roundNum} · ` : ''}${m.time || ''}</span>
+                      <span class="font-bold text-slate-500 tabular-nums">${esc(m.roundNum ? `מחזור ${m.roundNum} · ` : '')}${esc(m.time || '')}</span>
                       <div class="flex items-center gap-1.5">
                         ${getMatchVideoUrl(m) ? (m.ended
-                          ? `<button data-watch-match="${m.id}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="צפייה חוזרת במשחק"><span>▶</span><span>צפייה</span></button>`
-                          : `<a href="${getMatchVideoUrl(m)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 text-white shadow-sm"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span><span>שידור חי</span></a>`
+                          ? `<button data-watch-match="${esc(m.id)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="צפייה חוזרת במשחק"><span>▶</span><span>צפייה</span></button>`
+                          : `<a href="${esc(safeUrl(getMatchVideoUrl(m)))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 text-white shadow-sm"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span><span>שידור חי</span></a>`
                         ) : ''}
                         ${isClose ? `<span class="px-2 py-0.5 rounded-full font-black bg-amber-100 text-amber-800">צמוד</span>` : ''}
-                        <span class="px-2.5 py-0.5 rounded-full font-extrabold ${m.ended ? 'bg-[#0a142f] text-white' : 'bg-blue-50 text-[#0038b8]'}">${m.ended ? 'נגמר' : 'בהמתנה'}</span>
+                        <span class="px-2.5 py-0.5 rounded-full font-extrabold ${esc(m.ended ? 'bg-[#0a142f] text-white' : 'bg-blue-50 text-[#0038b8]')}">${esc(m.ended ? 'נגמר' : 'בהמתנה')}</span>
                       </div>
                     </div>
                     <div class="space-y-2">
                       <div class="flex items-center justify-between gap-2">
-                        <button data-open-team="${m.home}" class="flex items-center gap-2.5 text-right min-w-0 hover:text-[#0038b8] transition">
+                        <button data-open-team="${esc(m.home)}" class="flex items-center gap-2.5 text-right min-w-0 hover:text-[#0038b8] transition">
                           ${renderTeamBadge(m.home, 'w-10 h-10 sm:w-11 sm:h-11', 'text-xs')}
-                          <span class="text-sm truncate ${hWin ? 'font-black text-slate-950' : 'font-semibold text-slate-600'}">${m.home}</span>
+                          <span class="text-sm truncate ${esc(hWin ? 'font-black text-slate-950' : 'font-semibold text-slate-600')}">${esc(m.home)}</span>
                         </button>
-                        <span class="tabular-nums text-lg ${hWin ? 'font-black text-slate-950' : 'font-bold text-slate-400'}">${m.ended ? m.homeScore : '—'}</span>
+                        <span class="tabular-nums text-lg ${esc(hWin ? 'font-black text-slate-950' : 'font-bold text-slate-400')}">${esc(m.ended ? m.homeScore : '—')}</span>
                       </div>
                       <div class="flex items-center justify-between gap-2">
-                        <button data-open-team="${m.away}" class="flex items-center gap-2.5 text-right min-w-0 hover:text-[#0038b8] transition">
+                        <button data-open-team="${esc(m.away)}" class="flex items-center gap-2.5 text-right min-w-0 hover:text-[#0038b8] transition">
                           ${renderTeamBadge(m.away, 'w-10 h-10 sm:w-11 sm:h-11', 'text-xs')}
-                          <span class="text-sm truncate ${aWin ? 'font-black text-slate-950' : 'font-semibold text-slate-600'}">${m.away}</span>
+                          <span class="text-sm truncate ${esc(aWin ? 'font-black text-slate-950' : 'font-semibold text-slate-600')}">${esc(m.away)}</span>
                         </button>
-                        <span class="tabular-nums text-lg ${aWin ? 'font-black text-slate-950' : 'font-bold text-slate-400'}">${m.ended ? m.awayScore : '—'}</span>
+                        <span class="tabular-nums text-lg ${esc(aWin ? 'font-black text-slate-950' : 'font-bold text-slate-400')}">${esc(m.ended ? m.awayScore : '—')}</span>
                       </div>
                     </div>
                   </div>
                   <div class="px-4 py-2.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
-                    <span class="text-slate-500 truncate">${m.venue || ''}</span>
+                    <span class="text-slate-500 truncate">${esc(m.venue || '')}</span>
                     ${m.ended
-                      ? `<button data-open-match="${m.id}" class="font-black text-[#0038b8] hover:underline shrink-0">מרכז משחק ‹</button>`
-                      : (state.isAdmin ? `<button data-add-live="${m.id}" data-add-label="${m.home} נגד ${m.away} (${m.date})" class="text-slate-500 hover:text-rose-600 font-bold shrink-0">${getMatchVideoUrl(m) ? 'ערוך קישור שידור' : '+ קישור שידור'}</button>` : '')}
+                      ? `<button data-open-match="${esc(m.id)}" class="font-black text-[#0038b8] hover:underline shrink-0">מרכז משחק ‹</button>`
+                      : (state.isAdmin ? `<button data-add-live="${esc(m.id)}" data-add-label="${esc(m.home)} נגד ${esc(m.away)} (${esc(m.date)})" class="text-slate-500 hover:text-rose-600 font-bold shrink-0">${esc(getMatchVideoUrl(m) ? 'ערוך קישור שידור' : '+ קישור שידור')}</button>` : '')}
                   </div>
                 </div>
               `;
@@ -1565,7 +1598,7 @@
 
       document.getElementById('standingsTitle').textContent = `טבלת דירוג — ${l.name} (שלב 1)`;
       const standingsSrcBtn = document.getElementById('standingsLogligBtn');
-      standingsSrcBtn.href = l.tableUrl;
+      standingsSrcBtn.href = safeUrl(l.tableUrl) || '#';
       standingsSrcBtn.textContent = state.country === 'IL'
         ? 'טבלה ב-Loglig ↗'
         : `טבלה ב-${COUNTRIES[state.country].sourceLabel.split(' ')[0]} ↗`;
@@ -1593,27 +1626,27 @@
         const col = getTeamColor(s.name);
         const rankPill = idx === 0 ? 'bg-amber-100 text-amber-800 border border-amber-300' : idx < 3 ? 'bg-blue-50 text-[#0038b8]' : 'text-slate-600';
         return `
-          <tr data-row-team="${s.name}" class="cursor-pointer hover:bg-blue-50/70 transition" style="border-right: 4px solid ${col};">
-            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center"><span class="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[11px] sm:text-xs font-black tabular-nums ${rankPill}">${idx + 1}</span></td>
+          <tr data-row-team="${esc(s.name)}" class="cursor-pointer hover:bg-blue-50/70 transition" style="border-right: 4px solid ${esc(col)};">
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center"><span class="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[11px] sm:text-xs font-black tabular-nums ${esc(rankPill)}">${esc(idx + 1)}</span></td>
             <td class="py-2.5 sm:py-3 px-1.5 sm:px-2">
               <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
                 ${renderTeamBadge(s.name, 'w-7 h-7 sm:w-10 sm:h-10', 'text-[10px] sm:text-xs')}
-                <span class="font-extrabold text-slate-900 text-[11px] sm:text-sm leading-tight">${s.name}</span>
+                <span class="font-extrabold text-slate-900 text-[11px] sm:text-sm leading-tight">${esc(s.name)}</span>
               </div>
             </td>
-            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center font-black tabular-nums text-[#0038b8] text-xs sm:text-sm">${s.pts}</td>
-            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums text-slate-700">${s.gp}</td>
-            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums font-bold text-emerald-700">${s.w}</td>
-            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums font-bold text-rose-700">${s.l}</td>
-            <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-600">${s.winPct.toFixed(0)}%</td>
-            <td class="hidden md:table-cell py-3 px-2 text-center tabular-nums ${s.tech > 0 ? 'font-bold text-amber-700' : 'text-slate-400'}">${s.tech}</td>
-            <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-700">${s.hasPF ? s.pf : '—'}</td>
-            <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-700">${s.hasPF ? s.pa : '—'}</td>
-            <td class="py-3 px-2 text-center tabular-nums font-black ${s.diff >= 0 ? 'text-emerald-700' : 'text-rose-700'}"><span dir="ltr" class="inline-block">${s.diff > 0 ? '+' + s.diff : s.diff}</span></td>
-            <td class="hidden lg:table-cell py-3 px-2 text-center tabular-nums text-slate-600">${s.hasPF ? s.ppg.toFixed(1) : '—'}</td>
-            <td class="hidden lg:table-cell py-3 px-2 text-center tabular-nums text-slate-600">${s.hasPF ? s.papg.toFixed(1) : '—'}</td>
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center font-black tabular-nums text-[#0038b8] text-xs sm:text-sm">${esc(s.pts)}</td>
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums text-slate-700">${esc(s.gp)}</td>
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums font-bold text-emerald-700">${esc(s.w)}</td>
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums font-bold text-rose-700">${esc(s.l)}</td>
+            <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-600">${esc(s.winPct.toFixed(0))}%</td>
+            <td class="hidden md:table-cell py-3 px-2 text-center tabular-nums ${esc(s.tech > 0 ? 'font-bold text-amber-700' : 'text-slate-400')}">${esc(s.tech)}</td>
+            <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-700">${esc(s.hasPF ? s.pf : '—')}</td>
+            <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-700">${esc(s.hasPF ? s.pa : '—')}</td>
+            <td class="py-3 px-2 text-center tabular-nums font-black ${esc(s.diff >= 0 ? 'text-emerald-700' : 'text-rose-700')}"><span dir="ltr" class="inline-block">${esc(s.diff > 0 ? '+' + s.diff : s.diff)}</span></td>
+            <td class="hidden lg:table-cell py-3 px-2 text-center tabular-nums text-slate-600">${esc(s.hasPF ? s.ppg.toFixed(1) : '—')}</td>
+            <td class="hidden lg:table-cell py-3 px-2 text-center tabular-nums text-slate-600">${esc(s.hasPF ? s.papg.toFixed(1) : '—')}</td>
             <td class="hidden xl:table-cell py-3 px-2 text-center">
-              <div class="inline-flex items-center gap-1">${s.form.map(w => `<span class="w-4 h-4 rounded-full text-[9px] font-black inline-flex items-center justify-center ${w ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}">${w ? 'נ' : 'ה'}</span>`).join('')}</div>
+              <div class="inline-flex items-center gap-1">${s.form.map(w => `<span class="w-4 h-4 rounded-full text-[9px] font-black inline-flex items-center justify-center ${esc(w ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white')}">${esc(w ? 'נ' : 'ה')}</span>`).join('')}</div>
             </td>
           </tr>
         `;
@@ -1635,14 +1668,14 @@
           const diff = getTeamDiff(t);
           const form = getTeamForm(lg, t.name);
           cards.push(`
-            <button data-card-team="${t.name}" data-card-league="${lid}" class="dyn-card bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200/90 hover:border-[#0038b8] p-4 shadow-sm text-right flex items-center gap-3.5">
+            <button data-card-team="${esc(t.name)}" data-card-league="${esc(lid)}" class="dyn-card bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200/90 hover:border-[#0038b8] p-4 shadow-sm text-right flex items-center gap-3.5">
               ${renderTeamBadge(t.name, 'w-16 h-16 sm:w-20 sm:h-20', 'text-lg')}
               <div class="min-w-0 flex-1">
-                <div class="text-[11px] font-extrabold text-[#0038b8]">${lg.name} · מקום #${idx + 1}</div>
-                <div class="font-black text-sm text-slate-900 truncate mt-0.5">${t.name}</div>
+                <div class="text-[11px] font-extrabold text-[#0038b8]">${esc(lg.name)} · מקום #${esc(idx + 1)}</div>
+                <div class="font-black text-sm text-slate-900 truncate mt-0.5">${esc(t.name)}</div>
                 <div class="text-xs text-slate-500 mt-1 flex items-center justify-between gap-2 tabular-nums">
-                  <span><strong class="text-slate-800">${t.w}-${t.l}</strong> · ${t.pts} נק׳ · <span dir="ltr" class="${diff >= 0 ? 'text-emerald-700' : 'text-rose-700'} font-bold">${diff > 0 ? '+' + diff : diff}</span></span>
-                  <span class="inline-flex gap-0.5">${form.slice(-3).map(w => `<span class="w-2 h-2 rounded-full ${w ? 'bg-emerald-500' : 'bg-rose-500'}"></span>`).join('')}</span>
+                  <span><strong class="text-slate-800">${esc(t.w)}-${esc(t.l)}</strong> · ${esc(t.pts)} נק׳ · <span dir="ltr" class="${esc(diff >= 0 ? 'text-emerald-700' : 'text-rose-700')} font-bold">${esc(diff > 0 ? '+' + diff : diff)}</span></span>
+                  <span class="inline-flex gap-0.5">${form.slice(-3).map(w => `<span class="w-2 h-2 rounded-full ${esc(w ? 'bg-emerald-500' : 'bg-rose-500')}"></span>`).join('')}</span>
                 </div>
               </div>
               <span class="text-slate-400 font-black">‹</span>
@@ -1664,8 +1697,8 @@
 
       const selA = document.getElementById('compareTeamA');
       const selB = document.getElementById('compareTeamB');
-      selA.innerHTML = sorted.map(s => `<option value="${s.name}" ${s.name === state.compareA ? 'selected' : ''}>${s.name}</option>`).join('');
-      selB.innerHTML = sorted.map(s => `<option value="${s.name}" ${s.name === state.compareB ? 'selected' : ''}>${s.name}</option>`).join('');
+      selA.innerHTML = sorted.map(s => `<option value="${esc(s.name)}" ${esc(s.name === state.compareA ? 'selected' : '')}>${esc(s.name)}</option>`).join('');
+      selB.innerHTML = sorted.map(s => `<option value="${esc(s.name)}" ${esc(s.name === state.compareB ? 'selected' : '')}>${esc(s.name)}</option>`).join('');
 
       const a = sorted.find(s => s.name === state.compareA);
       const b = sorted.find(s => s.name === state.compareB);
@@ -1693,13 +1726,13 @@
             return `
               <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
                 <div class="flex items-center justify-between text-xs">
-                  <span class="tabular-nums font-black ${aLeads ? 'text-[#0038b8]' : 'text-slate-600'}">${m.isLtr ? `<span dir="ltr">${m.fmt(m.va)}</span>` : m.fmt(m.va)}</span>
-                  <span class="font-extrabold text-slate-700">${m.label}</span>
-                  <span class="tabular-nums font-black ${bLeads ? 'text-rose-600' : 'text-slate-600'}">${m.isLtr ? `<span dir="ltr">${m.fmt(m.vb)}</span>` : m.fmt(m.vb)}</span>
+                  <span class="tabular-nums font-black ${esc(aLeads ? 'text-[#0038b8]' : 'text-slate-600')}">${m.isLtr ? `<span dir="ltr">${esc(m.fmt(m.va))}</span>` : m.fmt(m.va)}</span>
+                  <span class="font-extrabold text-slate-700">${esc(m.label)}</span>
+                  <span class="tabular-nums font-black ${esc(bLeads ? 'text-rose-600' : 'text-slate-600')}">${m.isLtr ? `<span dir="ltr">${esc(m.fmt(m.vb))}</span>` : m.fmt(m.vb)}</span>
                 </div>
                 <div class="grid grid-cols-2 gap-2 items-center">
-                  <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden flex justify-start"><div class="h-full bg-[#0038b8] rounded-full transition-all duration-300" style="width:${pctA}%"></div></div>
-                  <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden flex justify-end"><div class="h-full bg-rose-500 rounded-full transition-all duration-300" style="width:${pctB}%"></div></div>
+                  <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden flex justify-start"><div class="h-full bg-[#0038b8] rounded-full transition-all duration-300" style="width:${esc(pctA)}%"></div></div>
+                  <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden flex justify-end"><div class="h-full bg-rose-500 rounded-full transition-all duration-300" style="width:${esc(pctB)}%"></div></div>
                 </div>
               </div>
             `;
@@ -1708,8 +1741,8 @@
         ${h2h ? `
           <div class="p-4 rounded-xl bg-blue-50 border border-blue-200 flex flex-wrap items-center justify-between gap-2">
             <div class="text-xs">
-              <div class="font-black text-[#0038b8]">מפגש ישיר העונה (${h2h.date})</div>
-              <div class="font-bold text-slate-900 mt-0.5">${h2h.home} <span class="tabular-nums font-black">${h2h.homeScore} : ${h2h.awayScore}</span> ${h2h.away}</div>
+              <div class="font-black text-[#0038b8]">מפגש ישיר העונה (${esc(h2h.date)})</div>
+              <div class="font-bold text-slate-900 mt-0.5">${esc(h2h.home)} <span class="tabular-nums font-black">${esc(h2h.homeScore)} : ${esc(h2h.awayScore)}</span> ${esc(h2h.away)}</div>
             </div>
             <button id="openH2HMatchBtn" class="bg-[#0038b8] text-white font-bold text-xs px-3.5 py-1.5 rounded-full">למרכז המשחק ‹</button>
           </div>
@@ -4139,13 +4172,13 @@
         wrap.innerHTML = `
           <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-6 sm:p-8 text-center shadow-sm space-y-3">
             <div class="w-12 h-12 rounded-2xl bg-blue-50 text-[#0038b8] text-2xl inline-flex items-center justify-center mx-auto">📊</div>
-            <h3 class="font-black text-base text-slate-900">סטטיסטיקת שחקנים ומובילים — ${l.name}</h3>
+            <h3 class="font-black text-base text-slate-900">סטטיסטיקת שחקנים ומובילים — ${esc(l.name)}</h3>
             <p class="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
               עדיין לא פוענחו טפסי משחק בליגה זו. ברגע שתעלה טופס משחק (תמונה או PDF) בלשונית <b>📄 טופס AI וקלעים</b> של משחק כלשהו, כל הקלעים, הממוצעים, השיאים וההשוואות יופיעו כאן אוטומטית.
             </p>
             ${latestGame ? `
               <button id="jumpToFirstDecodeBtn" class="bg-[#0038b8] hover:bg-blue-800 text-white font-black text-xs px-4 py-2.5 rounded-full shadow-sm transition">
-                📄 העלה טופס למשחק: ${latestGame.home} נגד ${latestGame.away}
+                📄 העלה טופס למשחק: ${esc(latestGame.home)} נגד ${esc(latestGame.away)}
               </button>
             ` : ''}
           </div>
@@ -4185,33 +4218,33 @@
           <div class="bg-white/95 border border-amber-200 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="text-[11px] font-extrabold text-amber-700">🔥 מלך הסלים (ממוצע)</div>
-              <div class="font-black text-sm text-slate-900 truncate mt-0.5">${leaderPpg.name}</div>
-              <div class="text-[11px] text-slate-500 truncate">${leaderPpg.team}</div>
+              <div class="font-black text-sm text-slate-900 truncate mt-0.5">${esc(leaderPpg.name)}</div>
+              <div class="text-[11px] text-slate-500 truncate">${esc(leaderPpg.team)}</div>
             </div>
             <div class="text-left shrink-0">
-              <div class="text-2xl font-black text-[#0038b8] tabular-nums">${leaderPpg.ppg.toFixed(1)}</div>
+              <div class="text-2xl font-black text-[#0038b8] tabular-nums">${esc(leaderPpg.ppg.toFixed(1))}</div>
               <div class="text-[10px] text-slate-500">נק׳ למשחק</div>
             </div>
           </div>
           <div class="bg-white/95 border border-blue-200 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="text-[11px] font-extrabold text-[#0038b8]">💥 שיא משחק בודד</div>
-              <div class="font-black text-sm text-slate-900 truncate mt-0.5">${leaderHigh.name}</div>
-              <div class="text-[11px] text-slate-500 truncate">${leaderHigh.team}</div>
+              <div class="font-black text-sm text-slate-900 truncate mt-0.5">${esc(leaderHigh.name)}</div>
+              <div class="text-[11px] text-slate-500 truncate">${esc(leaderHigh.team)}</div>
             </div>
             <div class="text-left shrink-0">
-              <div class="text-2xl font-black text-[#0038b8] tabular-nums">${leaderHigh.highPts}</div>
+              <div class="text-2xl font-black text-[#0038b8] tabular-nums">${esc(leaderHigh.highPts)}</div>
               <div class="text-[10px] text-slate-500">נקודות</div>
             </div>
           </div>
           <div class="bg-white/95 border border-emerald-200 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="text-[11px] font-extrabold text-emerald-700">🎯 סך נקודות מצטבר</div>
-              <div class="font-black text-sm text-slate-900 truncate mt-0.5">${leaderTotal.name}</div>
-              <div class="text-[11px] text-slate-500 truncate">${leaderTotal.team} (${leaderTotal.gp} מש׳)</div>
+              <div class="font-black text-sm text-slate-900 truncate mt-0.5">${esc(leaderTotal.name)}</div>
+              <div class="text-[11px] text-slate-500 truncate">${esc(leaderTotal.team)} (${esc(leaderTotal.gp)} מש׳)</div>
             </div>
             <div class="text-left shrink-0">
-              <div class="text-2xl font-black text-emerald-700 tabular-nums">${leaderTotal.totalPts}</div>
+              <div class="text-2xl font-black text-emerald-700 tabular-nums">${esc(leaderTotal.totalPts)}</div>
               <div class="text-[10px] text-slate-500">סה״כ נק׳</div>
             </div>
           </div>
@@ -4220,14 +4253,14 @@
         <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
           <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-l from-slate-50 to-white">
             <div>
-              <h2 class="font-black text-base text-slate-900">סטטיסטיקת שחקנים — ${l.name}</h2>
-              <p class="text-[11px] text-slate-500">מחושב מתוך ${decodedGamesCount} טפסי משחק מפוענחים · לחץ על כותרת עמודה למיון</p>
+              <h2 class="font-black text-base text-slate-900">סטטיסטיקת שחקנים — ${esc(l.name)}</h2>
+              <p class="text-[11px] text-slate-500">מחושב מתוך ${esc(decodedGamesCount)} טפסי משחק מפוענחים · לחץ על כותרת עמודה למיון</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <input id="playerStatsSearch" type="text" value="${state.playerSearch || ''}" placeholder="חיפוש שחקן..." class="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 w-36 sm:w-44" />
+              <input id="playerStatsSearch" type="text" value="${esc(state.playerSearch || '')}" placeholder="חיפוש שחקן..." class="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 w-36 sm:w-44" />
               <select id="playerStatsTeamSelect" class="bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800">
                 <option value="ALL">כל הקבוצות</option>
-                ${teamsInStats.map(tm => `<option value="${tm}" ${state.playerFilterTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
+                ${teamsInStats.map(tm => `<option value="${esc(tm)}" ${esc(state.playerFilterTeam === tm ? 'selected' : '')}>${esc(tm)}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -4251,27 +4284,27 @@
                   const col = getTeamColor(p.team);
                   const shootTxt = p.hasShooting ? `${p.fg2}×2 · ${p.fg3}×3 · ${p.ftM}${p.ftA ? '/' + p.ftA : ''} FT` : '—';
                   return `
-                    <tr class="hover:bg-blue-50/50 transition" style="border-right: 4px solid ${col};">
-                      <td class="py-2.5 px-2 text-center font-black tabular-nums text-slate-500">${idx + 1}</td>
+                    <tr class="hover:bg-blue-50/50 transition" style="border-right: 4px solid ${esc(col)};">
+                      <td class="py-2.5 px-2 text-center font-black tabular-nums text-slate-500">${esc(idx + 1)}</td>
                       <td class="py-2.5 px-2">
                         <div class="font-extrabold text-slate-900 flex items-center gap-1.5">
-                          ${p.number ? `<span class="text-[10px] font-black text-slate-400 tabular-nums">#${p.number}</span>` : ''}
-                          <span>${p.name}</span>
-                          ${p.classification ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-bold tabular-nums">${p.classification}</span>` : ''}
+                          ${p.number ? `<span class="text-[10px] font-black text-slate-400 tabular-nums">#${esc(p.number)}</span>` : ''}
+                          <span>${esc(p.name)}</span>
+                          ${p.classification ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-bold tabular-nums">${esc(p.classification)}</span>` : ''}
                         </div>
                       </td>
                       <td class="py-2.5 px-2">
-                        <button data-p-team="${p.team}" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[#0038b8]">
+                        <button data-p-team="${esc(p.team)}" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[#0038b8]">
                           ${renderTeamBadge(p.team, 'w-5 h-5', 'text-[8px]')}
-                          <span class="truncate max-w-[120px] sm:max-w-none">${p.team}</span>
+                          <span class="truncate max-w-[120px] sm:max-w-none">${esc(p.team)}</span>
                         </button>
                       </td>
-                      <td class="py-2.5 px-2 text-center tabular-nums text-slate-700">${p.gp}</td>
-                      <td class="py-2.5 px-2 text-center tabular-nums font-bold text-slate-900">${p.totalPts}</td>
-                      <td class="py-2.5 px-2 text-center tabular-nums font-black text-[#0038b8]">${p.ppg.toFixed(1)}</td>
-                      <td class="py-2.5 px-2 text-center tabular-nums font-bold text-emerald-700">${p.highPts}</td>
-                      <td class="hidden md:table-cell py-2.5 px-2 text-center tabular-nums text-[11px] text-slate-600" dir="ltr">${shootTxt}</td>
-                      <td class="py-2.5 px-2 text-center tabular-nums text-slate-600">${p.totalFouls}</td>
+                      <td class="py-2.5 px-2 text-center tabular-nums text-slate-700">${esc(p.gp)}</td>
+                      <td class="py-2.5 px-2 text-center tabular-nums font-bold text-slate-900">${esc(p.totalPts)}</td>
+                      <td class="py-2.5 px-2 text-center tabular-nums font-black text-[#0038b8]">${esc(p.ppg.toFixed(1))}</td>
+                      <td class="py-2.5 px-2 text-center tabular-nums font-bold text-emerald-700">${esc(p.highPts)}</td>
+                      <td class="hidden md:table-cell py-2.5 px-2 text-center tabular-nums text-[11px] text-slate-600" dir="ltr">${esc(shootTxt)}</td>
+                      <td class="py-2.5 px-2 text-center tabular-nums text-slate-600">${esc(p.totalFouls)}</td>
                     </tr>
                   `;
                 }).join('')}
@@ -4333,22 +4366,22 @@
 
       return `
         <div class="bg-white/95 border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-          <datalist id="${dlId}">
-            ${rosterOpts.map(r => `<option value="${r.name}">${r.number ? '#' + r.number + ' ' : ''}${r.name}</option>`).join('')}
+          <datalist id="${esc(dlId)}">
+            ${rosterOpts.map(r => `<option value="${esc(r.name)}">${esc(r.number ? '#' + r.number + ' ' : '')}${esc(r.name)}</option>`).join('')}
           </datalist>
-          <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50" style="border-right: 4px solid ${col};">
+          <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50" style="border-right: 4px solid ${esc(col)};">
             <div class="flex items-center gap-2 min-w-0">
               ${renderTeamBadge(fallbackName, 'w-8 h-8', 'text-[10px]')}
               <div class="min-w-0">
-                <div class="font-black text-xs sm:text-sm text-slate-900 truncate">${teamTitle}</div>
-                ${teamObj?.coach ? `<div class="text-[10px] text-slate-500">מאמן: ${teamObj.coach}</div>` : ''}
+                <div class="font-black text-xs sm:text-sm text-slate-900 truncate">${esc(teamTitle)}</div>
+                ${teamObj?.coach ? `<div class="text-[10px] text-slate-500">מאמן: ${esc(teamObj.coach)}</div>` : ''}
               </div>
             </div>
             <div class="flex items-center gap-2.5 shrink-0">
-              ${state.isAdmin ? `<button data-add-player="${sideKey}" class="text-[10px] font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded-full transition">+ שחקן</button>` : ''}
+              ${state.isAdmin ? `<button data-add-player="${esc(sideKey)}" class="text-[10px] font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded-full transition">+ שחקן</button>` : ''}
               <div class="text-left">
-                <div class="text-sm font-black text-[#0038b8] tabular-nums">${teamObj?.totalScore ?? expectedScore} נק׳</div>
-                <div class="text-[10px] font-bold ${sumPts === (teamObj?.totalScore ?? expectedScore) ? 'text-emerald-600' : 'text-amber-600'}">סכום שחקנים: ${sumPts}</div>
+                <div class="text-sm font-black text-[#0038b8] tabular-nums">${esc(teamObj?.totalScore ?? expectedScore)} נק׳</div>
+                <div class="text-[10px] font-bold ${esc(sumPts === (teamObj?.totalScore ?? expectedScore) ? 'text-emerald-600' : 'text-amber-600')}">סכום שחקנים: ${esc(sumPts)}</div>
               </div>
             </div>
           </div>
@@ -4372,18 +4405,18 @@
                     if (editingPlayerRowKey === rowKey) {
                       return `
                         <tr class="bg-blue-50/70">
-                          <td class="py-1.5 px-1"><input id="ep-num" type="text" value="${p.number || ''}" class="w-9 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs font-bold" /></td>
-                          <td class="py-1.5 px-1"><input id="ep-name" list="${dlId}" type="text" value="${p.name || ''}" class="w-full min-w-[110px] bg-white border border-blue-300 rounded px-1.5 py-1 text-xs font-bold" /></td>
-                          ${hasClass ? `<td class="py-1.5 px-1"><input id="ep-cls" type="text" value="${p.classification || ''}" class="w-10 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs" /></td>` : ''}
-                          <td class="py-1.5 px-1"><input id="ep-pts" type="number" value="${Number(p.points) || 0}" class="w-12 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs font-black" /></td>
-                          <td class="py-1.5 px-1"><input id="ep-fls" type="number" value="${p.fouls ?? ''}" class="w-10 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs" /></td>
+                          <td class="py-1.5 px-1"><input id="ep-num" type="text" value="${esc(p.number || '')}" class="w-9 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs font-bold" /></td>
+                          <td class="py-1.5 px-1"><input id="ep-name" list="${esc(dlId)}" type="text" value="${esc(p.name || '')}" class="w-full min-w-[110px] bg-white border border-blue-300 rounded px-1.5 py-1 text-xs font-bold" /></td>
+                          ${hasClass ? `<td class="py-1.5 px-1"><input id="ep-cls" type="text" value="${esc(p.classification || '')}" class="w-10 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs" /></td>` : ''}
+                          <td class="py-1.5 px-1"><input id="ep-pts" type="number" value="${esc(Number(p.points) || 0)}" class="w-12 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs font-black" /></td>
+                          <td class="py-1.5 px-1"><input id="ep-fls" type="number" value="${esc(p.fouls ?? '')}" class="w-10 text-center bg-white border border-blue-300 rounded px-1 py-1 text-xs" /></td>
                           ${hasShooting ? `<td class="py-1.5 px-1 hidden sm:table-cell text-center whitespace-nowrap">
-                            <input id="ep-fg2" type="number" placeholder="2" value="${p.fg2Made ?? ''}" class="w-8 text-center bg-white border border-blue-300 rounded px-0.5 py-0.5 text-[10px]" title="סלי 2" />
-                            <input id="ep-fg3" type="number" placeholder="3" value="${p.fg3Made ?? ''}" class="w-8 text-center bg-white border border-blue-300 rounded px-0.5 py-0.5 text-[10px]" title="שלשות" />
-                            <input id="ep-ft" type="number" placeholder="FT" value="${p.ftMade ?? ''}" class="w-8 text-center bg-white border border-blue-300 rounded px-0.5 py-0.5 text-[10px]" title="עונשין" />
+                            <input id="ep-fg2" type="number" placeholder="2" value="${esc(p.fg2Made ?? '')}" class="w-8 text-center bg-white border border-blue-300 rounded px-0.5 py-0.5 text-[10px]" title="סלי 2" />
+                            <input id="ep-fg3" type="number" placeholder="3" value="${esc(p.fg3Made ?? '')}" class="w-8 text-center bg-white border border-blue-300 rounded px-0.5 py-0.5 text-[10px]" title="שלשות" />
+                            <input id="ep-ft" type="number" placeholder="FT" value="${esc(p.ftMade ?? '')}" class="w-8 text-center bg-white border border-blue-300 rounded px-0.5 py-0.5 text-[10px]" title="עונשין" />
                           </td>` : ''}
                           <td class="py-1.5 px-1 text-center whitespace-nowrap">
-                            <button data-save-player="${rowKey}" class="text-emerald-700 font-black px-1 hover:bg-emerald-100 rounded" title="שמור">✓</button>
+                            <button data-save-player="${esc(rowKey)}" class="text-emerald-700 font-black px-1 hover:bg-emerald-100 rounded" title="שמור">✓</button>
                             <button data-cancel-player="1" class="text-slate-500 font-black px-1 hover:bg-slate-200 rounded" title="ביטול">✕</button>
                           </td>
                         </tr>
@@ -4397,17 +4430,17 @@
                       p.ftMade != null ? `${p.ftMade}${p.ftAttempted != null ? '/' + p.ftAttempted : ''} FT` : ''
                     ].filter(Boolean).join(' · ');
                     return `
-                      <tr class="${isTop ? 'bg-amber-50/50' : 'hover:bg-slate-50/60'}">
-                        <td class="py-2 px-1.5 text-center font-black tabular-nums text-slate-500">${p.number || '—'}</td>
+                      <tr class="${esc(isTop ? 'bg-amber-50/50' : 'hover:bg-slate-50/60')}">
+                        <td class="py-2 px-1.5 text-center font-black tabular-nums text-slate-500">${esc(p.number || '—')}</td>
                         <td class="py-2 px-2 font-bold text-slate-900">
-                          ${isTop ? '<span title="מלך הסלים">🔥 </span>' : ''}${p.name || 'שחקן'}${p.starter ? ' <span class="text-[9px] text-blue-600 font-black">★</span>' : ''}
+                          ${isTop ? '<span title="מלך הסלים">🔥 </span>' : ''}${esc(p.name || 'שחקן')}${p.starter ? ' <span class="text-[9px] text-blue-600 font-black">★</span>' : ''}
                         </td>
-                        ${hasClass ? `<td class="py-2 px-1 text-center tabular-nums text-slate-500">${p.classification || '—'}</td>` : ''}
-                        <td class="py-2 px-1.5 text-center font-black tabular-nums text-[#0038b8]">${pts}</td>
-                        <td class="py-2 px-1 text-center tabular-nums ${(Number(p.fouls) || 0) >= 5 ? 'text-rose-600 font-black' : 'text-slate-600'}">${p.fouls ?? '—'}</td>
-                        ${hasShooting ? `<td class="py-2 px-2 text-center tabular-nums text-[10px] text-slate-600 hidden sm:table-cell" dir="ltr">${shotStr || '—'}</td>` : ''}
+                        ${hasClass ? `<td class="py-2 px-1 text-center tabular-nums text-slate-500">${esc(p.classification || '—')}</td>` : ''}
+                        <td class="py-2 px-1.5 text-center font-black tabular-nums text-[#0038b8]">${esc(pts)}</td>
+                        <td class="py-2 px-1 text-center tabular-nums ${esc((Number(p.fouls) || 0) >= 5 ? 'text-rose-600 font-black' : 'text-slate-600')}">${esc(p.fouls ?? '—')}</td>
+                        ${hasShooting ? `<td class="py-2 px-2 text-center tabular-nums text-[10px] text-slate-600 hidden sm:table-cell" dir="ltr">${esc(shotStr || '—')}</td>` : ''}
                         <td class="py-2 px-1.5 text-center">
-                          ${state.isAdmin ? `<button data-edit-player="${rowKey}" class="text-slate-400 hover:text-[#0038b8] text-[11px]" title="ערוך שם או נתוני שחקן">✏️</button>` : ''}
+                          ${state.isAdmin ? `<button data-edit-player="${esc(rowKey)}" class="text-slate-400 hover:text-[#0038b8] text-[11px]" title="ערוך שם או נתוני שחקן">✏️</button>` : ''}
                         </td>
                       </tr>
                     `;
@@ -4506,20 +4539,20 @@
             <input id="scoresheetFileInput" type="file" accept="image/*,application/pdf" class="hidden" />
             <div class="space-y-1">
               <div class="text-xs sm:text-sm font-extrabold text-slate-800">
-                ${pendingScoresheetFile ? `📄 קובץ מוכן לפענוח: ${pendingScoresheetFile.fileName}` : 'לחץ לבחירת טופס משחק, גרור קובץ לכאן או הדבק צילום מסך'}
+                ${esc(pendingScoresheetFile ? `📄 קובץ מוכן לפענוח: ${pendingScoresheetFile.fileName}` : 'לחץ לבחירת טופס משחק, גרור קובץ לכאן או הדבק צילום מסך')}
               </div>
-              <div class="text-[11px] text-slate-500">${rosterHintNote}</div>
+              <div class="text-[11px] text-slate-500">${esc(rosterHintNote)}</div>
             </div>
           </label>
 
-          <div id="scoresheetPreviewWrap" class="${pendingScoresheetFile ? '' : 'hidden'} flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div id="scoresheetPreviewWrap" class="${esc(pendingScoresheetFile ? '' : 'hidden')} flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
             <div class="flex items-center gap-3 min-w-0">
               ${pendingScoresheetFile && pendingScoresheetFile.mimeType.startsWith('image/')
-                ? `<img src="${pendingScoresheetFile.dataUrl}" alt="טופס משחק" class="w-16 h-16 object-cover rounded-lg border border-slate-200 shrink-0" />`
+                ? `<img src="${esc(safeImageDataUrl(pendingScoresheetFile.dataUrl))}" alt="טופס משחק" class="w-16 h-16 object-cover rounded-lg border border-slate-200 shrink-0" />`
                 : '<span class="w-12 h-12 rounded-lg bg-rose-100 text-rose-700 font-black text-xs inline-flex items-center justify-center shrink-0">PDF</span>'}
               <div class="min-w-0">
-                <div class="text-xs font-black text-slate-900 truncate">${pendingScoresheetFile?.fileName || ''}</div>
-                <div class="text-[11px] text-slate-500">${g.home} נגד ${g.away}</div>
+                <div class="text-xs font-black text-slate-900 truncate">${esc(pendingScoresheetFile?.fileName || '')}</div>
+                <div class="text-[11px] text-slate-500">${esc(g.home)} נגד ${esc(g.away)}</div>
               </div>
             </div>
             <button id="runAiDecodeBtn" class="bg-[#0038b8] hover:bg-blue-800 text-white font-black text-xs px-4 py-2 rounded-full shadow-sm transition inline-flex items-center gap-1.5 shrink-0">
@@ -4539,14 +4572,14 @@
         const hOk = hSum === g.homeScore;
         const aOk = aSum === g.awayScore;
         const validationBanner = (hOk && aOk)
-          ? `<div class="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">✓ אימות מתמטי מלא: סכום נקודות השחקנים תואם לתוצאת המשחק (${g.homeScore}–${g.awayScore})</div>`
-          : `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ נדרש תיקון נקודות: ${!hOk ? `${g.home} (${hSum}/${g.homeScore}) ` : ''}${!aOk ? `${g.away} (${aSum}/${g.awayScore})` : ''} · לחץ ✏️ בכל שורה לתיקון מהיר</div>`;
+          ? `<div class="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">✓ אימות מתמטי מלא: סכום נקודות השחקנים תואם לתוצאת המשחק (${esc(g.homeScore)}–${esc(g.awayScore)})</div>`
+          : `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ נדרש תיקון נקודות: ${esc(!hOk ? `${g.home} (${hSum}/${g.homeScore}) ` : '')}${esc(!aOk ? `${g.away} (${aSum}/${g.awayScore})` : '')} · לחץ ✏️ בכל שורה לתיקון מהיר</div>`;
         decodedHtml = `
           <div class="bg-white/95 border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">✓ פוענח ע״י AI${saved.modelUsed ? ` (${saved.modelUsed})` : ''}</span>
-                ${saved.mvp ? `<span class="text-xs font-black text-amber-700">⭐ מצטיין: ${saved.mvp}</span>` : ''}
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">✓ פוענח ע״י AI${esc(saved.modelUsed ? ` (${saved.modelUsed})` : '')}</span>
+                ${saved.mvp ? `<span class="text-xs font-black text-amber-700">⭐ מצטיין: ${esc(saved.mvp)}</span>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button id="copySheetWaBtn" class="text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-full transition">📋 העתק לוואטסאפ</button>
@@ -4556,14 +4589,14 @@
               </div>
             </div>
 
-            ${saved.summaryHe ? `<p class="text-xs sm:text-sm text-slate-700 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3">${saved.summaryHe}</p>` : ''}
+            ${saved.summaryHe ? `<p class="text-xs sm:text-sm text-slate-700 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3">${esc(saved.summaryHe)}</p>` : ''}
             <div class="flex flex-wrap gap-3 text-[11px] text-slate-600 font-semibold">
-              ${refs ? `<span>🏁 שופטים: <b class="text-slate-900">${refs}</b></span>` : ''}
-              ${saved.venue ? `<span>📍 אולם: <b class="text-slate-900">${saved.venue}</b></span>` : ''}
+              ${refs ? `<span>🏁 שופטים: <b class="text-slate-900">${esc(refs)}</b></span>` : ''}
+              ${saved.venue ? `<span>📍 אולם: <b class="text-slate-900">${esc(saved.venue)}</b></span>` : ''}
               ${state.isAdmin ? `<span class="text-[#0038b8]">💡 ניתן ללחוץ על ✏️ בכל שורה לתיקון מהיר ולשמירה בסגל הקבוצה</span>` : ''}
             </div>
             ${validationBanner}
-            ${saved.confidenceNote ? `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ הערת פענוח: ${saved.confidenceNote}</div>` : ''}
+            ${saved.confidenceNote ? `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ הערת פענוח: ${esc(saved.confidenceNote)}</div>` : ''}
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -4857,23 +4890,23 @@
 
       document.getElementById('matchHeroCard').innerHTML = `
         <div class="rounded-2xl overflow-hidden shadow-lg border border-slate-200 bg-white">
-          <div class="p-5 sm:p-6 text-white court-pattern" style="background: linear-gradient(115deg, ${hc} 0%, #0a142f 52%, ${ac} 100%);">
+          <div class="p-5 sm:p-6 text-white court-pattern" style="background: linear-gradient(115deg, ${esc(hc)} 0%, #0a142f 52%, ${esc(ac)} 100%);">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-white/85 mb-4">
-              <span class="font-extrabold">${l.name} · ${g.source}</span>
-              <span class="tabular-nums">${g.date} · ${g.time} · ${g.venue}</span>
+              <span class="font-extrabold">${esc(l.name)} · ${esc(g.source)}</span>
+              <span class="tabular-nums">${esc(g.date)} · ${esc(g.time)} · ${esc(g.venue)}</span>
             </div>
             <div class="grid grid-cols-3 items-center gap-2 text-center">
-              <button data-mc-team="${g.home}" class="group">
+              <button data-mc-team="${esc(g.home)}" class="group">
                 <div class="mx-auto mb-1.5 flex justify-center group-hover:scale-105 transition">${renderTeamBadge(g.home, 'w-20 h-20 sm:w-24 sm:h-24', 'text-xl')}</div>
-                <div class="font-black text-sm sm:text-base leading-tight group-hover:underline">${g.home}</div>
+                <div class="font-black text-sm sm:text-base leading-tight group-hover:underline">${esc(g.home)}</div>
               </button>
               <div>
-                <div class="text-3xl sm:text-5xl font-black tabular-nums tracking-tight">${g.homeScore} : ${g.awayScore}</div>
-                <div class="inline-block mt-2 text-[11px] font-extrabold bg-white/15 border border-white/25 px-3 py-0.5 rounded-full">${winner} מנצחת ב-${margin}</div>
+                <div class="text-3xl sm:text-5xl font-black tabular-nums tracking-tight">${esc(g.homeScore)} : ${esc(g.awayScore)}</div>
+                <div class="inline-block mt-2 text-[11px] font-extrabold bg-white/15 border border-white/25 px-3 py-0.5 rounded-full">${esc(winner)} מנצחת ב-${esc(margin)}</div>
               </div>
-              <button data-mc-team="${g.away}" class="group">
+              <button data-mc-team="${esc(g.away)}" class="group">
                 <div class="mx-auto mb-1.5 flex justify-center group-hover:scale-105 transition">${renderTeamBadge(g.away, 'w-20 h-20 sm:w-24 sm:h-24', 'text-xl')}</div>
-                <div class="font-black text-sm sm:text-base leading-tight group-hover:underline">${g.away}</div>
+                <div class="font-black text-sm sm:text-base leading-tight group-hover:underline">${esc(g.away)}</div>
               </button>
             </div>
           </div>
@@ -4882,21 +4915,21 @@
             <table class="w-full text-xs sm:text-sm text-center border-collapse tabular-nums">
               <thead>
                 <tr class="border-b border-slate-200 text-slate-500 font-extrabold">
-                  <th class="py-1.5 px-2 text-right">${/^1575/.test(String(l.id)) ? 'רבעים (Loglig)' : 'רבעים'}</th>
-                  ${qLabels.map(q => `<th class="py-1.5 px-2">${q}</th>`).join('')}
+                  <th class="py-1.5 px-2 text-right">${esc(/^1575/.test(String(l.id)) ? 'רבעים (Loglig)' : 'רבעים')}</th>
+                  ${qLabels.map(q => `<th class="py-1.5 px-2">${esc(q)}</th>`).join('')}
                   <th class="py-1.5 px-2 text-slate-900">סופי</th>
                 </tr>
               </thead>
               <tbody>
                 <tr class="border-b border-slate-100">
-                  <td class="py-2 px-2 text-right font-bold text-slate-900">${g.home}</td>
-                  ${hasQ ? g.qHome.map((v, i) => `<td class="py-2 px-2 ${v > g.qAway[i] ? 'font-black text-[#0038b8]' : 'text-slate-600'}">${v}</td>`).join('') : `<td colspan="4" class="py-2 text-slate-400">${/^1575/.test(String(l.id)) ? 'אין פירוט רבעים ב-Loglig' : 'אין פירוט רבעים זמין'}</td>`}
-                  <td class="py-2 px-2 font-black text-slate-950">${g.homeScore}</td>
+                  <td class="py-2 px-2 text-right font-bold text-slate-900">${esc(g.home)}</td>
+                  ${hasQ ? g.qHome.map((v, i) => `<td class="py-2 px-2 ${esc(v > g.qAway[i] ? 'font-black text-[#0038b8]' : 'text-slate-600')}">${esc(v)}</td>`).join('') : `<td colspan="4" class="py-2 text-slate-400">${esc(/^1575/.test(String(l.id)) ? 'אין פירוט רבעים ב-Loglig' : 'אין פירוט רבעים זמין')}</td>`}
+                  <td class="py-2 px-2 font-black text-slate-950">${esc(g.homeScore)}</td>
                 </tr>
                 <tr>
-                  <td class="py-2 px-2 text-right font-bold text-slate-900">${g.away}</td>
-                  ${hasQ ? g.qAway.map((v, i) => `<td class="py-2 px-2 ${v > g.qHome[i] ? 'font-black text-[#0038b8]' : 'text-slate-600'}">${v}</td>`).join('') : '<td colspan="4" class="py-2 text-slate-400">—</td>'}
-                  <td class="py-2 px-2 font-black text-slate-950">${g.awayScore}</td>
+                  <td class="py-2 px-2 text-right font-bold text-slate-900">${esc(g.away)}</td>
+                  ${hasQ ? g.qAway.map((v, i) => `<td class="py-2 px-2 ${esc(v > g.qHome[i] ? 'font-black text-[#0038b8]' : 'text-slate-600')}">${esc(v)}</td>`).join('') : '<td colspan="4" class="py-2 text-slate-400">—</td>'}
+                  <td class="py-2 px-2 font-black text-slate-950">${esc(g.awayScore)}</td>
                 </tr>
               </tbody>
             </table>
@@ -4947,20 +4980,20 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="font-black text-sm text-slate-900 flex items-center gap-2">
               <span class="w-6 h-6 rounded-full bg-rose-600 text-white text-xs inline-flex items-center justify-center">▶</span>
-              <span>צפייה במשחק: ${g.home} — ${g.away}</span>
+              <span>צפייה במשחק: ${esc(g.home)} — ${esc(g.away)}</span>
             </div>
             <div class="flex items-center gap-2">
-              <a href="${vUrl}" target="_blank" rel="noopener noreferrer" class="bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm transition">פתח במקור השידור ↗</a>
+              <a href="${esc(safeUrl(vUrl))}" target="_blank" rel="noopener noreferrer" class="bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm transition">פתח במקור השידור ↗</a>
               ${state.isAdmin ? `<button id="mcEditVideoBtn" class="text-xs font-bold text-slate-500 hover:text-[#0038b8] underline">ערוך קישור</button>` : ''}
             </div>
           </div>
           ${ytId
             ? `<div class="aspect-video w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-200 shadow-inner">
-                 <iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/${ytId}" title="${g.home} vs ${g.away}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                 <iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/${esc(ytId)}" title="${esc(g.home)} vs ${esc(g.away)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
                </div>`
             : `<div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2.5">
                  <div class="text-sm font-bold text-slate-800">קישור צפייה ישיר זמין בפלטפורמה חיצונית</div>
-                 <a href="${vUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 bg-[#0038b8] text-white font-extrabold text-xs px-4 py-2 rounded-full">מעבר לצפייה במשחק ↗</a>
+                 <a href="${esc(safeUrl(vUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 bg-[#0038b8] text-white font-extrabold text-xs px-4 py-2 rounded-full">מעבר לצפייה במשחק ↗</a>
                </div>`
           }
         `;
@@ -4992,20 +5025,20 @@
 
       document.getElementById('matchKeysGrid').innerHTML = `
         <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${g.home})</div>
-          <div class="text-2xl font-black text-[#0038b8] tabular-nums mt-0.5"><span dir="ltr">+${maxHomeLead}</span></div>
+          <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${esc(g.home)})</div>
+          <div class="text-2xl font-black text-[#0038b8] tabular-nums mt-0.5"><span dir="ltr">+${esc(maxHomeLead)}</span></div>
         </div>
         <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${g.away})</div>
-          <div class="text-2xl font-black text-rose-600 tabular-nums mt-0.5"><span dir="ltr">+${maxAwayLead}</span></div>
+          <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${esc(g.away)})</div>
+          <div class="text-2xl font-black text-rose-600 tabular-nums mt-0.5"><span dir="ltr">+${esc(maxAwayLead)}</span></div>
         </div>
         <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
           <div class="text-[11px] font-bold text-slate-500">הרבע המכריע</div>
-          <div class="text-xl font-black text-slate-900 mt-0.5">${hasQ ? (bestQIdx < 4 ? `Q${bestQIdx + 1}` : 'Q5') : '—'}</div>
+          <div class="text-xl font-black text-slate-900 mt-0.5">${esc(hasQ ? (bestQIdx < 4 ? `Q${bestQIdx + 1}` : 'Q5') : '—')}</div>
         </div>
         <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
           <div class="text-[11px] font-bold text-slate-500">פער ברבע המכריע</div>
-          <div class="text-xl font-black text-emerald-700 tabular-nums mt-0.5">${hasQ ? `${g.qHome[bestQIdx]}-${g.qAway[bestQIdx]}` : '—'}</div>
+          <div class="text-xl font-black text-emerald-700 tabular-nums mt-0.5">${esc(hasQ ? `${g.qHome[bestQIdx]}-${g.qAway[bestQIdx]}` : '—')}</div>
         </div>
       `;
 
@@ -5071,17 +5104,17 @@
       const teamUpcoming = l.upcoming.filter(u => u.home === t.name || u.away === t.name);
       const formDots = teamResults.slice(-5).map(r => {
         const win = (r.home === t.name && r.homeScore > r.awayScore) || (r.away === t.name && r.awayScore > r.homeScore);
-        return `<span class="w-6 h-6 rounded-full text-[11px] font-black inline-flex items-center justify-center ${win ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}">${win ? 'נ' : 'ה'}</span>`;
+        return `<span class="w-6 h-6 rounded-full text-[11px] font-black inline-flex items-center justify-center ${esc(win ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white')}">${esc(win ? 'נ' : 'ה')}</span>`;
       }).join('');
 
       document.getElementById('teamHeroCard').innerHTML = `
-        <div class="rounded-2xl overflow-hidden shadow-lg text-white p-5 sm:p-6 court-pattern" style="background: linear-gradient(115deg, ${col} 0%, #0a142f 85%);">
+        <div class="rounded-2xl overflow-hidden shadow-lg text-white p-5 sm:p-6 court-pattern" style="background: linear-gradient(115deg, ${esc(col)} 0%, #0a142f 85%);">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="flex items-center gap-4">
               ${renderTeamBadge(t.name, 'w-20 h-20 sm:w-24 sm:h-24', 'text-2xl')}
               <div>
-                <div class="text-xs font-bold text-white/80">${l.name} · מקום #${rank} מתוך ${l.standings.length}</div>
-                <h2 class="text-2xl sm:text-3xl font-black tracking-tight mt-0.5">${t.name}</h2>
+                <div class="text-xs font-bold text-white/80">${esc(l.name)} · מקום #${esc(rank)} מתוך ${esc(l.standings.length)}</div>
+                <h2 class="text-2xl sm:text-3xl font-black tracking-tight mt-0.5">${esc(t.name)}</h2>
                 <div class="flex items-center gap-2 mt-2">
                   <span class="text-xs font-bold text-white/80">רצף אחרון:</span>
                   <div class="flex items-center gap-1">${formDots || '<span class="text-xs text-white/60">—</span>'}</div>
@@ -5089,11 +5122,11 @@
               </div>
             </div>
             <div class="flex items-center gap-4 bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-center">
-              <div><div class="text-[11px] text-white/75">מאזן</div><div class="text-2xl font-black tabular-nums">${t.w}-${t.l}</div></div>
+              <div><div class="text-[11px] text-white/75">מאזן</div><div class="text-2xl font-black tabular-nums">${esc(t.w)}-${esc(t.l)}</div></div>
               <div class="w-px h-8 bg-white/20"></div>
-              <div><div class="text-[11px] text-white/75">נק׳</div><div class="text-2xl font-black tabular-nums">${t.pts}</div></div>
+              <div><div class="text-[11px] text-white/75">נק׳</div><div class="text-2xl font-black tabular-nums">${esc(t.pts)}</div></div>
               <div class="w-px h-8 bg-white/20"></div>
-              <div><div class="text-[11px] text-white/75">הפרש</div><div class="text-2xl font-black tabular-nums"><span dir="ltr">${diff > 0 ? '+' + diff : diff}</span></div></div>
+              <div><div class="text-[11px] text-white/75">הפרש</div><div class="text-2xl font-black tabular-nums"><span dir="ltr">${esc(diff > 0 ? '+' + diff : diff)}</span></div></div>
             </div>
           </div>
         </div>
@@ -5113,9 +5146,9 @@
               <div class="flex items-center gap-3">
                 <span class="text-2xl">🏆</span>
                 <div class="text-xs">
-                  <div class="font-black text-amber-900">${stageLbl}</div>
-                  <div class="font-bold text-slate-900 text-sm mt-0.5">מול ${opp}</div>
-                  <div class="text-amber-800 font-semibold tabular-nums mt-0.5">${fx.dates.join(' · ')}</div>
+                  <div class="font-black text-amber-900">${esc(stageLbl)}</div>
+                  <div class="font-bold text-slate-900 text-sm mt-0.5">מול ${esc(opp)}</div>
+                  <div class="text-amber-800 font-semibold tabular-nums mt-0.5">${esc(fx.dates.join(' · '))}</div>
                 </div>
               </div>
               <button id="teamOpenCopaBtn" class="bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs px-3.5 py-2 rounded-full transition">לעץ הגביע המלא ‹</button>
@@ -5132,10 +5165,10 @@
       }
 
       document.getElementById('teamSeasonCards').innerHTML = `
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">ממוצע קליעה</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${hasPF ? ppg.toFixed(1) : '—'}</div><div class="text-[11px] font-extrabold theme-text mt-0.5">${hasPF ? '#' + ppgRank + ' בליגה' : 'לא מפורסם בטבלה'}</div></div>
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">ממוצע ספיגה</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${hasPF ? papg.toFixed(1) : '—'}</div><div class="text-[11px] font-extrabold text-emerald-700 mt-0.5">${hasPF ? '#' + defRank + ' בהגנה' : 'לא מפורסם בטבלה'}</div></div>
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">אחוז ניצחונות</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${t.gp ? Math.round((t.w / t.gp) * 100) : 0}%</div><div class="text-[11px] text-slate-500 mt-0.5">${t.gp} משחקים</div></div>
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">הפרש ממוצע</div><div class="text-2xl font-black tabular-nums mt-0.5 ${diff >= 0 ? 'text-emerald-700' : 'text-rose-700'}"><span dir="ltr">${t.gp ? ((diff / t.gp) > 0 ? '+' + (diff / t.gp).toFixed(1) : (diff / t.gp).toFixed(1)) : '0.0'}</span></div><div class="text-[11px] text-slate-500 mt-0.5">${l.name}</div></div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">ממוצע קליעה</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${esc(hasPF ? ppg.toFixed(1) : '—')}</div><div class="text-[11px] font-extrabold theme-text mt-0.5">${esc(hasPF ? '#' + ppgRank + ' בליגה' : 'לא מפורסם בטבלה')}</div></div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">ממוצע ספיגה</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${esc(hasPF ? papg.toFixed(1) : '—')}</div><div class="text-[11px] font-extrabold text-emerald-700 mt-0.5">${esc(hasPF ? '#' + defRank + ' בהגנה' : 'לא מפורסם בטבלה')}</div></div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">אחוז ניצחונות</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${esc(t.gp ? Math.round((t.w / t.gp) * 100) : 0)}%</div><div class="text-[11px] text-slate-500 mt-0.5">${esc(t.gp)} משחקים</div></div>
+        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">הפרש ממוצע</div><div class="text-2xl font-black tabular-nums mt-0.5 ${esc(diff >= 0 ? 'text-emerald-700' : 'text-rose-700')}"><span dir="ltr">${esc(t.gp ? ((diff / t.gp) > 0 ? '+' + (diff / t.gp).toFixed(1) : (diff / t.gp).toFixed(1)) : '0.0')}</span></div><div class="text-[11px] text-slate-500 mt-0.5">${esc(l.name)}</div></div>
       `;
 
       const chartLabels = teamResults.map(r => r.date.slice(0, 5));
@@ -5168,7 +5201,7 @@
         rosterCard.innerHTML = mergedRoster.length ? `
           <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <h3 class="font-black text-sm text-slate-900">סגל וסטטיסטיקת שחקנים (${mergedRoster.length})</h3>
+              <h3 class="font-black text-sm text-slate-900">סגל וסטטיסטיקת שחקנים (${esc(mergedRoster.length)})</h3>
               <span class="text-[11px] font-bold text-slate-500">מתעדכן אוטומטית מפענוח טפסי משחק</span>
             </div>
             <div class="overflow-x-auto">
@@ -5188,14 +5221,14 @@
                 <tbody class="divide-y divide-slate-100">
                   ${mergedRoster.map(p => `
                     <tr class="hover:bg-slate-50/60">
-                      <td class="py-2 px-2 text-center font-black tabular-nums text-slate-500">${p.number || '—'}</td>
-                      <td class="py-2 px-2 font-bold text-slate-900">${p.name}</td>
-                      <td class="py-2 px-2 text-center tabular-nums text-slate-500">${p.classification || '—'}</td>
-                      <td class="py-2 px-2 text-center tabular-nums text-slate-700">${p.gp || '—'}</td>
-                      <td class="py-2 px-2 text-center tabular-nums font-bold text-slate-900">${p.gp ? p.totalPts : '—'}</td>
-                      <td class="py-2 px-2 text-center tabular-nums font-black text-[#0038b8]">${p.gp ? p.ppg.toFixed(1) : '—'}</td>
-                      <td class="py-2 px-2 text-center tabular-nums text-emerald-700 font-bold">${p.gp ? p.highPts : '—'}</td>
-                      <td class="py-2 px-2 text-center tabular-nums text-slate-600">${p.gp ? p.totalFouls : '—'}</td>
+                      <td class="py-2 px-2 text-center font-black tabular-nums text-slate-500">${esc(p.number || '—')}</td>
+                      <td class="py-2 px-2 font-bold text-slate-900">${esc(p.name)}</td>
+                      <td class="py-2 px-2 text-center tabular-nums text-slate-500">${esc(p.classification || '—')}</td>
+                      <td class="py-2 px-2 text-center tabular-nums text-slate-700">${esc(p.gp || '—')}</td>
+                      <td class="py-2 px-2 text-center tabular-nums font-bold text-slate-900">${esc(p.gp ? p.totalPts : '—')}</td>
+                      <td class="py-2 px-2 text-center tabular-nums font-black text-[#0038b8]">${esc(p.gp ? p.ppg.toFixed(1) : '—')}</td>
+                      <td class="py-2 px-2 text-center tabular-nums text-emerald-700 font-bold">${esc(p.gp ? p.highPts : '—')}</td>
+                      <td class="py-2 px-2 text-center tabular-nums text-slate-600">${esc(p.gp ? p.totalFouls : '—')}</td>
                     </tr>
                   `).join('')}
                 </tbody>
@@ -5206,22 +5239,22 @@
       }
       document.getElementById('teamMatchesSplit').innerHTML = `
         <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2.5">
-          <h3 class="font-black text-sm text-slate-900">תוצאות (${teamResults.length})</h3>
+          <h3 class="font-black text-sm text-slate-900">תוצאות (${esc(teamResults.length)})</h3>
           ${[...teamResults].reverse().map(r => {
             const isH = r.home === t.name, us = isH ? r.homeScore : r.awayScore, op = isH ? r.awayScore : r.homeScore, opp = isH ? r.away : r.home, win = us > op;
-            return `<button data-tm-match="${r.id}" class="w-full text-right p-3 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 flex items-center justify-between gap-2 transition">
-              <div><div class="text-[11px] text-slate-500 tabular-nums">${r.date} · ${isH ? 'בית' : 'חוץ'}</div><div class="font-bold text-sm text-slate-900">מול ${opp}</div></div>
-              <div class="flex items-center gap-2 shrink-0">${getMatchVideoUrl(r) ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">▶</span>' : ''}<span class="tabular-nums font-black text-sm ${win ? 'text-emerald-700' : 'text-rose-700'}">${us}-${op}</span><span class="text-xs font-extrabold text-[#0038b8]">‹</span></div>
+            return `<button data-tm-match="${esc(r.id)}" class="w-full text-right p-3 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 flex items-center justify-between gap-2 transition">
+              <div><div class="text-[11px] text-slate-500 tabular-nums">${esc(r.date)} · ${esc(isH ? 'בית' : 'חוץ')}</div><div class="font-bold text-sm text-slate-900">מול ${esc(opp)}</div></div>
+              <div class="flex items-center gap-2 shrink-0">${getMatchVideoUrl(r) ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">▶</span>' : ''}<span class="tabular-nums font-black text-sm ${esc(win ? 'text-emerald-700' : 'text-rose-700')}">${esc(us)}-${esc(op)}</span><span class="text-xs font-extrabold text-[#0038b8]">‹</span></div>
             </button>`;
           }).join('')}
         </div>
         <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2.5">
-          <h3 class="font-black text-sm text-slate-900">משחקים קרובים (${teamUpcoming.length})</h3>
+          <h3 class="font-black text-sm text-slate-900">משחקים קרובים (${esc(teamUpcoming.length)})</h3>
           ${teamUpcoming.map(u => {
             const isH = u.home === t.name, opp = isH ? u.away : u.home;
             return `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
-              <div><div class="font-bold text-sm text-slate-900">מול ${opp}</div><div class="text-slate-500 mt-0.5">${u.venue}</div></div>
-              <div class="text-left shrink-0"><div class="font-black text-[#0038b8] tabular-nums">${u.date}</div><div class="text-slate-500 tabular-nums">${u.time} · ${isH ? 'בית' : 'חוץ'}</div></div>
+              <div><div class="font-bold text-sm text-slate-900">מול ${esc(opp)}</div><div class="text-slate-500 mt-0.5">${esc(u.venue)}</div></div>
+              <div class="text-left shrink-0"><div class="font-black text-[#0038b8] tabular-nums">${esc(u.date)}</div><div class="text-slate-500 tabular-nums">${esc(u.time)} · ${esc(isH ? 'בית' : 'חוץ')}</div></div>
             </div>`;
           }).join('')}
         </div>
@@ -5261,9 +5294,9 @@
         });
         if (!hits.length) { gDrop.innerHTML = `<div class="p-3 text-xs text-slate-500">לא נמצאה קבוצה</div>`; gDrop.classList.remove('hidden'); return; }
         gDrop.innerHTML = hits.slice(0, 6).map(h => `
-          <button data-gs-team="${h.name}" data-gs-lid="${h.lid}" class="w-full text-right px-3.5 py-2.5 hover:bg-blue-50 flex items-center justify-between text-xs border-b border-slate-100 last:border-0">
-            <span class="font-bold text-slate-900">${h.name}</span>
-            <span class="text-[10px] font-bold text-[#0038b8]">${h.lName}</span>
+          <button data-gs-team="${esc(h.name)}" data-gs-lid="${esc(h.lid)}" class="w-full text-right px-3.5 py-2.5 hover:bg-blue-50 flex items-center justify-between text-xs border-b border-slate-100 last:border-0">
+            <span class="font-bold text-slate-900">${esc(h.name)}</span>
+            <span class="text-[10px] font-bold text-[#0038b8]">${esc(h.lName)}</span>
           </button>
         `).join('');
         gDrop.classList.remove('hidden');
@@ -5295,7 +5328,7 @@
             body: JSON.stringify({ code })
           });
           if (!authRes.ok) {
-            err.textContent = 'קוד ניהול שגוי';
+            err.textContent = await adminAuthError(authRes);
             err.classList.remove('hidden');
             return;
           }
@@ -5307,11 +5340,12 @@
           return;
         }
       }
-      if (url && !/^https?:\/\//i.test(url)) { err.textContent = 'יש להזין כתובת תקינה המתחילה ב-https://'; err.classList.remove('hidden'); return; }
-      if (url) state.customVideos[state.editingVideoMatchKey] = url;
+      const normUrl = url ? safeUrl(url) : '';
+      if (url && !/^https:\/\//i.test(normUrl)) { err.textContent = 'יש להזין כתובת תקינה המתחילה ב-https://'; err.classList.remove('hidden'); return; }
+      if (url) state.customVideos[state.editingVideoMatchKey] = normUrl;
       else delete state.customVideos[state.editingVideoMatchKey];
       try { localStorage.setItem('wheelchair_portal_videos_v1', JSON.stringify(state.customVideos)); } catch (e) {}
-      pushCentralPortalItem('video', state.editingVideoMatchKey, url || null);
+      pushCentralPortalItem('video', state.editingVideoMatchKey, normUrl || null);
       document.getElementById('videoLinkModal').classList.add('hidden');
       renderTicker();
       renderAll();
@@ -5376,7 +5410,8 @@
       function hydrateFromApi(fresh = false) {
         const btn = document.getElementById('refreshLiveSyncBtn');
         if (btn && fresh) { btn.disabled = true; btn.textContent = 'מרענן... ⏳'; }
-        return fetch(fresh ? '/api/leagues?fresh=1&t=' + Date.now() : '/api/leagues')
+        // רענון "טרי" מול המקורות זמין למנהל בלבד; לגולש הכפתור טוען מחדש את הנתון המאוחסן.
+        return fetch(fresh && state.isAdmin ? '/api/leagues?fresh=1&t=' + Date.now() : '/api/leagues')
         .then(r => r.ok ? r.json() : null)
         .then(payload => {
           if (!payload) {
@@ -5558,7 +5593,7 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ code: code.trim() })
           });
-          if (!res.ok) { alert('קוד ניהול שגוי'); return; }
+          if (!res.ok) { alert(await adminAuthError(res)); return; }
           state.isAdmin = true;
           updateAdminUiBadge();
           renderAll();

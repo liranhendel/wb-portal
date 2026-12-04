@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import videosData from "@/data/videos.json";
 import rostersData from "@/data/rosters.json";
+import { isAdminRequest } from "@/lib/adminAuth";
 import {
   fetchLogligStandings,
   fetchLogligGames,
@@ -15,11 +16,25 @@ import {
   type RosterPlayer
 } from "@/lib/syncSources";
 
-export const revalidate = 300; // Daily full sync (24h ISR + Vercel Cron)
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+// הגשה מה-CDN: 5 דקות טריות, ועוד עד 10 דקות הגשה של נתון ישן בזמן שהוא מתרענן ברקע.
+const PUBLIC_CACHE = "public, s-maxage=300, stale-while-revalidate=600";
 
 export async function GET(req: NextRequest) {
-  const fresh = req.nextUrl.searchParams.get("fresh") === "1";
-  const debug = req.nextUrl.searchParams.get("debug") === "1";
+  const admin = isAdminRequest(req);
+
+  // פרמטרים כמו fresh/debug מיועדים למנהל בלבד. גולש שמוסיף כל פרמטר מופנה לכתובת הנקייה,
+  // כדי שאי אפשר יהיה לעקוף את ה-CDN בכתובת ייחודית בכל בקשה ולהפעיל את כל הסריקות מחדש.
+  if (!admin && req.nextUrl.search) {
+    const clean = req.nextUrl.clone();
+    clean.search = "";
+    return NextResponse.redirect(clean, { status: 307, headers: { "Cache-Control": "no-store" } });
+  }
+
+  const fresh = admin && req.nextUrl.searchParams.get("fresh") === "1";
+  const debug = admin && req.nextUrl.searchParams.get("debug") === "1";
   const nowStr = new Date().toLocaleDateString("he-IL");
 
   const [
@@ -113,7 +128,10 @@ export async function GET(req: NextRequest) {
   let debugSample: unknown = undefined;
   if (debug) {
     try {
-      const r = await fetch("https://www.loglig.com:2053/LeagueTable/Schedules/15751?seasonId=1795&union=31", { cache: "no-store" });
+      const r = await fetch("https://www.loglig.com:2053/LeagueTable/Schedules/15751?seasonId=1795&union=31", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(12000)
+      });
       const html = await r.text();
       const rows = html.match(/<tr[\s\S]*?<\/tr>/gi) || [];
       debugSample = { status: r.status, totalTr: rows.length, sampleTr: rows.slice(0, 4) };
@@ -122,16 +140,19 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({
-    syncedAt: new Date().toISOString(),
-    schedule: "daily (06:00 UTC)",
-    autoVideosDiscovered: discoveredVideos.length,
-    leagues,
-    videos,
-    videosByMatchKey,
-    teamLogos,
-    teamRosters,
-    discoveredFeed: discoveredVideos.slice(0, 200),
-    ...(debug ? { debugSample } : {})
-  });
+  return NextResponse.json(
+    {
+      syncedAt: new Date().toISOString(),
+      schedule: "daily (06:00 UTC)",
+      autoVideosDiscovered: discoveredVideos.length,
+      leagues,
+      videos,
+      videosByMatchKey,
+      teamLogos,
+      teamRosters,
+      discoveredFeed: discoveredVideos.slice(0, 200),
+      ...(debug ? { debugSample } : {})
+    },
+    { headers: { "Cache-Control": fresh || debug ? "no-store" : PUBLIC_CACHE } }
+  );
 }
