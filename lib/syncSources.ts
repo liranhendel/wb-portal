@@ -402,69 +402,76 @@ export async function fetchLogligGames(leagueId: string, fresh = false): Promise
       const $ = cheerio.load(await res.text());
       const results: GameResult[] = [];
       const upcoming: UpcomingGame[] = [];
+      let currentRound = 1;
 
       $("table tr").each((_, tr) => {
+        const rowText = $(tr).text().replace(/\s+/g, " ").trim();
+        const roundHeader = rowText.match(/^מחזור\s*(\d+)$/);
+        if (roundHeader) {
+          currentRound = parseInt(roundHeader[1], 10);
+          return;
+        }
+
         const cells = $(tr).find("td").map((__, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
         if (cells.length < 4) return;
-        const roundMatch = (cells[0] || "").match(/\d+/);
-        const round = roundMatch ? parseInt(roundMatch[0], 10) : 1;
+
         const dateIdx = cells.findIndex(c => /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(c));
-        const timeIdx = cells.findIndex(c => /^\d{1,2}:\d{2}$/.test(c));
-        const dateMatch = cells.join(" ").match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
-        const timeMatch = cells.join(" ").match(/(\d{1,2}:\d{2})/);
+        if (dateIdx < 0) return;
+
+        const dateMatch = cells[dateIdx].match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
+        const timeMatch = (cells[dateIdx] + " " + (cells[dateIdx + 1] || "")).match(/(\d{1,2}:\d{2})/);
         const date = dateMatch
           ? `${dateMatch[1].padStart(2, "0")}/${dateMatch[2].padStart(2, "0")}/${dateMatch[3].length === 2 ? "20" + dateMatch[3] : dateMatch[3]}`
           : "";
         const time = timeMatch ? timeMatch[1] : "19:30";
         if (!date) return;
 
-        const scoreIdx = cells.findIndex((c, idx) =>
-          idx >= 1 &&
-          idx < cells.length - 1 &&
-          idx !== dateIdx &&
-          idx !== timeIdx &&
-          /(\d{1,3})\s*[-–:]\s*(\d{1,3})/.test(c)
-        );
-        if (scoreIdx >= 1 && scoreIdx < cells.length - 1) {
-          const sm = cells[scoreIdx].match(/(\d{1,3})\s*[-–:]\s*(\d{1,3})/);
-          const hs = sm ? parseInt(sm[1], 10) : NaN;
-          const as = sm ? parseInt(sm[2], 10) : NaN;
-          const rawHome = cells.slice(0, scoreIdx).reverse().find(x => /[\u0590-\u05ffA-Za-z]/.test(x) && !/\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(x)) || "";
-          const rawAway = cells.slice(scoreIdx + 1).find(x => /[\u0590-\u05ffA-Za-z]/.test(x)) || "";
-          const home = normalizeIlTeam(rawHome);
-          const away = normalizeIlTeam(rawAway);
-          const venue = cells[cells.length - 1] || "";
-          if (home && away && !Number.isNaN(hs) && !Number.isNaN(as)) {
-            results.push({
-              id: slugId(`il${leagueId}`, home, away, date),
-              round,
-              date,
-              time,
-              home,
-              away,
-              homeScore: hs,
-              awayScore: as,
-              venue,
-              source: `Loglig · מחזור ${round}`,
-              qHome: null,
-              qAway: null
-            });
-          }
+        const statusText = cells[0] || "";
+        const isFinished = /נגמר|סיום|טכני/.test(statusText);
+        const venueLink = $(tr).find('a[href*="AuditoriumSchedules"]').text().replace(/\s+/g, " ").trim();
+        const venue = venueLink || (dateIdx >= 2 ? cells[1] : "") || "";
+
+        // All team names & score cells in Loglig Schedules appear AFTER the date/time column
+        const afterDate = cells.slice(dateIdx + 1).filter(x => x.length > 0 && !/^\d{1,2}:\d{2}$/.test(x));
+        const teamNames = afterDate.filter(x => /[\u0590-\u05ffA-Za-z]{2,}/.test(x) && !/^(vs|נגד|נגמר|טכני)$/i.test(x));
+        if (teamNames.length < 2) return;
+
+        const home = normalizeIlTeam(teamNames[0]);
+        const away = normalizeIlTeam(teamNames[teamNames.length - 1]);
+        if (!home || !away || home === away) return;
+
+        let hs = NaN;
+        let as = NaN;
+        const combinedScore = afterDate.find(x => /^(\d{1,3})\s*[-–:]\s*(\d{1,3})$/.test(x));
+        if (combinedScore) {
+          const sm = combinedScore.match(/^(\d{1,3})\s*[-–:]\s*(\d{1,3})$/);
+          if (sm) { hs = parseInt(sm[1], 10); as = parseInt(sm[2], 10); }
         } else {
-          const textCells = cells.filter((x, idx) =>
-            idx !== dateIdx &&
-            idx !== timeIdx &&
-            idx !== 0 &&
-            idx < cells.length - 1 &&
-            /[\u0590-\u05ffA-Za-z]/.test(x) &&
-            !/^vs$/i.test(x)
-          );
-          const home = normalizeIlTeam(textCells[0] || cells[2] || "");
-          const away = normalizeIlTeam(textCells[1] || cells[4] || cells[3] || "");
-          const venue = cells[cells.length - 1] || "";
-          if (home && away && home !== away) {
-            upcoming.push({ round, date, time, home, away, venue });
+          const nums = afterDate.filter(x => /^\d{1,3}$/.test(x)).map(x => parseInt(x, 10));
+          if (nums.length >= 2) {
+            hs = nums[0];
+            as = nums[1];
           }
+        }
+
+        const hasValidScore = !Number.isNaN(hs) && !Number.isNaN(as) && (isFinished || hs > 0 || as > 0);
+        if (hasValidScore) {
+          results.push({
+            id: slugId(`il${leagueId}`, home, away, date),
+            round: currentRound,
+            date,
+            time,
+            home,
+            away,
+            homeScore: hs,
+            awayScore: as,
+            venue,
+            source: `Loglig · מחזור ${currentRound}`,
+            qHome: null,
+            qAway: null
+          });
+        } else {
+          upcoming.push({ round: currentRound, date, time, home, away, venue });
         }
       });
 
