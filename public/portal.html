@@ -3945,30 +3945,60 @@
   ]
 };
     let LIVE_TEAM_ROSTERS = {};
+    let CENTRAL_SCORESHEETS = {};
+    let CENTRAL_ROSTERS = {};
+    let CENTRAL_STORE_CONFIGURED = null;
+
+    function pushCentralPortalItem(kind, key, value) {
+      if (!state.isAdmin || !key) return;
+      fetch('/api/portal-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind, key, value })
+      })
+        .then(r => r.ok ? r.json() : null)
+        .then(res => {
+          if (res && typeof res.configured === 'boolean') {
+            CENTRAL_STORE_CONFIGURED = res.configured;
+            updateAdminUiBadge();
+          }
+        })
+        .catch(() => {});
+    }
 
     function loadSavedScoresheets() {
-      try { return JSON.parse(localStorage.getItem(SCORESHEET_STORAGE_KEY) || '{}'); } catch { return {}; }
+      let local = {};
+      try { local = JSON.parse(localStorage.getItem(SCORESHEET_STORAGE_KEY) || '{}'); } catch {}
+      return { ...local, ...CENTRAL_SCORESHEETS };
     }
     function saveDecodedScoresheet(matchKey, data) {
+      if (data) CENTRAL_SCORESHEETS[matchKey] = data;
+      else delete CENTRAL_SCORESHEETS[matchKey];
       try {
-        const all = loadSavedScoresheets();
-        if (data) all[matchKey] = data;
-        else delete all[matchKey];
-        localStorage.setItem(SCORESHEET_STORAGE_KEY, JSON.stringify(all));
+        const local = JSON.parse(localStorage.getItem(SCORESHEET_STORAGE_KEY) || '{}');
+        if (data) local[matchKey] = data;
+        else delete local[matchKey];
+        localStorage.setItem(SCORESHEET_STORAGE_KEY, JSON.stringify(local));
       } catch {}
+      pushCentralPortalItem('scoresheet', matchKey, data || null);
     }
 
     function loadSavedRosters() {
-      try { return JSON.parse(localStorage.getItem(ROSTERS_STORAGE_KEY) || '{}'); } catch { return {}; }
+      let local = {};
+      try { local = JSON.parse(localStorage.getItem(ROSTERS_STORAGE_KEY) || '{}'); } catch {}
+      return { ...local, ...CENTRAL_ROSTERS };
     }
     function saveTeamRoster(teamName, players) {
       if (!teamName || !Array.isArray(players)) return;
+      const existing = loadSavedRosters()[teamName] || [];
+      const merged = mergeRosterLists(existing, players);
+      CENTRAL_ROSTERS[teamName] = merged;
       try {
-        const all = loadSavedRosters();
-        const merged = mergeRosterLists(all[teamName] || [], players);
-        all[teamName] = merged;
-        localStorage.setItem(ROSTERS_STORAGE_KEY, JSON.stringify(all));
+        const local = JSON.parse(localStorage.getItem(ROSTERS_STORAGE_KEY) || '{}');
+        local[teamName] = merged;
+        localStorage.setItem(ROSTERS_STORAGE_KEY, JSON.stringify(local));
       } catch {}
+      pushCentralPortalItem('roster', teamName, merged);
     }
     function normPlayerName(s) {
       return String(s || '').replace(/["״׳']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -4240,7 +4270,8 @@
     function updateAdminUiBadge() {
       const btn = document.getElementById('footerAdminBtn');
       if (btn) {
-        btn.textContent = state.isAdmin ? '🔓 מצב מנהל פעיל · התנתק' : '🔐 כניסת מנהל';
+        const storeNote = (state.isAdmin && CENTRAL_STORE_CONFIGURED === false) ? ' (מקומי בלבד · חבר Upstash Redis)' : '';
+        btn.textContent = state.isAdmin ? `🔓 מצב מנהל פעיל${storeNote} · התנתק` : '🔐 כניסת מנהל';
         btn.className = state.isAdmin
           ? 'text-[11px] font-bold text-emerald-700 hover:text-rose-600 transition cursor-pointer'
           : 'text-[11px] font-bold text-slate-400 hover:text-[#0038b8] transition cursor-pointer';
@@ -5245,6 +5276,7 @@
       if (url) state.customVideos[state.editingVideoMatchKey] = url;
       else delete state.customVideos[state.editingVideoMatchKey];
       try { localStorage.setItem('wheelchair_portal_videos_v1', JSON.stringify(state.customVideos)); } catch (e) {}
+      pushCentralPortalItem('video', state.editingVideoMatchKey, url || null);
       document.getElementById('videoLinkModal').classList.add('hidden');
       renderTicker();
       renderAll();
@@ -5434,6 +5466,28 @@
       document.getElementById('refreshLiveSyncBtn')?.addEventListener('click', () => hydrateFromApi(true));
 
       // Check server-side admin session & wire footer login/logout button
+      // Hydrate central scoresheets, videos & rosters for all visitors
+      fetch('/api/portal-data')
+        .then(r => r.ok ? r.json() : null)
+        .then(pd => {
+          if (!pd) return;
+          if (typeof pd.configured === 'boolean') CENTRAL_STORE_CONFIGURED = pd.configured;
+          if (pd.scoresheets && typeof pd.scoresheets === 'object') {
+            CENTRAL_SCORESHEETS = pd.scoresheets;
+          }
+          if (pd.rosters && typeof pd.rosters === 'object') {
+            CENTRAL_ROSTERS = pd.rosters;
+          }
+          if (pd.videos && typeof pd.videos === 'object') {
+            state.customVideos = { ...state.customVideos, ...pd.videos };
+          }
+          updateAdminUiBadge();
+          renderTicker();
+          renderAll();
+          if (state.activeMatchId) openMatchCenter(state.activeMatchId, state.activeMatchLeagueId);
+        })
+        .catch(() => {});
+
       fetch('/api/admin-auth')
         .then(r => r.ok ? r.json() : null)
         .then(d => {
