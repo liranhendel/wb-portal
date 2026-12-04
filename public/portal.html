@@ -3949,6 +3949,41 @@
     let CENTRAL_ROSTERS = {};
     let CENTRAL_STORE_CONFIGURED = null;
 
+    let CENTRAL_VIDEOS = {};
+    let _didSyncLocalToCentral = false;
+    function syncLocalToCentralIfAdmin() {
+      if (!state.isAdmin || CENTRAL_STORE_CONFIGURED !== true || _didSyncLocalToCentral) return;
+      _didSyncLocalToCentral = true;
+      try {
+        const localSheets = JSON.parse(localStorage.getItem(SCORESHEET_STORAGE_KEY) || '{}');
+        Object.entries(localSheets).forEach(([k, v]) => {
+          if (v && !CENTRAL_SCORESHEETS[k]) {
+            CENTRAL_SCORESHEETS[k] = v;
+            pushCentralPortalItem('scoresheet', k, v);
+          }
+        });
+      } catch {}
+      try {
+        const localRosters = JSON.parse(localStorage.getItem(ROSTERS_STORAGE_KEY) || '{}');
+        Object.entries(localRosters).forEach(([k, v]) => {
+          if (Array.isArray(v) && v.length && !CENTRAL_ROSTERS[k]) {
+            CENTRAL_ROSTERS[k] = v;
+            pushCentralPortalItem('roster', k, v);
+          }
+        });
+      } catch {}
+      try {
+        const localVids = JSON.parse(localStorage.getItem('wheelchair_portal_videos_v1') || '{}');
+        Object.entries(localVids).forEach(([k, v]) => {
+          if (v && !CENTRAL_VIDEOS[k]) {
+            CENTRAL_VIDEOS[k] = v;
+            pushCentralPortalItem('video', k, v);
+          }
+        });
+      } catch {}
+    }
+
+
     function pushCentralPortalItem(kind, key, value) {
       if (!state.isAdmin || !key) return;
       fetch('/api/portal-data', {
@@ -4454,7 +4489,7 @@
         ? `סגל מוכר לפענוח מדויק: ${g.home} (${homeRoster.length} שחקנים) · ${g.away} (${awayRoster.length} שחקנים)`
         : 'מחלץ אוטומטית קלעים, נקודות, עבירות, תוצאות רבעים, סיווג, מאמנים ושופטים';
 
-      const uploadCardHtml = `
+      let uploadCardHtml = `
         <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 text-slate-900 font-black text-sm">
@@ -4525,7 +4560,7 @@
             <div class="flex flex-wrap gap-3 text-[11px] text-slate-600 font-semibold">
               ${refs ? `<span>🏁 שופטים: <b class="text-slate-900">${refs}</b></span>` : ''}
               ${saved.venue ? `<span>📍 אולם: <b class="text-slate-900">${saved.venue}</b></span>` : ''}
-              <span class="text-[#0038b8]">💡 ניתן ללחוץ על ✏️ בכל שורה לתיקון מהיר ולשמירה בסגל הקבוצה</span>
+              ${state.isAdmin ? `<span class="text-[#0038b8]">💡 ניתן ללחוץ על ✏️ בכל שורה לתיקון מהיר ולשמירה בסגל הקבוצה</span>` : ''}
             </div>
             ${validationBanner}
             ${saved.confidenceNote ? `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ הערת פענוח: ${saved.confidenceNote}</div>` : ''}
@@ -5479,8 +5514,10 @@
             CENTRAL_ROSTERS = pd.rosters;
           }
           if (pd.videos && typeof pd.videos === 'object') {
+            CENTRAL_VIDEOS = pd.videos;
             state.customVideos = { ...state.customVideos, ...pd.videos };
           }
+          syncLocalToCentralIfAdmin();
           updateAdminUiBadge();
           renderTicker();
           renderAll();
@@ -5494,6 +5531,7 @@
           if (d && typeof d.isAdmin === 'boolean') {
             state.isAdmin = d.isAdmin;
             updateAdminUiBadge();
+            syncLocalToCentralIfAdmin();
             renderAll();
           }
         })
