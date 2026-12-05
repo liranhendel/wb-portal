@@ -62,8 +62,24 @@ export interface DiscoveredVideo {
 
 const DAILY_REVALIDATE = 86400; // 24 hours
 const LOGLIG_REVALIDATE = 300; // 5 minutes for live Israeli results & standings
-/** סריקת קישורי שידור (יוטיוב ולוח המשחקים של FIPIC) מתעדכנת כל 5 דקות, כדי שקישור חדש יופיע בלי להמתין יום. */
-const VIDEO_REVALIDATE = 300;
+/**
+ * חלון המשחקים באירופה: שישי עד ראשון, 08:00 עד 22:00 UTC (בישראל בערך 10:00 עד חצות).
+ * רוב משחקי הליגות בספרד, באיטליה ובגרמניה מתקיימים בשבת ובימים שסביבה.
+ */
+export function isEuropeanGameWindow(now: Date = new Date()): boolean {
+  const day = now.getUTCDay(); // 0 = ראשון, 5 = שישי, 6 = שבת
+  const hour = now.getUTCHours();
+  return (day === 5 || day === 6 || day === 0) && hour >= 8 && hour < 22;
+}
+
+/**
+ * מדיניות המטמון של סריקת קישורי שידור (יוטיוב ולוח המשחקים של FIPIC).
+ * בחלון המשחקים כל רענון של ה-CDN סורק מחדש בפועל (בלי מטמון נתונים, שהיה מגיש נתון ישן לגולש הראשון),
+ * ובשאר השבוע הסריקה מתעדכנת פעם בחצי שעה, כדי לא להציף את יוטיוב.
+ */
+function videoScanCache(now: Date = new Date()): { cache: "no-store" } | { next: { revalidate: number } } {
+  return isEuropeanGameWindow(now) ? { cache: "no-store" } : { next: { revalidate: 1800 } };
+}
 const FETCH_HEADERS = {
   "User-Agent": "Mozilla/5.0 (compatible; WheelchairHoopsPortal/2.1; +https://vercel.app)",
   "Accept-Language": "he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7"
@@ -250,7 +266,7 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
   if (ch.handle) {
     try {
       const res = await fetchT(`https://www.youtube.com/${ch.handle}/streams`, {
-        next: { revalidate: VIDEO_REVALIDATE },
+        ...videoScanCache(),
         headers: {
           ...FETCH_HEADERS,
           Cookie: "SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg"
@@ -287,7 +303,7 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
   if (channelId) {
     try {
       const rssRes = await fetchT(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, {
-        next: { revalidate: VIDEO_REVALIDATE },
+        ...videoScanCache(),
         headers: FETCH_HEADERS
       });
       if (rssRes.ok) {
@@ -328,7 +344,7 @@ async function fetchFipicRisultatiVideos(): Promise<DiscoveredVideo[]> {
   const found: DiscoveredVideo[] = [];
   const seen = new Set<string>();
   const responses = await Promise.allSettled(
-    pages.map(u => fetchT(u, { next: { revalidate: VIDEO_REVALIDATE }, headers: FETCH_HEADERS }))
+    pages.map(u => fetchT(u, { ...videoScanCache(), headers: FETCH_HEADERS }))
   );
   for (const r of responses) {
     if (r.status !== "fulfilled" || !r.value.ok) continue;
@@ -719,7 +735,7 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati", {
-        next: { revalidate: VIDEO_REVALIDATE },
+        ...videoScanCache(),
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=10", {
@@ -739,7 +755,7 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/calendario-serie-a", {
-        next: { revalidate: VIDEO_REVALIDATE },
+        ...videoScanCache(),
         headers: FETCH_HEADERS
       })
     ]);
