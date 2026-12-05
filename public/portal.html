@@ -524,7 +524,9 @@
     // כתובת http/https בלבד (כתובת יחסית הופכת למוחלטת). javascript:, data: וכו' מוחלפים במחרוזת ריקה.
     function safeUrl(u) {
       try {
-        const x = new URL(String(u ?? '').trim(), location.href);
+        const t = String(u ?? '').trim();
+        if (!t) return '';   // new URL('', base) מחזיר את הבסיס, כלומר את כתובת האתר עצמו
+        const x = new URL(t, location.href);
         return (x.protocol === 'https:' || x.protocol === 'http:') ? x.href : '';
       } catch (e) { return ''; }
     }
@@ -5323,7 +5325,8 @@
       return groups;
     }
     function todayRowHtml(lg, m) {
-      const url = safeUrl(getMatchVideoUrl(m));
+      const rawUrl = getMatchVideoUrl(m);
+      const url = rawUrl ? safeUrl(rawUrl) : '';
       const tz = LEAGUE_TZ[lg.country];
       const il = tz ? localToIsraelTime(m.date, m.time, tz) : '';
       const hWin = m.ended && Number(m.homeScore) > Number(m.awayScore);
