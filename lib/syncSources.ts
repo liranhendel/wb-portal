@@ -202,8 +202,8 @@ const TEAM_TOKENS: Record<string, string[]> = {
   "crich pdm treviso": ["treviso", "trevso", "pdm"],
   "deco amicacci abruzzo": ["amicacci", "giulianova"],
   "padova millennium basket": ["padova", "millennium"],
-  "menarini volpi rosse": ["volpi rosse", "firenze", "vr firenze"],
-  "vumbaca mobility solutions rc": ["vumbaca", "reggio"],
+  "menarini volpi rosse": ["volpi rosse", "volpi", "menarini", "firenze", "vr firenze"],
+  "vumbaca mobility solutions rc": ["vumbaca", "reggio", "calabria"],
   "special bergamo sport montello": ["bergamo", "montello", "sbs"]
 };
 
