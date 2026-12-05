@@ -5515,14 +5515,86 @@
               const a = ALIASES[norm(team)];
               return a ? a.some(x => nt.includes(x)) : false;
             };
+            // שורת FIPIC של משחק שטרם שוחק מסומנת "- : -" (ובדרך כלל DIRETTA TV); זה קישור למשחק קרוב ולא שידור חוזר.
+            const isPendingRow = t => /(^|\s)-\s:\s-(\s|$)/.test(String(t || ''));
             Object.values(LEAGUES).forEach(lg => {
               (lg.results || []).forEach(g => {
                 if (g.videoUrl) return;
                 const hit = payload.discoveredFeed.find(v => {
+                  if (isPendingRow(v.title)) return false;
                   const nt = norm(v.title);
                   return hasTeam(g.home, nt) && hasTeam(g.away, nt);
                 });
                 if (hit && hit.url) g.videoUrl = hit.url;
+              });
+            });
+
+            // משחקים קרובים בליגות אירופה: מחברים קישור שידור מהפיד גם כשהמשחק מגיע מהנתונים המובנים בדף.
+            // הכללים זהים לשרת: שתי קבוצות נפגשות פעמיים בעונה, ולכן לא מדביקים שידור חוזר של המפגש הקודם.
+            const DAY_MS = 86400000;
+            const nowD = new Date();
+            const todayUtc = Date.UTC(nowD.getUTCFullYear(), nowD.getUTCMonth(), nowD.getUTCDate());
+            const dayOf = d => {
+              const m = /^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$/.exec(String(d || ''));
+              return m ? Date.UTC(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
+            };
+            const dateRel = (title, gameDate) => {
+              const g = /^(\d{1,2})[/.](\d{1,2})[/.]\d{2,4}$/.exec(String(gameDate || ''));
+              if (!g) return 'none';
+              let seen = false;
+              const re = /(?<!\d)(\d{1,2})[/.](\d{1,2})(?:[/.]\d{2,4})?(?!\d)/g;
+              let m;
+              while ((m = re.exec(String(title || ''))) !== null) {
+                const d = Number(m[1]), mo = Number(m[2]);
+                if (d < 1 || d > 31 || mo < 1 || mo > 12) continue;
+                seen = true;
+                if (d === Number(g[1]) && mo === Number(g[2])) return 'match';
+              }
+              return seen ? 'other' : 'none';
+            };
+            const isReplayTitle = t => /RIVEDI/i.test(String(t || '')) || /(^|\s)\d{1,3}\s:\s\d{1,3}(\s|$)/.test(String(t || ''));
+            const takenUrls = new Set();
+            Object.values(LEAGUES).forEach(lg => (lg.results || []).forEach(g => { if (g.videoUrl) takenUrls.add(g.videoUrl); }));
+            ['ES_SL', 'IT_SA', 'DE_RBBL1'].forEach(id => {
+              const lg = LEAGUES[id];
+              if (!lg) return;
+              const pairKey = (a, b) => [norm(a), norm(b)].sort().join('|');
+              const played = new Set((lg.results || []).map(r => pairKey(r.home, r.away)));
+              (lg.upcoming || []).forEach(g => {
+                if (g.videoUrl) { takenUrls.add(g.videoUrl); return; }
+                const gd = dayOf(g.date);
+                if (gd === null) return;
+                const ahead = (gd - todayUtc) / DAY_MS;
+                let best = null;
+                for (const v of payload.discoveredFeed) {
+                  if (!v || !v.url || takenUrls.has(v.url) || isReplayTitle(v.title)) continue;
+                  const nt = norm(v.title);
+                  if (!hasTeam(g.home, nt) || !hasTeam(g.away, nt)) continue;
+                  const rel = dateRel(v.title, g.date);
+                  if (rel === 'other') continue;
+                  let score = 0;
+                  if (isPendingRow(v.title)) {
+                    // שורת FIPIC של משחק שעוד לא שוחק: הקבוצות, ובדרך כלל גם שעת המשחק, מופיעות בה
+                    if (ahead < -1 || ahead > 3) continue;
+                    const tm = /(^|\s)(\d{1,2}:\d{2})(\s|$)/.exec(String(v.title));
+                    if (tm && g.time && tm[2].padStart(5, '0') !== String(g.time).padStart(5, '0')) continue;
+                    score = 2000;
+                  } else if (rel === 'match') {
+                    if (ahead > 30 || ahead < -2) continue;
+                    score = 1000;
+                  } else {
+                    if (ahead < -2 || ahead > 3) continue;
+                    if (v.publishedAt) {
+                      const pub = Date.parse(v.publishedAt);
+                      if (Number.isNaN(pub) || pub < gd - 7 * DAY_MS || pub > gd + DAY_MS) continue;
+                      score = pub / DAY_MS;
+                    } else if (played.has(pairKey(g.home, g.away))) {
+                      continue;
+                    }
+                  }
+                  if (!best || score > best.score) best = { url: v.url, score };
+                }
+                if (best) { g.videoUrl = best.url; takenUrls.add(best.url); }
               });
             });
           }
