@@ -118,7 +118,14 @@ export const AUTO_VIDEO_CHANNELS: { label: string; handle?: string; channelId?: 
   // Germany RBBL1
   { label: "Hannover United (RBBL1)", handle: "@hannover_united", channelId: "UCfSrRnB0mlA-dAiTwThLL0Q" },
   { label: "RBC Köln 99ers (RBBL1)", handle: "@koeln99ersde", channelId: "UClJxFYTNrZbhRdMg5dSTYRg" },
-  { label: "RSV Lahn-Dill (RBBL1)", handle: "@rsv-lahndill" },
+  { label: "RSV Lahn-Dill (RBBL1)", handle: "@rsv-lahndill", channelId: "UC17uQ0JCajNsGm1LXdW-oUg" },
+  // קבוצות הבית משדרות את משחקיהן בערוץ שלהן (למשל Trier–Hannover שודר בערוץ של Trier, לא של Hannover)
+  { label: "Doneck Dolphins Trier (RBBL1)", handle: "@doneckdolphinstrier", channelId: "UC7J0QJoCnggyYW0dSMPaGtA" },
+  { label: "Spinto Münsterland (RBBL1)", handle: "@bbcmuensterland", channelId: "UCDOafCHyDih5OqUc_QmWgxw" },
+  { label: "RBB München Iguanas (RBBL1)", handle: "@RBBMuenchenIguanas", channelId: "UChEjcxoYNww-AEeT3c1HrLQ" },
+  { label: "Rhine River Rhinos (RBBL1)", handle: "@rhineriverrhinos-et7ff", channelId: "UCWcf0QofoZ4jKEt3XOus2Wg" },
+  { label: "RB Zwickau Live (RBBL1)", handle: "@RBZwickaueVLive", channelId: "UCOiXuRhK4zJLGi40EcLLC1w" },
+  { label: "RSB Thuringia Bulls (RBBL1)", handle: "@rsbthuringiabulls1314", channelId: "UCdxUxM_YX-HWM1uhvKA4gNg" },
   // Italy Serie A FIPIC (club broadcast channels)
   { label: "Briantea84 Cantù (Serie A)", handle: "@Briantea84It" },
   { label: "Deco Amicacci Abruzzo (Serie A)", handle: "@AmicacciAbruzzo" },
