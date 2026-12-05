@@ -35,7 +35,8 @@ export interface UpcomingGame {
   time: string;
   home: string;
   away: string;
-  venue: string;
+  venue: string;  /** קישור ישיר לשידור, אם כבר פורסם (רשמי מ-FIPIC או שידור שנמצא בערוץ יוטיוב מוכר). */
+  videoUrl?: string;
 }
 
 export interface RosterPlayer {
@@ -61,6 +62,24 @@ export interface DiscoveredVideo {
 
 const DAILY_REVALIDATE = 86400; // 24 hours
 const LOGLIG_REVALIDATE = 300; // 5 minutes for live Israeli results & standings
+/**
+ * חלון המשחקים באירופה: שישי עד ראשון, 08:00 עד 22:00 UTC (בישראל בערך 10:00 עד חצות).
+ * רוב משחקי הליגות בספרד, באיטליה ובגרמניה מתקיימים בשבת ובימים שסביבה.
+ */
+export function isEuropeanGameWindow(now: Date = new Date()): boolean {
+  const day = now.getUTCDay(); // 0 = ראשון, 5 = שישי, 6 = שבת
+  const hour = now.getUTCHours();
+  return (day === 5 || day === 6 || day === 0) && hour >= 8 && hour < 22;
+}
+
+/**
+ * מדיניות המטמון של סריקת קישורי שידור (יוטיוב ולוח המשחקים של FIPIC).
+ * בחלון המשחקים כל רענון של ה-CDN סורק מחדש בפועל (בלי מטמון נתונים, שהיה מגיש נתון ישן לגולש הראשון),
+ * ובשאר השבוע הסריקה מתעדכנת פעם בחצי שעה, כדי לא להציף את יוטיוב.
+ */
+function videoScanCache(now: Date = new Date()): { cache: "no-store" } | { next: { revalidate: number } } {
+  return isEuropeanGameWindow(now) ? { cache: "no-store" } : { next: { revalidate: 1800 } };
+}
 const FETCH_HEADERS = {
   "User-Agent": "Mozilla/5.0 (compatible; WheelchairHoopsPortal/2.1; +https://vercel.app)",
   "Accept-Language": "he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7"
@@ -240,13 +259,14 @@ function computeStandingsFromResults(
 async function fetchChannelVideos(ch: { label: string; handle?: string; channelId?: string }): Promise<DiscoveredVideo[]> {
   const found: DiscoveredVideo[] = [];
   const seenIds = new Set<string>();
+  const byId = new Map<string, DiscoveredVideo>();
   let channelId = ch.channelId;
 
   // 1. Fetch /streams HTML to discover recent live/VOD streams & resolve channelId if needed
   if (ch.handle) {
     try {
       const res = await fetchT(`https://www.youtube.com/${ch.handle}/streams`, {
-        next: { revalidate: DAILY_REVALIDATE },
+        ...videoScanCache(),
         headers: {
           ...FETCH_HEADERS,
           Cookie: "SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg"
@@ -268,7 +288,9 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
           const title = m[2].replace(/\\u0026/g, "&").replace(/\\"/g, '"');
           if (!seenIds.has(vid) && isFullMatchVideoTitle(title)) {
             seenIds.add(vid);
-            found.push({ title, url: `https://www.youtube.com/watch?v=${vid}`, source: ch.label });
+            const item: DiscoveredVideo = { title, url: `https://www.youtube.com/watch?v=${vid}`, source: ch.label };
+            byId.set(vid, item);
+            found.push(item);
           }
         }
       }
@@ -281,7 +303,7 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
   if (channelId) {
     try {
       const rssRes = await fetchT(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, {
-        next: { revalidate: DAILY_REVALIDATE },
+        ...videoScanCache(),
         headers: FETCH_HEADERS
       });
       if (rssRes.ok) {
@@ -291,6 +313,9 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
           const vid = $(el).find("yt\\:videoId, videoId").text().trim();
           const title = $(el).find("title").first().text().trim();
           const publishedAt = $(el).find("published").first().text().trim();
+          // סרטון שכבר נמצא בדף /streams מקבל כאן תאריך פרסום (הוא נחוץ כדי לא לחבר שידור ישן למשחק קרוב).
+          const known = byId.get(vid);
+          if (known && publishedAt && !known.publishedAt) known.publishedAt = publishedAt;
           if (vid && title && !seenIds.has(vid) && isFullMatchVideoTitle(title)) {
             seenIds.add(vid);
             found.push({ title, url: `https://www.youtube.com/watch?v=${vid}`, publishedAt, source: ch.label });
@@ -319,7 +344,7 @@ async function fetchFipicRisultatiVideos(): Promise<DiscoveredVideo[]> {
   const found: DiscoveredVideo[] = [];
   const seen = new Set<string>();
   const responses = await Promise.allSettled(
-    pages.map(u => fetchT(u, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS }))
+    pages.map(u => fetchT(u, { ...videoScanCache(), headers: FETCH_HEADERS }))
   );
   for (const r of responses) {
     if (r.status !== "fulfilled" || !r.value.ok) continue;
@@ -372,6 +397,107 @@ export function attachAutoVideosToResults(
     return g;
   });
   return { results: updated, matchedByKey };
+}
+
+const MS_DAY = 86_400_000;
+
+/** "21/11/2026" או "21.11.26" → תחילת היום ב-UTC. */
+function parseGameDay(d: string): number | null {
+  const m = (d || "").match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$/);
+  if (!m) return null;
+  const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  const t = Date.UTC(year, Number(m[2]) - 1, Number(m[1]));
+  return Number.isNaN(t) ? null : t;
+}
+
+/**
+ * האם בכותרת מופיע תאריך (21/11, 21.11.2026) ואם כן, האם הוא תאריך המשחק.
+ * מפרידים עם "/" או "." בלבד, כדי שתוצאה כמו 12-10 לא תיקרא כתאריך.
+ */
+function titleDateRelation(rawTitle: string, gameDate: string): "match" | "other" | "none" {
+  const g = (gameDate || "").match(/^(\d{1,2})[/.](\d{1,2})[/.]\d{2,4}$/);
+  if (!g) return "none";
+  const day = Number(g[1]);
+  const mon = Number(g[2]);
+  let seen = false;
+  const re = /(?<!\d)(\d{1,2})[/.](\d{1,2})(?:[/.]\d{2,4})?(?!\d)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(rawTitle)) !== null) {
+    const d = Number(m[1]);
+    const mo = Number(m[2]);
+    if (d < 1 || d > 31 || mo < 1 || mo > 12) continue;
+    seen = true;
+    if (d === day && mo === mon) return "match";
+  }
+  return seen ? "other" : "none";
+}
+
+/**
+ * מחבר קישור שידור למשחקים קרובים ברגע שהוא קיים (ליגות אירופה).
+ *
+ * שתי קבוצות משחקות זו מול זו פעמיים בעונה, ולכן התאמה לפי שמות הקבוצות בלבד עלולה להדביק
+ * שידור חוזר של המפגש הקודם למשחק הבא. הכללים כדי למנוע את זה:
+ *  - קישור שכבר מחובר למשחק שנגמר (taken) לא משמש שוב.
+ *  - תאריך בכותרת שאינו תאריך המשחק פוסל את הקישור; תאריך זהה מקבל קדימות.
+ *  - בלי תאריך בכותרת: המשחק חייב להיות בטווח של 2 ימים אחורה עד 3 ימים קדימה, ואם יש תאריך
+ *    פרסום, הוא חייב להיות בין 7 ימים לפני המשחק ליום אחריו. בלי תאריך פרסום, מקבלים רק זוג
+ *    קבוצות שעוד לא שיחק בליגה.
+ *  - קישור אחד משמש משחק אחד.
+ */
+export function attachAutoVideosToUpcoming(
+  upcoming: UpcomingGame[],
+  results: GameResult[],
+  discovered: DiscoveredVideo[],
+  taken: Set<string> = new Set(),
+  now: Date = new Date()
+): { upcoming: UpcomingGame[]; matchedByKey: Record<string, string> } {
+  const matchedByKey: Record<string, string> = {};
+  const used = new Set(taken);
+  const nowDay = Math.floor(now.getTime() / MS_DAY) * MS_DAY;
+  const pairKey = (a: string, b: string) => [a, b].sort().join("|");
+  const played = new Set(results.map(r => pairKey(r.home, r.away)));
+
+  const out = upcoming.map(g => {
+    if (g.videoUrl) {
+      used.add(g.videoUrl);
+      matchedByKey[`${g.home}|${g.away}|${g.date}`] = g.videoUrl;
+      return g;
+    }
+    const gameDay = parseGameDay(g.date);
+    if (gameDay === null) return g;
+
+    let best: { v: DiscoveredVideo; score: number } | null = null;
+    for (const v of discovered) {
+      if (used.has(v.url)) continue;
+      const normTitle = normalizeForMatch(v.title);
+      if (!teamMatchesTitle(g.home, normTitle) || !teamMatchesTitle(g.away, normTitle)) continue;
+
+      const rel = titleDateRelation(v.title, g.date);
+      if (rel === "other") continue;
+
+      let score = 0;
+      if (rel === "match") {
+        if (gameDay - nowDay > 30 * MS_DAY || nowDay - gameDay > 2 * MS_DAY) continue;
+        score = 1_000;
+      } else {
+        const daysAhead = (gameDay - nowDay) / MS_DAY;
+        if (daysAhead < -2 || daysAhead > 3) continue;
+        if (v.publishedAt) {
+          const pub = Date.parse(v.publishedAt);
+          if (Number.isNaN(pub) || pub < gameDay - 7 * MS_DAY || pub > gameDay + MS_DAY) continue;
+          score = pub / MS_DAY; // הפרסום החדש ביותר קודם
+        } else if (played.has(pairKey(g.home, g.away))) {
+          continue;
+        }
+      }
+      if (!best || score > best.score) best = { v, score };
+    }
+    if (!best) return g;
+    used.add(best.v.url);
+    matchedByKey[`${g.home}|${g.away}|${g.date}`] = best.v.url;
+    return { ...g, videoUrl: best.v.url };
+  });
+  return { upcoming: out, matchedByKey };
 }
 
 /* ===========================
@@ -609,7 +735,7 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati", {
-        next: { revalidate: DAILY_REVALIDATE },
+        ...videoScanCache(),
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=10", {
@@ -629,7 +755,7 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/calendario-serie-a", {
-        next: { revalidate: DAILY_REVALIDATE },
+        ...videoScanCache(),
         headers: FETCH_HEADERS
       })
     ]);
@@ -719,6 +845,8 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
         const away = cells[vsIdx + 1];
         const timeMatch = (cells[0] || "").match(/\d{2}:\d{2}/);
         const date = parseItalianDate(cells[0] || "") || curDate;
+        // קישור LIVE רשמי מהשורה בלוח המשחקים, ברגע ש-FIPIC מפרסמת אותו
+        const ytLink = safeYoutubeUrl($(el).find('a[href*="youtube.com"], a[href*="youtu.be"]').first().attr("href"));
         if (home && away && upcoming.length < 25) {
           upcoming.push({
             round: 6,
@@ -726,7 +854,8 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
             time: timeMatch ? timeMatch[0] : "16:00",
             home,
             away,
-            venue: cells[vsIdx + 2] || "Italia"
+            venue: (cells[vsIdx + 2] || "Italia").replace(/RIVEDI|LIVE/gi, "").trim() || "Italia",
+            ...(ytLink ? { videoUrl: ytLink } : {})
           });
         }
       });

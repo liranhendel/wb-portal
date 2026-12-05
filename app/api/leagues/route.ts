@@ -12,6 +12,7 @@ import {
   fetchSpainTeamLogos,
   discoverAutoVideos,
   attachAutoVideosToResults,
+  attachAutoVideosToUpcoming,
   type LeagueSyncPayload,
   type RosterPlayer
 } from "@/lib/syncSources";
@@ -89,21 +90,40 @@ export async function GET(req: NextRequest) {
   mergeScraped("15752", il15752R);
   mergeScraped("15753", il15753R);
 
+  // קישורי שידור למשחקים קרובים נתלים רק בליגות אירופה, שערוצי היוטיוב שלהן נסרקים.
+  const EUROPEAN_LEAGUE_KEYS = new Set(["ES_SL", "IT_SA", "DE_RBBL1"]);
+
   const attach = (lg: Omit<LeagueSyncPayload, "lastSync"> | null, key: string) => {
     if (!lg) return;
-    if (lg.results && lg.results.length) {
-      const { results, matchedByKey } = attachAutoVideosToResults(lg.results, discoveredVideos);
-      Object.assign(videosByMatchKey, matchedByKey);
+    let results = lg.results;
+    if (results && results.length) {
+      const attached = attachAutoVideosToResults(results, discoveredVideos);
+      results = attached.results;
+      Object.assign(videosByMatchKey, attached.matchedByKey);
       results.forEach(g => {
         if (g.videoUrl) {
           videosByMatchKey[`${g.home}|${g.away}|${g.date}`] = g.videoUrl;
           discoveredVideos.push({ title: `${g.home} vs ${g.away}`, url: g.videoUrl, source: g.source });
         }
       });
-      leagues[key] = { ...lg, results, lastSync: nowStr };
-    } else {
-      leagues[key] = { ...lg, lastSync: nowStr };
     }
+    let upcoming = lg.upcoming;
+    if (EUROPEAN_LEAGUE_KEYS.has(key) && upcoming && upcoming.length) {
+      const attachedUp = attachAutoVideosToUpcoming(
+        upcoming,
+        results || [],
+        discoveredVideos,
+        new Set(Object.values(videosByMatchKey))
+      );
+      upcoming = attachedUp.upcoming;
+      Object.assign(videosByMatchKey, attachedUp.matchedByKey);
+    }
+    leagues[key] = {
+      ...lg,
+      ...(results ? { results } : {}),
+      ...(upcoming ? { upcoming } : {}),
+      lastSync: nowStr
+    };
   };
 
   if (il15751S || il15751G) {
