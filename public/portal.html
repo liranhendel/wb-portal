@@ -5302,7 +5302,9 @@
     function getTodayGames() {
       const todayN = dayNum(israelTodayStr());
       const groups = [];
-      Object.values(LEAGUES).forEach(lg => {
+      // רק ליגות המדינה שנבחרה (ישראל: שלוש הליגות; ספרד/איטליה/גרמניה: ליגה אחת)
+      const wanted = (COUNTRIES[state.country] || COUNTRIES.IL).leagues;
+      wanted.map(id => LEAGUES[id]).filter(Boolean).forEach(lg => {
         const rows = [];
         const played = new Set();
         (lg.results || []).forEach(r => {
@@ -5318,9 +5320,6 @@
         rows.sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
         groups.push({ lg, rows });
       });
-      // ישראל קודם, אחר כך אירופה לפי סדר הופעתה
-      const isIL = g => (g.lg.country || 'IL') === 'IL';
-      groups.sort((a, b) => isIL(b) - isIL(a));
       return groups;
     }
     function todayRowHtml(lg, m) {
@@ -5390,6 +5389,7 @@
           <div class="flex items-center gap-2.5 px-4 py-3 text-white" style="background: linear-gradient(115deg, #0a142f 0%, #0038b8 100%);">
             <span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping"></span><span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span></span>
             <h2 class="font-black text-base sm:text-lg leading-none">משחקי היום</h2>
+            <span class="text-sm leading-none" title="${esc((COUNTRIES[state.country] || {}).name || '')}">${esc((COUNTRIES[state.country] || {}).flag || '')}</span>
             <span class="text-[11px] sm:text-xs font-bold text-white/70">${esc(formatHebrewDate(todayStr))}</span>
             <span class="mr-auto px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-black tabular-nums">${esc(total)} ${total === 1 ? 'משחק' : 'משחקים'}</span>
           </div>
