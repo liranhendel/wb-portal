@@ -280,6 +280,9 @@
 
   <main class="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
 
+    <!-- TODAY'S GAMES (all leagues) -->
+    <section id="todaySection" class="hidden" aria-label="משחקי היום"></section>
+
     <!-- COMPETITION HEADER + FEATURED LEAGUE CARDS + SPOTLIGHT -->
     <div id="compHeaderSection" class="space-y-4">
 
@@ -1145,6 +1148,7 @@
       leagueId: '15751',
       mainTab: 'calendario',
       detailView: null,
+      todayExpanded: false,
       selectedRound: 'ALL',
       filterTeam: '',
       filterVenue: '',
@@ -5264,9 +5268,148 @@
       document.querySelectorAll('[data-tm-match]').forEach(b => b.addEventListener('click', () => openMatchCenter(b.dataset.tmMatch, l.id)));
     }
 
+    // ===================== TODAY'S GAMES =====================
+    // "היום" נקבע לפי שעון ישראל; תאריך המשחק הוא תאריך המשחק במקום המשחק (dd/mm/yyyy).
+    const TODAY_MAX_ROWS = 10;       // עד כאן מוצג הכל
+    const TODAY_COLLAPSED_ROWS = 8;  // מעל זה מקופלים ל-8 עם כפתור "הצג הכל"
+    const LEAGUE_TZ = { ES: 'Europe/Madrid', IT: 'Europe/Rome', DE: 'Europe/Berlin' };
+    function dayNum(dt) {
+      const p = String(dt || '').split('/').map(Number);
+      return (p.length === 3 && p.every(Number.isFinite)) ? p[2] * 10000 + p[1] * 100 + p[0] : NaN;
+    }
+    function israelTodayStr() {
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(new Date());
+      const g = t => (parts.find(x => x.type === t) || {}).value;
+      return `${g('day')}/${g('month')}/${g('year')}`;
+    }
+    // שעת משחק מקומית (dd/mm/yyyy + HH:MM באזור tz) -> "HH:MM" בשעון ישראל, או '' אם אי אפשר לחשב.
+    function localToIsraelTime(dateStr, timeStr, tz) {
+      try {
+        const d = String(dateStr).split('/').map(Number);
+        const t = String(timeStr || '').match(/^(\d{1,2}):(\d{2})$/);
+        if (!tz || d.length !== 3 || !t) return '';
+        const wall = Date.UTC(d[2], d[1] - 1, d[0], Number(t[1]), Number(t[2]));
+        const offsetAt = (ms) => {
+          const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date(ms));
+          const v = k => Number(f.find(x => x.type === k).value);
+          return Date.UTC(v('year'), v('month') - 1, v('day'), v('hour'), v('minute')) - ms;
+        };
+        let utc = wall - offsetAt(wall);
+        utc = wall - offsetAt(utc);
+        return new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).format(new Date(utc));
+      } catch (e) { return ''; }
+    }
+    function getTodayGames() {
+      const todayN = dayNum(israelTodayStr());
+      const groups = [];
+      Object.values(LEAGUES).forEach(lg => {
+        const rows = [];
+        const played = new Set();
+        (lg.results || []).forEach(r => {
+          if (dayNum(r.date) !== todayN) return;
+          rows.push({ ...r, ended: true });
+          played.add(`${r.home}|${r.away}`);
+        });
+        (lg.upcoming || []).forEach((u, idx) => {
+          if (dayNum(u.date) !== todayN || played.has(`${u.home}|${u.away}`)) return;
+          rows.push({ ...u, id: `u_${lg.id}_${idx}`, ended: false });
+        });
+        if (!rows.length) return;
+        rows.sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+        groups.push({ lg, rows });
+      });
+      // ישראל קודם, אחר כך אירופה לפי סדר הופעתה
+      const isIL = g => (g.lg.country || 'IL') === 'IL';
+      groups.sort((a, b) => isIL(b) - isIL(a));
+      return groups;
+    }
+    function todayRowHtml(lg, m) {
+      const url = safeUrl(getMatchVideoUrl(m));
+      const tz = LEAGUE_TZ[lg.country];
+      const il = tz ? localToIsraelTime(m.date, m.time, tz) : '';
+      const hWin = m.ended && Number(m.homeScore) > Number(m.awayScore);
+      const aWin = m.ended && Number(m.awayScore) > Number(m.homeScore);
+      const teams = `
+        <span class="flex-1 min-w-0 text-center leading-tight ${hWin ? 'text-slate-900 font-black' : 'text-slate-700 font-bold'}">${esc(m.home)}</span>
+        ${m.ended
+          ? `<span class="shrink-0 inline-flex items-center gap-1 tabular-nums font-black text-base text-[#0a142f] bg-slate-100 rounded-lg px-2 py-0.5" dir="rtl"><span>${esc(m.homeScore)}</span><span class="text-slate-400">:</span><span>${esc(m.awayScore)}</span></span>`
+          : `<span class="shrink-0 text-slate-400 font-bold px-1">–</span>`}
+        <span class="flex-1 min-w-0 text-center leading-tight ${aWin ? 'text-slate-900 font-black' : 'text-slate-700 font-bold'}">${esc(m.away)}</span>`;
+      const center = m.ended
+        ? `<button type="button" data-today-match="${esc(m.id)}" data-today-league="${esc(lg.id)}" class="flex-1 min-w-[12rem] flex items-center gap-2 text-sm rounded-lg hover:bg-slate-50 transition py-1" title="למרכז המשחק">${teams}</button>`
+        : `<div class="flex-1 min-w-[12rem] flex items-center gap-2 text-sm py-1">${teams}</div>`;
+      let action = '';
+      if (url) {
+        action = m.ended
+          ? `<button type="button" data-today-watch="${esc(m.id)}" data-today-league="${esc(lg.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="צפייה חוזרת במשחק"><span>▶</span><span>צפייה</span></button>`
+          : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="קישור ישיר לשידור" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span><span>קישור לשידור</span></a>`;
+      } else if (m.ended) {
+        action = `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-[#0a142f] text-white">נגמר</span>`;
+      }
+      return `
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 border-t border-slate-100 first:border-t-0">
+          <div class="w-[4.75rem] shrink-0 text-center leading-tight whitespace-nowrap">
+            <div class="font-black tabular-nums text-sm text-[#0038b8]">${esc(m.time || '—')}</div>
+            ${il ? `<div class="text-[10px] font-bold text-slate-400 tabular-nums" title="שעה בישראל">${esc(il)} בישראל</div>` : ''}
+          </div>
+          ${center}
+          ${action ? `<div class="shrink-0 mr-auto">${action}</div>` : ''}
+        </div>`;
+    }
+    function renderTodayGames() {
+      const el = document.getElementById('todaySection');
+      if (!el) return;
+      const groups = state.detailView ? [] : getTodayGames();
+      const total = groups.reduce((n, g) => n + g.rows.length, 0);
+      if (!total) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+
+      const collapsible = total > TODAY_MAX_ROWS;
+      let budget = (collapsible && !state.todayExpanded) ? TODAY_COLLAPSED_ROWS : Infinity;
+      const body = groups.map(({ lg, rows }) => {
+        if (budget <= 0) return '';
+        const shown = rows.slice(0, budget);
+        budget -= shown.length;
+        const cc = lg.country || 'IL';   // ליגות ישראל אינן מסומנות במדינה
+        const c = COUNTRIES[cc] || {};
+        const local = cc !== 'IL';
+        return `
+          <div>
+            <div class="flex items-center gap-2 px-3.5 py-1.5 bg-slate-50 border-y border-slate-100 text-[11px]">
+              <span class="text-base leading-none">${esc(c.flag || '')}</span>
+              <span class="font-extrabold text-slate-800">${esc(lg.name)}</span>
+              ${local ? `<span class="font-bold text-slate-400">· שעון מקומי</span>` : ''}
+            </div>
+            ${shown.map(m => todayRowHtml(lg, m)).join('')}
+          </div>`;
+      }).join('');
+
+      const todayStr = israelTodayStr();
+      el.classList.remove('hidden');
+      el.innerHTML = `
+        <div class="rounded-2xl overflow-hidden border border-slate-200/90 shadow-md bg-white/95 anim-in">
+          <div class="flex items-center gap-2.5 px-4 py-3 text-white" style="background: linear-gradient(115deg, #0a142f 0%, #0038b8 100%);">
+            <span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping"></span><span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span></span>
+            <h2 class="font-black text-base sm:text-lg leading-none">משחקי היום</h2>
+            <span class="text-[11px] sm:text-xs font-bold text-white/70">${esc(formatHebrewDate(todayStr))}</span>
+            <span class="mr-auto px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-black tabular-nums">${esc(total)} ${total === 1 ? 'משחק' : 'משחקים'}</span>
+          </div>
+          ${body}
+          ${collapsible ? `<button type="button" data-today-toggle class="w-full py-2 text-xs font-extrabold text-[#0038b8] hover:bg-blue-50 border-t border-slate-100 transition">${state.todayExpanded ? 'הצג פחות' : `הצג את כל ${esc(total)} המשחקים`}</button>` : ''}
+        </div>`;
+    }
+    document.getElementById('todaySection').addEventListener('click', e => {
+      const t = e.target.closest('[data-today-match],[data-today-watch],[data-today-toggle]');
+      if (!t) return;
+      if (t.hasAttribute('data-today-toggle')) { state.todayExpanded = !state.todayExpanded; renderTodayGames(); return; }
+      const lid = t.dataset.todayLeague;
+      if (t.hasAttribute('data-today-watch')) openMatchCenter(t.dataset.todayWatch, lid, 'video');
+      else openMatchCenter(t.dataset.todayMatch, lid);
+    });
+
     // ===================== MASTER RENDER & EVENTS =====================
     function renderAll() {
       renderTicker();
+      renderTodayGames();
       renderHeaderAndLeagueCards();
       document.getElementById('compHeaderSection').classList.toggle('hidden', !!state.detailView);
       ['calendario', 'clasificacion', 'copa', 'equipos', 'comparar', 'match', 'team'].forEach(v => document.getElementById('view-' + v).classList.add('hidden'));
