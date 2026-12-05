@@ -170,7 +170,7 @@ export async function GET(req: NextRequest) {
       videosByMatchKey,
       teamLogos,
       teamRosters,
-      discoveredFeed: discoveredVideos.slice(0, 300),
+      discoveredFeed: discoveredVideos.slice(0, 600),
       ...(debug ? { debugSample } : {})
     },
     { headers: { "Cache-Control": fresh || debug ? "no-store" : PUBLIC_CACHE } }
