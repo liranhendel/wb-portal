@@ -1526,7 +1526,7 @@
                       <div class="flex items-center gap-1.5">
                         ${getMatchVideoUrl(m) ? (m.ended
                           ? `<button data-watch-match="${esc(m.id)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="צפייה חוזרת במשחק"><span>▶</span><span>צפייה</span></button>`
-                          : `<a href="${esc(safeUrl(getMatchVideoUrl(m)))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 text-white shadow-sm"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span><span>שידור חי</span></a>`
+                          : `<a href="${esc(safeUrl(getMatchVideoUrl(m)))}" target="_blank" rel="noopener noreferrer" title="קישור ישיר לשידור" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 text-white shadow-sm"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span><span>קישור לשידור</span></a>`
                         ) : ''}
                         ${isClose ? `<span class="px-2 py-0.5 rounded-full font-black bg-amber-100 text-amber-800">צמוד</span>` : ''}
                         <span class="px-2.5 py-0.5 rounded-full font-extrabold ${esc(m.ended ? 'bg-[#0a142f] text-white' : 'bg-blue-50 text-[#0038b8]')}">${esc(m.ended ? 'נגמר' : 'בהמתנה')}</span>
