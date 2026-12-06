@@ -2,7 +2,8 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0038b8" />
   <title>כדורסל בכיסאות גלגלים - ישראל · פורטל תחרויות דינמי</title>
   <meta name="description" content="טבלאות, תוצאות בזמן אמת, סטטיסטיקת שחקנים, גביע המדינה וליגות אירופה בכדורסל בכיסאות גלגלים." />
   <meta property="og:type" content="website" />
@@ -174,6 +175,26 @@
 
 
 
+    /* ---------- Mobile app shell (phones < 640px) ---------- */
+    header { transition: transform .25s ease; }
+    header.header-hidden { transform: translateY(-110%); }
+    .mi { width: 24px; height: 24px; flex-shrink: 0; }
+    .mnav-btn { position: relative; transition: color .15s, background-color .15s; }
+    .mnav-btn:active { background-color: rgba(15, 23, 42, 0.06); }
+    .mnav-btn.is-active { color: var(--theme-primary); }
+    .mnav-btn.is-active::before {
+      content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 3px;
+      border-radius: 0 0 4px 4px; background: var(--theme-primary);
+    }
+    .sheet-flag .flag-ico { width: 34px; height: 23px; border-radius: 4px; }
+    #mobileSheetPanel { transition: transform .22s cubic-bezier(0.22, 1, 0.36, 1); }
+    #mobileTickerSlot #tickerBand { border-radius: 1rem; overflow: hidden; border-bottom: 0; }
+    @media (max-width: 639px) {
+      .top-bar-safe { padding-top: max(0.375rem, env(safe-area-inset-top)); }
+      body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+      footer { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+    }
+
     .flag-ico {
       width: 20px;
       height: 14px;
@@ -195,9 +216,9 @@
   <!-- Elegant Sticky Federation Header + Interactive Results Ticker -->
   <header class="sticky top-0 z-40 shadow-lg">
     <div class="fed-header-bg text-white court-pattern">
-      <div class="max-w-6xl mx-auto px-3.5 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="max-w-6xl mx-auto px-3.5 sm:px-6 py-1.5 sm:py-3 flex items-center justify-between gap-3 top-bar-safe">
         <button id="brandResetBtn" class="flex items-center gap-3 text-right min-w-0 group">
-          <div class="w-10 h-10 rounded-xl bg-white text-[#0038b8] flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white text-[#0038b8] flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition">
             <svg viewBox="0 0 36 36" class="w-6 h-6" fill="none" aria-hidden="true">
               <rect x="3" y="5" width="30" height="2.8" rx="1.4" fill="#0038b8"/>
               <rect x="3" y="28.2" width="30" height="2.8" rx="1.4" fill="#0038b8"/>
@@ -206,20 +227,22 @@
             </svg>
           </div>
           <div class="min-w-0">
-            <div id="brandMainTitle" class="font-black text-base sm:text-lg tracking-tight leading-tight truncate">כדורסל בכיסאות גלגלים - ישראל</div>
-            <div id="brandSubTitle" class="text-[11px] text-white/85 truncate">פורטל הליגות · ישראל · ספרד · איטליה · גרמניה</div>
+            <div id="brandMainTitle" class="font-black text-sm sm:text-lg tracking-tight leading-[1.15] sm:leading-tight truncate max-sm:whitespace-normal max-sm:line-clamp-2">כדורסל בכיסאות גלגלים - ישראל</div>
+            <div id="brandSubTitle" class="max-sm:hidden text-[11px] text-white/85 truncate">פורטל הליגות · ישראל · ספרד · איטליה · גרמניה</div>
           </div>
         </button>
 
         <!-- Quick Global Search (Desktop) + Loglig Link -->
         <div class="flex items-center gap-2 shrink-0">
+          <button id="mobileCountryBtn" type="button" aria-label="בחירת מדינה" class="sm:hidden h-11 pl-2.5 pr-3 rounded-full bg-white/15 active:bg-white/25 border border-white/25 text-white text-xs font-black inline-flex items-center gap-1.5"></button>
+          <button id="mobileSearchBtn" type="button" aria-label="חיפוש קבוצה" class="sm:hidden h-11 w-11 rounded-full bg-white/15 active:bg-white/25 border border-white/25 text-white inline-flex items-center justify-center"></button>
           <div class="relative hidden md:block">
             <input id="globalQuickSearch" type="text" placeholder="חיפוש מהיר לקבוצה..." class="w-48 lg:w-56 bg-white/12 hover:bg-white/18 focus:bg-white focus:text-slate-900 text-white placeholder-blue-100/80 focus:placeholder-slate-400 text-xs font-semibold rounded-full pr-8 pl-3 py-1.5 border border-white/25 outline-none transition" />
             <i data-lucide="search" class="w-3.5 h-3.5 text-blue-100 absolute right-2.5 top-2 pointer-events-none"></i>
             <div id="globalSearchDropdown" class="hidden absolute top-10 right-0 w-72 bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-200 overflow-hidden z-50"></div>
           </div>
           <button id="refreshLiveSyncBtn" type="button" title="סנכרון חי מלוגליג (מנהל בלבד)" class="hidden text-[11px] sm:text-xs font-extrabold bg-emerald-400 hover:bg-emerald-300 text-slate-950 border border-emerald-200 px-2.5 sm:px-3 py-1.5 rounded-full transition shadow-sm cursor-pointer shrink-0">🔄 רענן נתונים</button>
-          <a id="headerLogligLink" href="https://loglig.com:2053/LeagueTable/Index?id=15751&seasonId=1795&union=31" target="_blank" rel="noopener noreferrer" class="text-[11px] sm:text-xs font-bold bg-white/15 hover:bg-white/25 border border-white/30 px-3 py-1.5 rounded-full transition">Loglig ↗</a>
+          <a id="headerLogligLink" href="https://loglig.com:2053/LeagueTable/Index?id=15751&seasonId=1795&union=31" target="_blank" rel="noopener noreferrer" class="max-sm:hidden text-[11px] sm:text-xs font-bold bg-white/15 hover:bg-white/25 border border-white/30 px-3 py-1.5 rounded-full transition">Loglig ↗</a>
         </div>
       </div>
     </div>
@@ -227,8 +250,8 @@
     <!-- National Flag Accent Ribbon -->
     <div class="flag-ribbon"></div>
 
-    <!-- Country Zone Switcher (🇮🇱 Israel · 🇪🇸 Spain · 🇮🇹 Italy · 🇩🇪 Germany) -->
-    <div class="bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <!-- Country Zone Switcher (🇮🇱 Israel · 🇪🇸 Spain · 🇮🇹 Italy · 🇩🇪 Germany) — בטלפון: כפתור מדינה בסרגל העליון -->
+    <div class="max-sm:hidden bg-white/95 backdrop-blur-md border-b border-slate-200">
       <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
         <div class="grid grid-cols-2 sm:inline-flex gap-2 w-full sm:w-auto" id="countryZoneBar">
           <button data-country="IL" class="country-btn flex items-center justify-center gap-2 px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-black border-2 transition shrink-0 min-w-[110px] sm:min-w-[125px]">
@@ -249,7 +272,7 @@
     </div>
 
     <!-- Live Interactive Broadcast Ticker Strip -->
-    <div class="bg-[#071026] text-white border-b border-blue-500/30">
+    <div id="tickerBand" class="bg-[#071026] text-white border-b border-blue-500/30">
       <div class="max-w-6xl mx-auto px-3 sm:px-6 py-1.5 flex items-center gap-2.5">
         <span class="shrink-0 inline-flex items-center gap-1.5 text-[10px] font-black bg-[#1d5bf2] text-white px-2 py-0.5 rounded uppercase tracking-wide">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
@@ -260,8 +283,8 @@
         <button id="tickerScrollLeft" type="button" aria-label="גלול שמאלה" class="shrink-0 w-6 h-6 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center text-xs font-black transition cursor-pointer">‹</button>
       </div>
     </div>
-    <!-- Permanently Sticky Main Navigation Bar (לוח / טבלה / גביע / קבוצות / השוואה) -->
-    <div class="bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <!-- Permanently Sticky Main Navigation Bar (לוח / טבלה / גביע / קבוצות / השוואה) — בטלפון: סרגל תחתון -->
+    <div class="max-sm:hidden bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
       <div class="max-w-6xl mx-auto px-3 sm:px-6 py-1.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2.5">
         <div class="hidden sm:flex items-center gap-2 shrink-0">
           <span class="text-[11px] font-black px-2.5 py-1 rounded-full bg-[#0038b8]/10 text-[#0038b8] border border-[#0038b8]/20" id="activeLeaguePill">ליגת העל</span>
@@ -278,10 +301,14 @@
     </div>
   </header>
 
-  <main class="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
+  <main class="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-7 space-y-4 sm:space-y-5">
 
     <!-- TODAY'S GAMES (all leagues) -->
     <section id="todaySection" class="hidden" aria-label="משחקי היום"></section>
+
+    <!-- בטלפון: פס התוצאות עובר לכאן (מסך הבית), ושורת בחירת ליגה מופיעה בשאר המסכים -->
+    <div id="mobileTickerSlot" class="sm:hidden hidden"></div>
+    <div id="mobileLeagueChips" class="sm:hidden hidden"></div>
 
     <!-- COMPETITION HEADER + FEATURED LEAGUE CARDS + SPOTLIGHT -->
     <div id="compHeaderSection" class="space-y-4">
@@ -507,6 +534,36 @@
         <button id="saveVideoLinkBtn" class="px-4 py-2 rounded-xl text-xs font-black bg-[#0038b8] hover:bg-blue-700 text-white shadow">שמור קישור</button>
       </div>
     </div>
+  </div>
+
+  <!-- Mobile bottom navigation -->
+  <nav id="mobileNav" aria-label="ניווט ראשי" class="sm:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-6px_20px_-12px_rgba(10,20,47,0.35)]" style="padding-bottom: env(safe-area-inset-bottom);">
+    <div id="mobileNavInner" class="grid grid-cols-5"></div>
+  </nav>
+
+  <!-- Mobile bottom sheet (country picker / more) -->
+  <div id="mobileSheetRoot" class="hidden fixed inset-0 z-[60] sm:hidden">
+    <div id="mobileSheetBackdrop" class="absolute inset-0 bg-black/50 opacity-0 transition-opacity duration-200"></div>
+    <div id="mobileSheetPanel" role="dialog" aria-modal="true" aria-labelledby="mobileSheetTitle" class="absolute inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-2xl translate-y-full max-h-[88dvh] flex flex-col" style="padding-bottom: env(safe-area-inset-bottom);">
+      <div class="pt-2.5 pb-1 flex justify-center"><span class="w-10 h-1.5 rounded-full bg-slate-300"></span></div>
+      <div class="px-5 pb-2 flex items-center justify-between">
+        <h3 id="mobileSheetTitle" class="font-black text-base text-slate-900"></h3>
+        <button id="mobileSheetClose" type="button" aria-label="סגירה" class="w-11 h-11 -ml-2 rounded-full text-slate-500 active:bg-slate-100 text-lg font-bold">✕</button>
+      </div>
+      <div id="mobileSheetBody" class="overflow-y-auto px-3 pb-4"></div>
+    </div>
+  </div>
+
+  <!-- Mobile full-screen team search -->
+  <div id="mobileSearch" class="hidden fixed inset-0 z-[60] bg-white flex flex-col sm:hidden" role="dialog" aria-modal="true" aria-label="חיפוש קבוצה">
+    <div class="flex items-center gap-2 px-3 pb-3 border-b border-slate-200" style="padding-top: max(0.75rem, env(safe-area-inset-top));">
+      <div class="relative flex-1">
+        <input id="mobileSearchInput" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="חיפוש קבוצה..." class="w-full h-12 rounded-xl bg-slate-100 pr-11 pl-3 text-base font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0038b8]/40" />
+        <span id="mobileSearchIcon" class="absolute right-3 top-3 text-slate-400"></span>
+      </div>
+      <button id="mobileSearchClose" type="button" class="h-12 px-2 text-sm font-extrabold text-[#0038b8]">ביטול</button>
+    </div>
+    <div id="mobileSearchResults" class="flex-1 overflow-y-auto p-3 space-y-1"></div>
   </div>
 
   <footer class="border-t border-slate-200 bg-white py-4 px-4 text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
@@ -1149,6 +1206,7 @@
       isAdmin: false,
       leagueId: '15751',
       mainTab: 'calendario',
+      mobileHome: true,   // טלפון: מסך הבית (משחקי היום + ליגות) הוא ברירת המחדל
       detailView: null,
       todayExpanded: false,
       selectedRound: 'ALL',
@@ -1324,14 +1382,14 @@
       const euroBar = document.getElementById('euroIsraeliPlayersBar');
 
       if (state.country === 'IL') {
-        grid.className = 'grid grid-cols-1 sm:grid-cols-3 gap-3.5';
+        grid.className = 'flex sm:grid sm:grid-cols-3 gap-3 sm:gap-3.5 overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0 pb-1 sm:pb-0';
         euroBar.classList.add('hidden');
         grid.innerHTML = c.leagues.map(id => {
           const lg = LEAGUES[id];
           const active = id === state.leagueId;
           const leader = [...lg.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a))[0];
           return `
-            <button data-pick-league="${esc(id)}" class="dyn-card text-right rounded-2xl p-4 sm:p-5 border-2 flex flex-col justify-between relative overflow-hidden ${esc(active ? 'fed-header-bg text-white border-[#0038b8] shadow-xl' : 'bg-white/95 backdrop-blur-[2px] text-slate-900 border-slate-200/90 hover:border-[#0038b8]')}">
+            <button data-pick-league="${esc(id)}" class="max-sm:shrink-0 max-sm:w-[84%] max-sm:snap-center dyn-card text-right rounded-2xl p-4 sm:p-5 border-2 flex flex-col justify-between relative overflow-hidden ${esc(active ? 'fed-header-bg text-white border-[#0038b8] shadow-xl' : 'bg-white/95 backdrop-blur-[2px] text-slate-900 border-slate-200/90 hover:border-[#0038b8]')}">
               <div>
                 <div class="flex items-center justify-between gap-2 mb-2">
                   <span class="text-[10px] font-black px-2.5 py-0.5 rounded-full ${esc(active ? 'bg-white text-[#0038b8]' : 'bg-blue-50 text-[#0038b8]')}">★ ${esc(active ? 'ליגה נבחרת' : 'שלב 1')}</span>
@@ -1348,16 +1406,7 @@
           `;
         }).join('');
         grid.querySelectorAll('[data-pick-league]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.leagueId = btn.dataset.pickLeague;
-            state.detailView = null;
-            state.selectedRound = 'ALL';
-            state.filterTeam = '';
-            state.filterVenue = '';
-            state.compareA = '';
-            state.compareB = '';
-            renderAll();
-          });
+          btn.addEventListener('click', () => pickLeague(btn.dataset.pickLeague));
         });
       } else {
         // Single-league European Country Hero Banner
@@ -5164,6 +5213,7 @@
           `;
           document.getElementById('teamOpenCopaBtn').addEventListener('click', () => {
             state.detailView = null;
+            state.mobileHome = false;
             state.mainTab = 'copa';
             renderAll();
           });
@@ -5361,7 +5411,7 @@
     function renderTodayGames() {
       const el = document.getElementById('todaySection');
       if (!el) return;
-      const groups = state.detailView ? [] : getTodayGames();
+      const groups = (state.detailView || (isMobile() && !state.mobileHome)) ? [] : getTodayGames();
       const total = groups.reduce((n, g) => n + g.rows.length, 0);
       if (!total) { el.classList.add('hidden'); el.innerHTML = ''; return; }
 
@@ -5414,11 +5464,13 @@
       renderTicker();
       renderTodayGames();
       renderHeaderAndLeagueCards();
-      document.getElementById('compHeaderSection').classList.toggle('hidden', !!state.detailView);
+      const mobHome = isMobile() && state.mobileHome && !state.detailView;
+      document.getElementById('compHeaderSection').classList.toggle('hidden', !!state.detailView || (isMobile() && !mobHome));
       ['calendario', 'clasificacion', 'copa', 'equipos', 'comparar', 'match', 'team'].forEach(v => document.getElementById('view-' + v).classList.add('hidden'));
 
       if (state.detailView === 'match') { document.getElementById('view-match').classList.remove('hidden'); renderMatchCenter(); }
       else if (state.detailView === 'team') { document.getElementById('view-team').classList.remove('hidden'); renderTeamProfile(); }
+      else if (mobHome) { /* מסך הבית בטלפון: בלי תצוגת לשונית */ }
       else {
         document.getElementById('view-' + state.mainTab).classList.remove('hidden');
         if (state.mainTab === 'calendario') renderCalendario();
@@ -5427,7 +5479,285 @@
         if (state.mainTab === 'copa') renderCopa();
         if (state.mainTab === 'comparar') renderCompare();
       }
+      renderMobileChrome();
     }
+
+    // ===================== MOBILE APP SHELL (טלפון: ניווט תחתון, סרגל עליון דק, חלונות מלמטה) =====================
+    const mqMobile = window.matchMedia('(max-width: 639px)');
+    function isMobile() { return mqMobile.matches; }
+
+    const MI = {   // אייקונים בקווים, 24x24
+      home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v12h13V9"/><path d="M10 21v-6h4v6"/>',
+      calendar: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+      table: '<path d="M5 21V11M12 21V4M19 21v-7"/>',
+      users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.2c2.7.2 4.5 2 4.5 5"/>',
+      more: '<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+      search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+      chevron: '<path d="m6 9 6 6 6-6"/>',
+      trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+      compare: '<path d="M7 7h13M7 7l3-3M7 7l3 3M17 17H4M17 17l-3-3M17 17l-3 3"/>',
+      link: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+      check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>'
+    };
+    function mIcon(name, cls) {
+      return `<svg viewBox="0 0 24 24" class="mi ${cls || ''}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MI[name]}</svg>`;
+    }
+    function flagSvg(code) {
+      const el = document.querySelector(`.country-btn[data-country="${code}"] svg`);
+      return el ? el.outerHTML : '';
+    }
+    const THEME_COLOR = { IL: '#0038b8', ES: '#aa151b', IT: '#008c45', DE: '#18181b' };
+
+    // ---- פעולות משותפות ----
+    function pickLeague(id) {
+      state.leagueId = id;
+      state.detailView = null;
+      state.selectedRound = 'ALL';
+      state.filterTeam = '';
+      state.filterVenue = '';
+      state.compareA = '';
+      state.compareB = '';
+      if (isMobile() && state.mobileHome) { state.mobileHome = false; state.mainTab = 'calendario'; }
+      renderAll();
+      if (isMobile()) window.scrollTo({ top: 0 });
+    }
+    function findTeamHits(q) {
+      const hits = [];
+      const needle = String(q || '').trim().toLowerCase();
+      if (!needle) return hits;
+      ['15751', '15752', '15753', 'ES_SL', 'IT_SA', 'DE_RBBL1'].forEach(lid => {
+        LEAGUES[lid].standings.forEach(t => { if (t.name.toLowerCase().includes(needle)) hits.push({ name: t.name, lid, lName: LEAGUES[lid].name }); });
+      });
+      return hits;
+    }
+
+    // ---- ניווט תחתון ----
+    const MNAV = [
+      { id: 'home', label: 'בית', icon: 'home' },
+      { id: 'calendario', label: 'לוח', icon: 'calendar' },
+      { id: 'clasificacion', label: 'טבלה', icon: 'table' },
+      { id: 'equipos', label: 'קבוצות', icon: 'users' },
+      { id: 'more', label: 'עוד', icon: 'more' }
+    ];
+    function mobileActiveNav() {
+      if (state.detailView) return null;
+      if (state.mobileHome) return 'home';
+      return ['calendario', 'clasificacion', 'equipos'].includes(state.mainTab) ? state.mainTab : 'more';
+    }
+    function goMobileTab(id) {
+      if (id === 'more') { openMoreSheet(); return; }
+      const same = mobileActiveNav() === id;
+      state.detailView = null;
+      if (id === 'home') state.mobileHome = true;
+      else { state.mobileHome = false; state.mainTab = id; }
+      renderAll();
+      window.scrollTo({ top: 0, behavior: same ? 'smooth' : 'auto' });
+    }
+
+    // ---- חלון מלמטה ----
+    const sheetEl = {
+      root: document.getElementById('mobileSheetRoot'),
+      backdrop: document.getElementById('mobileSheetBackdrop'),
+      panel: document.getElementById('mobileSheetPanel'),
+      title: document.getElementById('mobileSheetTitle'),
+      body: document.getElementById('mobileSheetBody')
+    };
+    let sheetIsOpen = false;
+    function openSheet(title, html) {
+      sheetEl.title.textContent = title;
+      sheetEl.body.innerHTML = html;
+      sheetEl.root.classList.remove('hidden');
+      document.documentElement.style.overflow = 'hidden';
+      sheetIsOpen = true;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        sheetEl.backdrop.classList.remove('opacity-0');
+        sheetEl.panel.classList.remove('translate-y-full');
+      }));
+    }
+    function closeSheet() {
+      if (!sheetIsOpen) return;
+      sheetIsOpen = false;
+      sheetEl.backdrop.classList.add('opacity-0');
+      sheetEl.panel.classList.add('translate-y-full');
+      document.documentElement.style.overflow = '';
+      setTimeout(() => { if (!sheetIsOpen) sheetEl.root.classList.add('hidden'); }, 240);
+    }
+    function openCountrySheet() {
+      const rows = Object.values(COUNTRIES).map(c => {
+        const act = c.code === state.country;
+        const leagues = c.leagues.map(id => LEAGUES[id] && LEAGUES[id].name).filter(Boolean).join(' · ');
+        return `
+          <button type="button" data-sheet-country="${esc(c.code)}" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-right min-h-[58px] ${act ? 'theme-soft-bg' : 'active:bg-slate-100'}">
+            <span class="sheet-flag shrink-0">${flagSvg(c.code)}</span>
+            <span class="flex-1 min-w-0">
+              <span class="block font-black text-[15px] text-slate-900">${esc(c.name)}</span>
+              <span class="block text-xs text-slate-500 truncate">${esc(leagues)}</span>
+            </span>
+            ${act ? mIcon('check', 'theme-text') : ''}
+          </button>`;
+      }).join('');
+      openSheet('בחירת מדינה', `<div class="space-y-1">${rows}</div>`);
+    }
+    function openMoreSheet() {
+      const c = COUNTRIES[state.country];
+      const items = [];
+      if (c.hasCup) items.push({ id: 'copa', icon: 'trophy', label: 'גביע המדינה' });
+      items.push({ id: 'comparar', icon: 'compare', label: 'השוואת קבוצות' });
+      items.push({ id: 'search', icon: 'search', label: 'חיפוש קבוצה' });
+      const rowCls = 'w-full flex items-center gap-3.5 px-3 rounded-2xl text-right min-h-[56px] text-[15px] font-extrabold text-slate-900 active:bg-slate-100';
+      let rows = items.map(i => `
+        <button type="button" data-more="${esc(i.id)}" class="${rowCls}">
+          <span class="theme-text">${mIcon(i.icon)}</span>
+          <span class="flex-1">${esc(i.label)}</span>
+          ${mIcon('chevron', 'rotate-90 w-5 h-5 text-slate-300')}
+        </button>`).join('');
+      const src = safeUrl(getLeague().tableUrl);
+      if (src) {
+        rows += `
+        <a href="${esc(src)}" target="_blank" rel="noopener noreferrer" class="${rowCls}">
+          <span class="theme-text">${mIcon('link')}</span>
+          <span class="flex-1">${esc(state.country === 'IL' ? 'הטבלה באתר ההתאחדות (Loglig)' : 'אתר המקור של הליגה')}</span>
+          ${mIcon('chevron', 'rotate-90 w-5 h-5 text-slate-300')}
+        </a>`;
+      }
+      openSheet('עוד', `<div class="space-y-0.5">${rows}</div>`);
+    }
+    function handleMore(id) {
+      if (id === 'search') { openSearchOverlay(); return; }
+      state.detailView = null;
+      state.mobileHome = false;
+      state.mainTab = id;
+      renderAll();
+      window.scrollTo({ top: 0 });
+    }
+    sheetEl.body.addEventListener('click', e => {
+      const c = e.target.closest('[data-sheet-country]');
+      if (c) { closeSheet(); selectCountry(c.dataset.sheetCountry); return; }
+      const m = e.target.closest('[data-more]');
+      if (m) { closeSheet(); handleMore(m.dataset.more); return; }
+      if (e.target.closest('a')) closeSheet();
+    });
+    sheetEl.backdrop.addEventListener('click', closeSheet);
+    document.getElementById('mobileSheetClose').addEventListener('click', closeSheet);
+
+    // ---- חיפוש מסך מלא ----
+    const msEl = { root: document.getElementById('mobileSearch'), input: document.getElementById('mobileSearchInput'), results: document.getElementById('mobileSearchResults') };
+    function renderMobileSearchResults() {
+      const q = msEl.input.value.trim();
+      // בלי טקסט: מציגים את קבוצות המדינה הנבחרת, כדי שהחיפוש ישמש גם לדפדוף
+      const hits = q
+        ? findTeamHits(q).slice(0, 20)
+        : COUNTRIES[state.country].leagues.flatMap(lid => LEAGUES[lid].standings.map(t => ({ name: t.name, lid, lName: LEAGUES[lid].name })));
+      if (!hits.length) { msEl.results.innerHTML = `<div class="p-6 text-center text-sm text-slate-500 font-bold">לא נמצאה קבוצה</div>`; return; }
+      msEl.results.innerHTML = hits.map(h => `
+        <button type="button" data-ms-team="${esc(h.name)}" data-ms-lid="${esc(h.lid)}" class="w-full flex items-center justify-between gap-3 px-3 min-h-[56px] rounded-2xl text-right active:bg-slate-100">
+          <span class="font-extrabold text-[15px] text-slate-900">${esc(h.name)}</span>
+          <span class="text-[11px] font-bold text-[#0038b8] shrink-0">${esc(h.lName)}</span>
+        </button>`).join('');
+    }
+    function openSearchOverlay() {
+      document.getElementById('mobileSearchIcon').innerHTML = mIcon('search', 'w-5 h-5');
+      msEl.input.value = '';
+      renderMobileSearchResults();
+      msEl.root.classList.remove('hidden');
+      document.documentElement.style.overflow = 'hidden';
+      setTimeout(() => msEl.input.focus(), 30);
+    }
+    function closeSearchOverlay() {
+      msEl.root.classList.add('hidden');
+      msEl.input.blur();
+      if (!sheetIsOpen) document.documentElement.style.overflow = '';
+    }
+    msEl.input.addEventListener('input', renderMobileSearchResults);
+    msEl.results.addEventListener('click', e => {
+      const b = e.target.closest('[data-ms-team]');
+      if (!b) return;
+      closeSearchOverlay();
+      openTeamProfile(b.dataset.msTeam, b.dataset.msLid);
+    });
+    document.getElementById('mobileSearchClose').addEventListener('click', closeSearchOverlay);
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (!msEl.root.classList.contains('hidden')) closeSearchOverlay();
+      else closeSheet();
+    });
+
+    // ---- פס התוצאות: בטלפון הוא חלק ממסך הבית, בשולחן עבודה בכותרת ----
+    const tickerBand = document.getElementById('tickerBand');
+    const tickerHome = { parent: tickerBand.parentNode, next: tickerBand.nextSibling };
+    function placeTicker() {
+      const slot = document.getElementById('mobileTickerSlot');
+      if (isMobile()) { if (tickerBand.parentNode !== slot) slot.appendChild(tickerBand); }
+      else if (tickerBand.parentNode !== tickerHome.parent) tickerHome.parent.insertBefore(tickerBand, tickerHome.next);
+    }
+
+    // ---- עדכון מצב הממשק הנייד בכל רינדור ----
+    function renderMobileChrome() {
+      const mob = isMobile();
+      const home = mob && state.mobileHome && !state.detailView;
+
+      const act = mobileActiveNav();
+      document.querySelectorAll('#mobileNavInner .mnav-btn').forEach(b => {
+        const on = b.dataset.mnav === act;
+        b.classList.toggle('is-active', on);
+        b.classList.toggle('text-slate-500', !on);
+        if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
+
+      const c = COUNTRIES[state.country];
+      document.getElementById('mobileCountryBtn').innerHTML = `${flagSvg(c.code)}<span>${esc(c.name)}</span>${mIcon('chevron', 'w-4 h-4 opacity-80')}`;
+      document.getElementById('mobileSearchBtn').innerHTML = mIcon('search', 'w-5 h-5');
+
+      document.getElementById('mobileTickerSlot').classList.toggle('hidden', !home);
+
+      const chips = document.getElementById('mobileLeagueChips');
+      const showChips = mob && !home && !state.detailView && c.leagues.length > 1;
+      chips.classList.toggle('hidden', !showChips);
+      chips.innerHTML = showChips ? `
+        <div class="flex gap-2 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 pb-1">
+          ${c.leagues.map(id => `<button type="button" data-mchip="${esc(id)}" class="shrink-0 min-h-[42px] px-4 rounded-full text-[13px] font-extrabold border-2 transition ${id === state.leagueId ? 'scored-pill-active' : 'bg-white/95 text-slate-700 border-slate-200 active:bg-slate-100'}">${esc(LEAGUES[id].name)}</button>`).join('')}
+        </div>` : '';
+
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', THEME_COLOR[state.country] || '#0038b8');
+    }
+
+    function initMobileShell() {
+      document.getElementById('mobileNavInner').innerHTML = MNAV.map(i => `
+        <button type="button" data-mnav="${i.id}" aria-label="${esc(i.label)}" class="mnav-btn flex flex-col items-center justify-center gap-0.5 h-14 text-[11px] font-extrabold text-slate-500">
+          ${mIcon(i.icon)}<span>${esc(i.label)}</span>
+        </button>`).join('');
+      document.getElementById('mobileNavInner').addEventListener('click', e => {
+        const b = e.target.closest('[data-mnav]');
+        if (b) goMobileTab(b.dataset.mnav);
+      });
+      document.getElementById('mobileCountryBtn').addEventListener('click', openCountrySheet);
+      document.getElementById('mobileSearchBtn').addEventListener('click', openSearchOverlay);
+      document.getElementById('mobileLeagueChips').addEventListener('click', e => {
+        const b = e.target.closest('[data-mchip]');
+        if (b) pickLeague(b.dataset.mchip);
+      });
+
+      // סרגל עליון: מסתתר בגלילה למטה וחוזר בגלילה למעלה
+      const hdr = document.querySelector('header');
+      let lastY = 0, ticking = false;
+      window.addEventListener('scroll', () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          const y = Math.max(0, window.scrollY);
+          const d = y - lastY;
+          if (!isMobile() || y < 60 || d < -8) hdr.classList.remove('header-hidden');
+          else if (d > 8) hdr.classList.add('header-hidden');
+          lastY = y;
+          ticking = false;
+        });
+      }, { passive: true });
+
+      placeTicker();
+      mqMobile.addEventListener('change', () => { placeTicker(); closeSheet(); closeSearchOverlay(); renderAll(); });
+    }
+    initMobileShell();
 
     // Global Quick Search
     const gSearch = document.getElementById('globalQuickSearch');
@@ -5436,10 +5766,7 @@
       gSearch.addEventListener('input', e => {
         const q = e.target.value.trim();
         if (!q) { gDrop.classList.add('hidden'); return; }
-        const hits = [];
-        ['15751', '15752', '15753', 'ES_SL', 'IT_SA', 'DE_RBBL1'].forEach(lid => {
-          LEAGUES[lid].standings.forEach(t => { if (t.name.toLowerCase().includes(q.toLowerCase())) hits.push({ name: t.name, lid, lName: LEAGUES[lid].name }); });
-        });
+        const hits = findTeamHits(q);
         if (!hits.length) { gDrop.innerHTML = `<div class="p-3 text-xs text-slate-500">לא נמצאה קבוצה</div>`; gDrop.classList.remove('hidden'); return; }
         gDrop.innerHTML = hits.slice(0, 6).map(h => `
           <button data-gs-team="${esc(h.name)}" data-gs-lid="${esc(h.lid)}" class="w-full text-right px-3.5 py-2.5 hover:bg-blue-50 flex items-center justify-between text-xs border-b border-slate-100 last:border-0">
@@ -5456,8 +5783,8 @@
       document.addEventListener('click', e => { if (!gSearch.contains(e.target) && !gDrop.contains(e.target)) gDrop.classList.add('hidden'); });
     }
 
-    document.querySelectorAll('.main-tab-btn').forEach(b => b.addEventListener('click', () => { state.detailView = null; state.mainTab = b.dataset.mainTab; renderAll(); if (window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'smooth' }); }));
-    document.getElementById('brandResetBtn').addEventListener('click', () => { state.detailView = null; state.mainTab = 'calendario'; renderAll(); });
+    document.querySelectorAll('.main-tab-btn').forEach(b => b.addEventListener('click', () => { state.detailView = null; state.mobileHome = false; state.mainTab = b.dataset.mainTab; renderAll(); if (window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+    document.getElementById('brandResetBtn').addEventListener('click', () => { state.detailView = null; state.mobileHome = true; state.mainTab = 'calendario'; renderAll(); if (isMobile()) window.scrollTo({ top: 0, behavior: 'smooth' }); });
     document.getElementById('filterTeamSelect').addEventListener('change', e => { state.filterTeam = e.target.value; renderCalendario(); });
     document.getElementById('filterVenueSelect').addEventListener('change', e => { state.filterVenue = e.target.value; renderCalendario(); });
     document.getElementById('togglePastGames').addEventListener('change', e => { state.showPast = e.target.checked; renderCalendario(); });
@@ -5515,6 +5842,7 @@
     document.getElementById('compareThisTeamBtn').addEventListener('click', () => {
       state.compareA = state.activeTeamName;
       state.detailView = null;
+      state.mobileHome = false;
       state.mainTab = 'comparar';
       renderAll();
     });
@@ -5523,10 +5851,7 @@
     document.querySelectorAll('.match-sub-btn').forEach(b => b.addEventListener('click', () => { state.matchSubTab = b.dataset.matchSub; renderMatchCenter(); }));
     document.querySelectorAll('.chart-mode-btn').forEach(b => b.addEventListener('click', () => { state.matchChartMode = b.dataset.chartMode; renderMatchCenter(); }));
 
-    document.getElementById('countryZoneBar').addEventListener('click', (e) => {
-      const btn = e.target.closest('.country-btn');
-      if (!btn) return;
-      const code = btn.dataset.country;
+    function selectCountry(code) {
       state.country = code;
       state.leagueId = COUNTRIES[code].defaultLeague;
       state.detailView = null;
@@ -5539,6 +5864,11 @@
       renderTicker();
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    document.getElementById('countryZoneBar').addEventListener('click', (e) => {
+      const btn = e.target.closest('.country-btn');
+      if (!btn) return;
+      selectCountry(btn.dataset.country);
     });
 
     document.getElementById('copaMobileTabs').addEventListener('click', (e) => {
