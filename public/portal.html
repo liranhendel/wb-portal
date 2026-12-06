@@ -1382,23 +1382,25 @@
       const euroBar = document.getElementById('euroIsraeliPlayersBar');
 
       if (state.country === 'IL') {
-        grid.className = 'flex sm:grid sm:grid-cols-3 gap-3 sm:gap-3.5 overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0 pb-1 sm:pb-0';
+        grid.className = 'grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5';
         euroBar.classList.add('hidden');
         grid.innerHTML = c.leagues.map(id => {
           const lg = LEAGUES[id];
           const active = id === state.leagueId;
           const leader = [...lg.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a))[0];
           return `
-            <button data-pick-league="${esc(id)}" class="max-sm:shrink-0 max-sm:w-[84%] max-sm:snap-center dyn-card text-right rounded-2xl p-4 sm:p-5 border-2 flex flex-col justify-between relative overflow-hidden ${esc(active ? 'fed-header-bg text-white border-[#0038b8] shadow-xl' : 'bg-white/95 backdrop-blur-[2px] text-slate-900 border-slate-200/90 hover:border-[#0038b8]')}">
-              <div>
-                <div class="flex items-center justify-between gap-2 mb-2">
+            <button data-pick-league="${esc(id)}" class="dyn-card text-right rounded-2xl p-3.5 sm:p-5 border-2 flex flex-col justify-between relative overflow-hidden ${esc(active ? 'fed-header-bg text-white border-[#0038b8] shadow-xl' : 'bg-white/95 backdrop-blur-[2px] text-slate-900 border-slate-200/90 hover:border-[#0038b8]')}">
+              <div class="max-sm:flex max-sm:items-center max-sm:gap-3">
+                <div class="flex items-center justify-between gap-2 mb-2 max-sm:mb-0 max-sm:order-last max-sm:flex-col max-sm:gap-1 max-sm:shrink-0">
                   <span class="text-[10px] font-black px-2.5 py-0.5 rounded-full ${esc(active ? 'bg-white text-[#0038b8]' : 'bg-blue-50 text-[#0038b8]')}">★ ${esc(active ? 'ליגה נבחרת' : 'שלב 1')}</span>
                   <span class="text-[11px] font-bold tabular-nums ${esc(active ? 'text-blue-100' : 'text-slate-500')}">${esc(lg.standings.length)} קבוצות</span>
                 </div>
-                <div class="font-black text-xl tracking-tight">${esc(lg.name)}</div>
-                <div class="text-xs mt-1.5 ${esc(active ? 'text-blue-100' : 'text-slate-500')}">מוליכה: <strong class="${esc(active ? 'text-amber-300' : 'text-slate-900')}">${esc(leader ? leader.name : '')}</strong> <span class="tabular-nums">(${esc(leader.w)}-${esc(leader.l)})</span></div>
+                <div class="max-sm:flex-1 max-sm:min-w-0">
+                <div class="font-black text-xl max-sm:text-[17px] tracking-tight">${esc(lg.name)}</div>
+                <div class="text-xs mt-1.5 max-sm:mt-0.5 max-sm:truncate ${esc(active ? 'text-blue-100' : 'text-slate-500')}">מוליכה: <strong class="${esc(active ? 'text-amber-300' : 'text-slate-900')}">${esc(leader ? leader.name : '')}</strong> <span class="tabular-nums">(${esc(leader.w)}-${esc(leader.l)})</span></div>
+                </div>
               </div>
-              <div class="mt-3.5 pt-2.5 border-t ${esc(active ? 'border-white/20 text-blue-100' : 'border-slate-100 text-slate-500')} flex items-center justify-between text-[11px] font-bold">
+              <div class="max-sm:hidden mt-3.5 pt-2.5 border-t ${esc(active ? 'border-white/20 text-blue-100' : 'border-slate-100 text-slate-500')} flex items-center justify-between text-[11px] font-bold">
                 <span class="tabular-nums">${esc(lg.results.length)} תוצאות · ${esc(lg.upcoming.length)} קרובים</span>
                 <span class="${esc(active ? 'text-white' : 'text-[#0038b8]')}">הצג ←</span>
               </div>
