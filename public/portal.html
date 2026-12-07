@@ -5514,7 +5514,160 @@
         if (state.mainTab === 'comparar') renderCompare();
       }
       renderMobileChrome();
+      syncHistory();
     }
+
+    // ===================== HISTORY / BACK BUTTON (כפתור "חזרה" + קישורים ישירים) =====================
+    // כל מסך (לשונית, מרכז משחק, עמוד קבוצה) מקבל כתובת (#/IL/15751/match/...) ורשומה בהיסטוריה,
+    // כך ש"חזרה" בטלפון או בדפדפן חוזרת למסך הקודם במקום לצאת מהאתר, וגם חלונות מלמטה וחיפוש נסגרים ב"חזרה".
+    const NAV_TABS = ['calendario', 'clasificacion', 'equipos', 'comparar', 'copa'];
+    const nav = { inited: false, started: false, restoring: false, overlayEntry: false, pendingBack: false, afterPop: [], key: '', idx: 0, lastY: 0 };
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    window.addEventListener('scroll', () => { nav.lastY = window.scrollY; }, { passive: true });
+
+    function navSnapshot() {
+      const n = { c: state.country, l: state.leagueId, t: state.mainTab, h: (isMobile() && state.mobileHome) ? 1 : 0, d: state.detailView || null };
+      if (n.d === 'match') { n.m = state.activeMatchId; n.ml = state.activeMatchLeagueId; n.ms = state.matchSubTab; }
+      if (n.d === 'team') { n.tn = state.activeTeamName; n.tl = state.activeTeamLeagueId; }
+      return n;
+    }
+    function navLevel(n) { return n.d ? 2 : (n.h ? 0 : 1); }
+    function navKey(n) {
+      if (n.d === 'match') return 'match|' + n.ml + '|' + n.m;
+      if (n.d === 'team') return 'team|' + n.tl + '|' + n.tn;
+      return n.h ? 'home' : 'tab|' + n.t;
+    }
+    function navUrl(n) {
+      const seg = n.d === 'match' ? 'match/' + encodeURIComponent(n.m)
+        : n.d === 'team' ? 'team/' + encodeURIComponent(n.tn)
+        : (n.h ? 'home' : n.t);
+      return '#/' + n.c + '/' + n.l + '/' + seg;
+    }
+    function navFromHash(hash) {
+      const m = /^#\/([A-Z]{2})\/([^/]+)\/(.+)$/.exec(hash || '');
+      if (!m) return null;
+      const n = { c: m[1], l: m[2], t: 'calendario', h: 0, d: null };
+      try {
+        const seg = m[3];
+        if (seg.startsWith('match/')) { n.d = 'match'; n.m = decodeURIComponent(seg.slice(6)); n.ml = n.l; }
+        else if (seg.startsWith('team/')) { n.d = 'team'; n.tn = decodeURIComponent(seg.slice(5)); n.tl = n.l; }
+        else if (seg === 'home') n.h = 1;
+        else n.t = seg;
+      } catch (e) { return null; }
+      return n;
+    }
+    // מחיל מצב ניווט על ה-state (עם בדיקת תקינות). מחזיר false אם הכתובת לא מתאימה לנתונים.
+    function applyNav(n) {
+      if (!n || !LEAGUES[n.l]) return false;
+      const country = LEAGUES[n.l].country || n.c;
+      if (!COUNTRIES[country]) return false;
+      if (n.l !== state.leagueId) {
+        state.selectedRound = 'ALL'; state.filterTeam = ''; state.filterVenue = ''; state.compareA = ''; state.compareB = '';
+      }
+      state.country = country;
+      state.leagueId = n.l;
+      state.mainTab = (NAV_TABS.includes(n.t) && (n.t !== 'copa' || COUNTRIES[country].hasCup)) ? n.t : 'calendario';
+      state.mobileHome = !!n.h;
+      state.detailView = null;
+      if (n.d === 'match') {
+        const ml = LEAGUES[n.ml] ? n.ml : n.l;
+        if ((LEAGUES[ml].results || []).some(r => r.id === n.m)) {
+          state.detailView = 'match'; state.activeMatchId = n.m; state.activeMatchLeagueId = ml; state.leagueId = ml;
+          state.matchSubTab = n.ms || 'resumen';
+        }
+      } else if (n.d === 'team') {
+        const tl = LEAGUES[n.tl] ? n.tl : n.l;
+        if ((LEAGUES[tl].standings || []).some(t => t.name === n.tn)) {
+          state.detailView = 'team'; state.activeTeamName = n.tn; state.activeTeamLeagueId = tl; state.leagueId = tl;
+        }
+      }
+      return true;
+    }
+    function navInit() {
+      nav.inited = true;
+      const st = history.state;
+      applyNav((st && st.nav) || navFromHash(location.hash));
+    }
+    function syncHistory() {
+      if (!nav.inited || nav.restoring || nav.overlayEntry || nav.pendingBack) return;
+      const n = navSnapshot(), k = navKey(n), url = navUrl(n);
+      if (!nav.started) {
+        nav.started = true; nav.key = k;
+        const st = history.state;
+        if (st && st.nav) { nav.idx = st.i || 0; history.replaceState({ nav: n, i: nav.idx, y: st.y || 0 }, '', url); return; }   // רענון: המחסנית נשמרת
+        if (n.d) {   // קישור ישיר למשחק/קבוצה: מניחים מתחתיו את הרשימה, כדי ש"חזרה" תעבוד
+          const base = { c: n.c, l: n.l, t: n.d === 'match' ? 'calendario' : 'equipos', h: 0, d: null };
+          history.replaceState({ nav: base, i: 0, y: 0 }, '', navUrl(base));
+          nav.idx = 1;
+          history.pushState({ nav: n, i: 1, y: 0 }, '', url);
+          return;
+        }
+        nav.idx = 0;
+        history.replaceState({ nav: n, i: 0, y: 0 }, '', url);
+        return;
+      }
+      const cur = history.state && history.state.nav;
+      const curY = (history.state && history.state.y) || 0;
+      if (k === nav.key) { history.replaceState({ nav: n, i: nav.idx, y: curY }, '', url); return; }
+      nav.key = k;
+      if (cur && navLevel(n) === 1 && navLevel(cur) === 1) {   // מעבר בין לשוניות: מחליף רשומה, לא מוסיף
+        history.replaceState({ nav: n, i: nav.idx, y: 0 }, '', url);
+        return;
+      }
+      if (cur) history.replaceState({ nav: cur, i: nav.idx, y: nav.lastY }, '');   // שומר את מיקום הגלילה של המסך שעוזבים
+      nav.idx += 1;
+      history.pushState({ nav: n, i: nav.idx, y: 0 }, '', url);
+    }
+    function navOverlayVisible() { return sheetIsOpen || !msEl.root.classList.contains('hidden'); }
+    function navOverlayOpened() {
+      if (!nav.started) return;
+      if (nav.pendingBack) { nav.afterPop.push(() => { if (navOverlayVisible()) navOverlayOpened(); }); return; }
+      if (nav.overlayEntry) return;
+      history.pushState({ nav: navSnapshot(), i: nav.idx, y: nav.lastY, ov: 1 }, '', location.href);
+      nav.overlayEntry = true;
+    }
+    function navOverlayClosed() {
+      if (!nav.overlayEntry || navOverlayVisible()) return;
+      nav.overlayEntry = false;
+      nav.pendingBack = true;
+      history.back();
+      setTimeout(() => { if (nav.pendingBack) { nav.pendingBack = false; nav.afterPop.splice(0).forEach(f => f()); syncHistory(); } }, 800);
+    }
+    // כפתור "חזרה" שבדף: חוזר צעד אחד בהיסטוריה (כמו כפתור החזרה של הטלפון); בלי היסטוריה – סוגר את המסך
+    function navBack() {
+      if (history.state && history.state.i > 0 && !nav.overlayEntry) { history.back(); return; }
+      state.detailView = null;
+      renderAll();
+    }
+    window.addEventListener('popstate', e => {
+      if (nav.pendingBack) {   // זו החזרה שאנחנו ביקשנו לסגירת חלון: מיישרים את ההיסטוריה עם המצב הנוכחי
+        nav.pendingBack = false;
+        const q = nav.afterPop.splice(0);
+        syncHistory();
+        q.forEach(f => f());
+        return;
+      }
+      if (nav.overlayEntry) {   // המשתמש לחץ "חזרה" כשחלון פתוח: רק סוגרים אותו
+        nav.overlayEntry = false;
+        closeSheet();
+        closeSearchOverlay();
+        return;
+      }
+      const st = e.state;
+      const n = (st && st.nav) || navFromHash(location.hash);
+      if (!n) return;
+      nav.restoring = true;
+      const ok = applyNav(n);
+      if (ok) renderAll();
+      nav.restoring = false;
+      if (!ok) return;
+      const snap = navSnapshot();
+      nav.key = navKey(snap);
+      nav.idx = (st && st.i) || 0;
+      const y = (st && st.y) || 0;
+      history.replaceState({ nav: snap, i: nav.idx, y }, '', navUrl(snap));
+      requestAnimationFrame(() => window.scrollTo(0, y));
+    });
 
     // ===================== MOBILE APP SHELL (טלפון: ניווט תחתון, סרגל עליון דק, חלונות מלמטה) =====================
     const mqMobile = window.matchMedia('(max-width: 639px)');
@@ -5604,6 +5757,7 @@
       sheetEl.root.classList.remove('hidden');
       document.documentElement.style.overflow = 'hidden';
       sheetIsOpen = true;
+      navOverlayOpened();
       requestAnimationFrame(() => requestAnimationFrame(() => {
         sheetEl.backdrop.classList.remove('opacity-0');
         sheetEl.panel.classList.remove('translate-y-full');
@@ -5616,6 +5770,7 @@
       sheetEl.panel.classList.add('translate-y-full');
       document.documentElement.style.overflow = '';
       setTimeout(() => { if (!sheetIsOpen) sheetEl.root.classList.add('hidden'); }, 240);
+      navOverlayClosed();
     }
     function openCountrySheet() {
       const rows = Object.values(COUNTRIES).map(c => {
@@ -5744,11 +5899,13 @@
       msEl.root.classList.remove('hidden');
       document.documentElement.style.overflow = 'hidden';
       setTimeout(() => msEl.input.focus(), 30);
+      navOverlayOpened();
     }
     function closeSearchOverlay() {
       msEl.root.classList.add('hidden');
       msEl.input.blur();
       if (!sheetIsOpen) document.documentElement.style.overflow = '';
+      navOverlayClosed();
     }
     msEl.input.addEventListener('input', renderMobileSearchResults);
     msEl.results.addEventListener('click', e => {
@@ -5930,9 +6087,9 @@
       state.mainTab = 'comparar';
       renderAll();
     });
-    document.getElementById('backFromMatchBtn').addEventListener('click', () => { state.detailView = null; renderAll(); });
-    document.getElementById('backFromTeamBtn').addEventListener('click', () => { state.detailView = null; renderAll(); });
-    document.querySelectorAll('.match-sub-btn').forEach(b => b.addEventListener('click', () => { state.matchSubTab = b.dataset.matchSub; renderMatchCenter(); }));
+    document.getElementById('backFromMatchBtn').addEventListener('click', navBack);
+    document.getElementById('backFromTeamBtn').addEventListener('click', navBack);
+    document.querySelectorAll('.match-sub-btn').forEach(b => b.addEventListener('click', () => { state.matchSubTab = b.dataset.matchSub; renderMatchCenter(); syncHistory(); }));
     document.querySelectorAll('.chart-mode-btn').forEach(b => b.addEventListener('click', () => { state.matchChartMode = b.dataset.chartMode; renderMatchCenter(); }));
 
     function selectCountry(code) {
@@ -5964,6 +6121,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       if (window.lucide) lucide.createIcons();
+      navInit();
       renderTicker();
       renderAll();
     });
