@@ -328,7 +328,17 @@
       <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl p-3.5 shadow-sm space-y-3">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="roundCarousel"></div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2.5 border-t border-slate-100 items-center">
+        <div id="mobileFilterRow" class="sm:hidden flex items-center gap-2 pt-2.5 border-t border-slate-100">
+          <button id="mobileFilterBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl bg-slate-50 border border-slate-200 text-xs font-extrabold text-slate-800 active:bg-slate-100">
+            <span id="mobileFilterIcon" class="theme-text"></span>
+            <span>סינון</span>
+            <span id="mobileFilterCount" class="hidden min-w-[18px] h-[18px] px-1 rounded-full theme-bg text-white text-[10px] font-black items-center justify-center tabular-nums">0</span>
+          </button>
+          <button id="mobileVideoChip" type="button" class="inline-flex items-center gap-1 px-3 min-h-[40px] rounded-xl border text-xs font-extrabold">▶ שידור</button>
+          <span id="mobileMatchCount" class="mr-auto text-xs font-black text-[#0038b8] tabular-nums"></span>
+        </div>
+
+        <div class="max-sm:hidden grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2.5 border-t border-slate-100 items-center">
           <div class="sm:col-span-4">
             <select id="filterTeamSelect" class="w-full bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 transition"></select>
           </div>
@@ -369,7 +379,7 @@
         <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-l from-slate-50 to-white">
           <div>
             <h2 class="font-black text-base text-slate-900" id="standingsTitle">טבלת דירוג</h2>
-            <p class="text-[11px] text-slate-500">לחץ על כותרת עמודה למיון דינמי, או על שורת קבוצה לפתיחת עמוד הקבוצה המלא</p>
+            <p class="max-sm:hidden text-[11px] text-slate-500">לחץ על כותרת עמודה למיון דינמי, או על שורת קבוצה לפתיחת עמוד הקבוצה המלא</p>
           </div>
           <a id="standingsLogligBtn" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-full transition">טבלה ב-Loglig ↗</a>
         </div>
@@ -413,7 +423,7 @@
           <span>הצג את כל 56 הקבוצות (ישראל, ספרד, איטליה וגרמניה)</span>
         </label>
       </div>
-      <div id="teamsGridContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      <div id="teamsGridContainer" class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5"></div>
     </section>
 
     <!-- VIEW D: HEAD-TO-HEAD TEAM COMPARISON (השוואת קבוצות אינטראקטיבית) -->
@@ -422,13 +432,13 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="font-black text-base text-slate-900">השוואת קבוצות ראש-בראש</h2>
-            <p class="text-xs text-slate-500">בחר שתי קבוצות בליגה להשוואה מיידית של ממוצעים, הפרשים ומפגש ישיר בעונה</p>
+            <p class="max-sm:hidden text-xs text-slate-500">בחר שתי קבוצות בליגה להשוואה מיידית של ממוצעים, הפרשים ומפגש ישיר בעונה</p>
           </div>
           <button id="swapCompareBtn" class="text-xs font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-full transition">⇄ החלף צדדים</button>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <select id="compareTeamA" class="w-full bg-slate-50 border-2 border-[#0038b8]/30 rounded-xl px-3.5 py-2.5 text-sm font-extrabold text-slate-900"></select>
-          <select id="compareTeamB" class="w-full bg-slate-50 border-2 border-rose-500/30 rounded-xl px-3.5 py-2.5 text-sm font-extrabold text-slate-900"></select>
+        <div class="grid grid-cols-2 gap-2 sm:gap-3">
+          <select id="compareTeamA" class="min-w-0 w-full bg-slate-50 border-2 border-[#0038b8]/30 rounded-xl px-2 sm:px-3.5 max-sm:min-h-[48px] py-2.5 text-xs sm:text-sm font-extrabold text-slate-900"></select>
+          <select id="compareTeamB" class="min-w-0 w-full bg-slate-50 border-2 border-rose-500/30 rounded-xl px-2 sm:px-3.5 max-sm:min-h-[48px] py-2.5 text-xs sm:text-sm font-extrabold text-slate-900"></select>
         </div>
         <div id="compareResultPanel" class="space-y-4 pt-2"></div>
       </div>
@@ -1492,6 +1502,21 @@
     }
 
     // ===================== VIEW A: CALENDARIO =====================
+    let lastCalendarCount = 0;
+    function renderMobileFilterRow(count) {
+      const n = (state.filterTeam ? 1 : 0) + (state.filterVenue ? 1 : 0) + (state.showPast ? 0 : 1) + (state.videoOnly ? 1 : 0);
+      const icon = document.getElementById('mobileFilterIcon');
+      if (icon && !icon.firstChild) icon.innerHTML = mIcon('filter');
+      const badge = document.getElementById('mobileFilterCount');
+      badge.textContent = String(n);
+      badge.classList.toggle('hidden', n === 0);
+      badge.classList.toggle('inline-flex', n > 0);
+      const cnt = count === 1 ? 'משחק אחד' : `${count} משחקים`;
+      document.getElementById('mobileMatchCount').textContent = cnt;
+      document.getElementById('mobileVideoChip').className = `inline-flex items-center gap-1 px-3 min-h-[40px] rounded-xl border text-xs font-extrabold ${state.videoOnly ? 'bg-rose-600 border-rose-600 text-white' : 'bg-slate-50 border-slate-200 text-rose-700 active:bg-slate-100'}`;
+      const done = document.getElementById('sheetFilterDone');
+      if (done) done.textContent = count === 1 ? 'הצג משחק אחד' : `הצג ${count} משחקים`;
+    }
     function renderCalendario() {
       const l = getLeague();
       const all = getAllMatchesForLeague(l);
@@ -1529,6 +1554,8 @@
         return true;
       });
       document.getElementById('matchCounterBadge').textContent = `${filtered.length} משחקים`;
+      lastCalendarCount = filtered.length;
+      renderMobileFilterRow(filtered.length);
 
       const chips = [];
       if (state.selectedRound !== 'ALL') chips.push({ label: `מחזור ${state.selectedRound}`, clear: 'round' });
@@ -1569,15 +1596,15 @@
             <span>${esc(formatHebrewDate(date))}</span>
             <span class="text-slate-400 font-semibold tabular-nums">(${esc(date)})</span>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3.5">
             ${list.map(m => {
               const hc = getTeamColor(m.home), ac = getTeamColor(m.away);
               const hWin = m.ended && m.homeScore > m.awayScore;
               const aWin = m.ended && m.awayScore > m.homeScore;
               const isClose = m.ended && Math.abs(m.homeScore - m.awayScore) <= 5;
               return `
-                <div class="dyn-card bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between" style="border-right: 4px solid ${esc(hc)}; border-left: 4px solid ${esc(ac)};">
-                  <div class="p-4 space-y-3">
+                <div ${m.ended ? `data-card-match="${esc(m.id)}"` : ''} class="dyn-card bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between" style="border-right: 4px solid ${esc(hc)}; border-left: 4px solid ${esc(ac)};">
+                  <div class="p-4 max-sm:p-3 space-y-3 max-sm:space-y-1.5">
                     <div class="flex items-center justify-between text-[11px]">
                       <span class="font-bold text-slate-500 tabular-nums">${esc(m.roundNum ? `מחזור ${m.roundNum} · ` : '')}${esc(m.time || '')}</span>
                       <div class="flex items-center gap-1.5">
@@ -1589,24 +1616,24 @@
                         <span class="px-2.5 py-0.5 rounded-full font-extrabold ${esc(m.ended ? 'bg-[#0a142f] text-white' : 'bg-blue-50 text-[#0038b8]')}">${esc(m.ended ? 'נגמר' : 'בהמתנה')}</span>
                       </div>
                     </div>
-                    <div class="space-y-2">
+                    <div class="space-y-2 max-sm:space-y-1">
                       <div class="flex items-center justify-between gap-2">
                         <button data-open-team="${esc(m.home)}" class="flex items-center gap-2.5 text-right min-w-0 hover:text-[#0038b8] transition">
-                          ${renderTeamBadge(m.home, 'w-10 h-10 sm:w-11 sm:h-11', 'text-xs')}
+                          ${renderTeamBadge(m.home, 'w-8 h-8 sm:w-11 sm:h-11', 'text-[10px] sm:text-xs')}
                           <span class="text-sm truncate ${esc(hWin ? 'font-black text-slate-950' : 'font-semibold text-slate-600')}">${esc(m.home)}</span>
                         </button>
-                        <span class="tabular-nums text-lg ${esc(hWin ? 'font-black text-slate-950' : 'font-bold text-slate-400')}">${esc(m.ended ? m.homeScore : '—')}</span>
+                        <span class="tabular-nums text-lg max-sm:text-base ${esc(hWin ? 'font-black text-slate-950' : 'font-bold text-slate-400')}">${esc(m.ended ? m.homeScore : '—')}</span>
                       </div>
                       <div class="flex items-center justify-between gap-2">
                         <button data-open-team="${esc(m.away)}" class="flex items-center gap-2.5 text-right min-w-0 hover:text-[#0038b8] transition">
-                          ${renderTeamBadge(m.away, 'w-10 h-10 sm:w-11 sm:h-11', 'text-xs')}
+                          ${renderTeamBadge(m.away, 'w-8 h-8 sm:w-11 sm:h-11', 'text-[10px] sm:text-xs')}
                           <span class="text-sm truncate ${esc(aWin ? 'font-black text-slate-950' : 'font-semibold text-slate-600')}">${esc(m.away)}</span>
                         </button>
-                        <span class="tabular-nums text-lg ${esc(aWin ? 'font-black text-slate-950' : 'font-bold text-slate-400')}">${esc(m.ended ? m.awayScore : '—')}</span>
+                        <span class="tabular-nums text-lg max-sm:text-base ${esc(aWin ? 'font-black text-slate-950' : 'font-bold text-slate-400')}">${esc(m.ended ? m.awayScore : '—')}</span>
                       </div>
                     </div>
                   </div>
-                  <div class="px-4 py-2.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
+                  <div class="px-4 max-sm:px-3 py-2.5 max-sm:py-1.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
                     <span class="text-slate-500 truncate">${esc(m.venue || '')}</span>
                     ${m.ended
                       ? `<button data-open-match="${esc(m.id)}" class="font-black text-[#0038b8] hover:underline shrink-0">מרכז משחק ‹</button>`
@@ -1620,6 +1647,11 @@
       `).join('');
 
       container.querySelectorAll('[data-open-match]').forEach(b => b.addEventListener('click', () => openMatchCenter(b.dataset.openMatch, state.leagueId, 'resumen')));
+      // טלפון: לחיצה על כל הכרטיס של משחק שהסתיים פותחת את מרכז המשחק
+      container.querySelectorAll('[data-card-match]').forEach(card => card.addEventListener('click', e => {
+        if (!isMobile() || e.target.closest('button, a')) return;
+        openMatchCenter(card.dataset.cardMatch, state.leagueId, 'resumen');
+      }));
       container.querySelectorAll('[data-watch-match]').forEach(b => b.addEventListener('click', () => openMatchCenter(b.dataset.watchMatch, state.leagueId, 'video')));
       container.querySelectorAll('[data-add-live]').forEach(b => b.addEventListener('click', () => openVideoModal(b.dataset.addLive, b.dataset.addLabel, state.customVideos[b.dataset.addLive] || '')));
       container.querySelectorAll('[data-open-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.openTeam, state.leagueId)));
@@ -1725,17 +1757,17 @@
           const diff = getTeamDiff(t);
           const form = getTeamForm(lg, t.name);
           cards.push(`
-            <button data-card-team="${esc(t.name)}" data-card-league="${esc(lid)}" class="dyn-card bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200/90 hover:border-[#0038b8] p-4 shadow-sm text-right flex items-center gap-3.5">
-              ${renderTeamBadge(t.name, 'w-16 h-16 sm:w-20 sm:h-20', 'text-lg')}
-              <div class="min-w-0 flex-1">
-                <div class="text-[11px] font-extrabold text-[#0038b8]">${esc(lg.name)} · מקום #${esc(idx + 1)}</div>
+            <button data-card-team="${esc(t.name)}" data-card-league="${esc(lid)}" class="dyn-card bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200/90 hover:border-[#0038b8] p-4 max-sm:p-3 shadow-sm text-right max-sm:text-center flex max-sm:flex-col items-center gap-3.5 max-sm:gap-2 min-w-0">
+              ${renderTeamBadge(t.name, 'w-16 h-16 max-sm:w-14 max-sm:h-14 sm:w-20 sm:h-20', 'text-lg')}
+              <div class="min-w-0 max-sm:w-full flex-1">
+                <div class="text-[11px] font-extrabold text-[#0038b8] max-sm:truncate">${esc(lg.name)} · <span class="max-sm:hidden">מקום #${esc(idx + 1)}</span><span class="sm:hidden">#${esc(idx + 1)}</span></div>
                 <div class="font-black text-sm text-slate-900 truncate mt-0.5">${esc(t.name)}</div>
-                <div class="text-xs text-slate-500 mt-1 flex items-center justify-between gap-2 tabular-nums">
+                <div class="text-xs text-slate-500 mt-1 flex items-center justify-between max-sm:justify-center max-sm:flex-wrap gap-x-2 gap-y-1 tabular-nums">
                   <span><strong class="text-slate-800">${esc(t.w)}-${esc(t.l)}</strong> · ${esc(t.pts)} נק׳ · <span dir="ltr" class="${esc(diff >= 0 ? 'text-emerald-700' : 'text-rose-700')} font-bold">${esc(diff > 0 ? '+' + diff : diff)}</span></span>
                   <span class="inline-flex gap-0.5">${form.slice(-3).map(w => `<span class="w-2 h-2 rounded-full ${esc(w ? 'bg-emerald-500' : 'bg-rose-500')}"></span>`).join('')}</span>
                 </div>
               </div>
-              <span class="text-slate-400 font-black">‹</span>
+              <span class="text-slate-400 font-black max-sm:hidden">‹</span>
             </button>
           `);
         });
@@ -5499,7 +5531,8 @@
       trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
       compare: '<path d="M7 7h13M7 7l3-3M7 7l3 3M17 17H4M17 17l-3-3M17 17l-3 3"/>',
       link: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
-      check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>'
+      check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+      filter: '<path d="M3 6h10.5M18.5 6H21M3 12h4.5M12.5 12H21M3 18h12.5M20.5 18H21"/><circle cx="16" cy="6" r="2.5"/><circle cx="10" cy="12" r="2.5"/><circle cx="18" cy="18" r="2.5"/>'
     };
     function mIcon(name, cls) {
       return `<svg viewBox="0 0 24 24" class="mi ${cls || ''}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MI[name]}</svg>`;
@@ -5600,6 +5633,34 @@
       }).join('');
       openSheet('בחירת מדינה', `<div class="space-y-1">${rows}</div>`);
     }
+    function openFilterSheet() {
+      const l = getLeague();
+      const all = getAllMatchesForLeague(l);
+      const teams = l.standings.map(t => t.name);
+      const venues = [...new Set(all.map(m => m.venue).filter(Boolean))].sort();
+      const selCls = 'w-full bg-slate-50 border border-slate-200 rounded-xl px-3 min-h-[48px] text-sm font-bold text-slate-900';
+      const rowCls = 'flex items-center justify-between gap-3 min-h-[52px] px-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-extrabold';
+      openSheet('סינון משחקים', `
+        <div class="space-y-3 pt-1">
+          <label class="block"><span class="block text-xs font-extrabold text-slate-500 mb-1.5">קבוצה</span>
+            <select id="sheetFilterTeam" class="${selCls}">
+              <option value="">כל הקבוצות (${esc(teams.length)})</option>
+              ${teams.map(t => `<option value="${esc(t)}" ${state.filterTeam === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+            </select></label>
+          <label class="block"><span class="block text-xs font-extrabold text-slate-500 mb-1.5">אולם</span>
+            <select id="sheetFilterVenue" class="${selCls}">
+              <option value="">כל האולמות (${esc(venues.length)})</option>
+              ${venues.map(v => `<option value="${esc(v)}" ${state.filterVenue === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+            </select></label>
+          <label class="${rowCls} text-slate-800"><span>כולל משחקים שהסתיימו</span><input id="sheetFilterPast" type="checkbox" ${state.showPast ? 'checked' : ''} class="accent-[#0038b8] w-6 h-6" /></label>
+          <label class="${rowCls} text-rose-700"><span>▶ עם שידור בלבד</span><input id="sheetFilterVideo" type="checkbox" ${state.videoOnly ? 'checked' : ''} class="accent-rose-600 w-6 h-6" /></label>
+          <div class="flex gap-2 pt-1">
+            <button type="button" data-filter-reset class="flex-1 min-h-[50px] rounded-xl bg-slate-100 active:bg-slate-200 text-sm font-extrabold text-slate-700">איפוס</button>
+            <button type="button" id="sheetFilterDone" data-filter-done class="flex-[2] min-h-[50px] rounded-xl theme-bg text-white text-sm font-black"></button>
+          </div>
+        </div>`);
+      renderMobileFilterRow(lastCalendarCount);
+    }
     function openMoreSheet() {
       const c = COUNTRIES[state.country];
       const items = [];
@@ -5632,7 +5693,26 @@
       renderAll();
       window.scrollTo({ top: 0 });
     }
+    sheetEl.body.addEventListener('change', e => {
+      const id = e.target.id;
+      if (id === 'sheetFilterTeam') state.filterTeam = e.target.value;
+      else if (id === 'sheetFilterVenue') state.filterVenue = e.target.value;
+      else if (id === 'sheetFilterPast') state.showPast = e.target.checked;
+      else if (id === 'sheetFilterVideo') state.videoOnly = e.target.checked;
+      else return;
+      renderCalendario();
+    });
     sheetEl.body.addEventListener('click', e => {
+      if (e.target.closest('[data-filter-done]')) { closeSheet(); return; }
+      if (e.target.closest('[data-filter-reset]')) {
+        state.filterTeam = ''; state.filterVenue = ''; state.showPast = true; state.videoOnly = false;
+        renderCalendario();
+        document.getElementById('sheetFilterTeam').value = '';
+        document.getElementById('sheetFilterVenue').value = '';
+        document.getElementById('sheetFilterPast').checked = true;
+        document.getElementById('sheetFilterVideo').checked = false;
+        return;
+      }
       const c = e.target.closest('[data-sheet-country]');
       if (c) { closeSheet(); selectCountry(c.dataset.sheetCountry); return; }
       const m = e.target.closest('[data-more]');
@@ -5787,6 +5867,8 @@
 
     document.querySelectorAll('.main-tab-btn').forEach(b => b.addEventListener('click', () => { state.detailView = null; state.mobileHome = false; state.mainTab = b.dataset.mainTab; renderAll(); if (window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'smooth' }); }));
     document.getElementById('brandResetBtn').addEventListener('click', () => { state.detailView = null; state.mobileHome = true; state.mainTab = 'calendario'; renderAll(); if (isMobile()) window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    document.getElementById('mobileFilterBtn').addEventListener('click', openFilterSheet);
+    document.getElementById('mobileVideoChip').addEventListener('click', () => { state.videoOnly = !state.videoOnly; renderCalendario(); });
     document.getElementById('filterTeamSelect').addEventListener('change', e => { state.filterTeam = e.target.value; renderCalendario(); });
     document.getElementById('filterVenueSelect').addEventListener('change', e => { state.filterVenue = e.target.value; renderCalendario(); });
     document.getElementById('togglePastGames').addEventListener('change', e => { state.showPast = e.target.checked; renderCalendario(); });
