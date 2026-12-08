@@ -15,17 +15,9 @@ export interface PromptContext {
   away?: string;
   date?: string;
   leagueName?: string;
+  /** הסגלים לא נשלחים למודל: התאמת השמות לסגל נעשית בשרת (lib/rosterMatch.ts). */
   homeRoster?: RosterHint[];
   awayRoster?: RosterHint[];
-}
-
-function namesOnly(label: string, roster?: RosterHint[]): string {
-  if (!Array.isArray(roster) || !roster.length) return "";
-  const names = roster
-    .map(p => String(p?.name || "").trim())
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b, "he"));
-  return names.length ? `${label}: ${names.join(", ")}` : "";
 }
 
 export function buildTablesPrompt(ctx: PromptContext): string {
@@ -36,20 +28,16 @@ export function buildTablesPrompt(ctx: PromptContext): string {
   ]
     .filter(Boolean)
     .join(" | ");
-  const dictionary = [namesOnly(`Home (${ctx.home || "Home"})`, ctx.homeRoster), namesOnly(`Away (${ctx.away || "Away"})`, ctx.awayRoster)]
-    .filter(Boolean)
-    .join("\n");
-
   return `You are a careful transcriber of an Israeli wheelchair basketball scoresheet (the Israeli Association for Disabled Sports form, FIBA style). The images are crops of ONE handwritten sheet: the whole sheet, the Home team block, the Away team block, and the final score with the quarter results.
 
 YOU TRANSCRIBE WHAT IS WRITTEN, NOT WHAT IS EXPECTED. Never use a value just because it is plausible.
-${contextHint ? `Context: ${contextHint}\n` : ""}${dictionary ? `\nSPELLING DICTIONARY (names only, alphabetical, NOT an answer key and NOT in sheet order):\n${dictionary}\nUse it only to spell a name you can already read. Never add a player who is not written on the sheet. Jersey numbers always come from the sheet, never from memory.\n` : ""}
+${contextHint ? `Context: ${contextHint}\n` : ""}
 HOW EACH TEAM BLOCK IS LAID OUT (the form is Hebrew, so it reads right to left):
 - Above the table: "קבוצה א' (מארחת)" = HOME or "קבוצה ב' (אורחת)" = AWAY, with the team name handwritten next to it.
 - The table has one row per player. Columns, from the right edge to the left:
   1. "עבירות" 1 2 3 4 5: five small boxes. Each personal foul is recorded by writing or scribbling in the next box (often a letter such as P, T, U or D is written inside, or the box is filled or crossed). "fouls" = the number of boxes in THAT player's row that contain any ink. 0 when all five boxes are empty. Never more than 5.
   2. "מס' שחקן": the jersey number, handwritten.
-  3. "שם השחקן": the player's name, handwritten, often slanted and written across the printed line.
+  3. "שם השחקן": the player's name, handwritten, often slanted and written across the printed line. Transcribe the letters exactly as you read them, in Hebrew. If only a first name is written, give only the first name. Do not replace a name with a similar or familiar one, and do not complete missing letters: a later step matches names to the team's roster.
   4. "ניקוד" (far left): the player's CLASSIFICATION, a value like 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5. It is not the points he scored.
 - A row is one horizontal band between two printed lines. Read the jersey number, the name, the classification and the fouls of the SAME band. Handwriting drifts up or down, so follow the band, and do not shift a name to the neighbouring jersey number.
 - Rows with no jersey number and no name are empty: skip them. Players are listed in the order of the rows.
@@ -85,7 +73,7 @@ Return strictly valid JSON:
 /** הפניה לקריאה חוזרת: איפה הקריאה הקודמת של אותו מודל לא עקבית. לא כוללת את התוצאה הסופית ולא את הסגל. */
 export interface LogFeedback {
   previous: string[];
-  problem: { kind: "gap" | "order" | "format" | "unknownJersey"; from?: number; to?: number; jerseys?: string[] };
+  problem: { kind: "gap" | "order" | "format" | "unknownJersey"; from?: number; to?: number; jerseys?: string[]; validJerseys?: string[] };
 }
 
 function feedbackBlock(fb: LogFeedback, side: "home" | "away"): string {
@@ -99,7 +87,11 @@ function feedbackBlock(fb: LogFeedback, side: "home" | "away"): string {
   else if (p.kind === "unknownJersey" && (p.jerseys || []).includes("?"))
     issue = `Several scorer jersey numbers were written as "?". Look at each handwritten number again and give your best reading of its digits; use "?" only when you cannot tell at all.`;
   else if (p.kind === "unknownJersey")
-    issue = `Some jersey numbers could not be matched to a player on the team table (${(p.jerseys || []).join(", ")}). Re-read those handwritten numbers carefully, they may be misread.`;
+    issue = `Some jersey numbers could not be matched to a player on the team table (${(p.jerseys || []).join(", ")}).${
+      p.validJerseys && p.validJerseys.length
+        ? ` The jersey numbers written in this team's table on the same sheet are: ${p.validJerseys.join(", ")}. A scorer number is always one of them, and a joined stroke can make a 1 look like a 4 or a 7. Re-read each unmatched number and give the table number that fits the handwriting best.`
+        : " Re-read those handwritten numbers carefully, they may be misread."
+    }`;
   return `\nA PREVIOUS READING of this column had a problem. Its events were: ${JSON.stringify(fb.previous.slice(0, 60))}.\nProblem: ${issue}\nRead the whole column again from the beginning, looking at the images rather than at the previous list, and return the complete corrected list. Do not copy the previous list.\n`;
 }
 

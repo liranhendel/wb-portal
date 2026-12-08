@@ -13,7 +13,7 @@
 
 import { orderByHealth, runWithFallback, type GeminiResult, type ModelPlan } from "./gemini";
 import { buildLogPrompt, buildTablesPrompt, LOG_ROLE_LABELS, type LogFeedback, type PromptContext } from "./scoresheetPrompts";
-import { fillUnreadableJerseys, parseRunningEvents, quarterEndsNote, type LogParse } from "./runningScore";
+import { fillUnreadableJerseys, parseRunningEvents, type LogParse } from "./runningScore";
 import { checkTeamLog, type DecodedSheet, type DecodedTeam } from "./scoresheetValidation";
 
 export interface DecodeImagePart {
@@ -247,12 +247,15 @@ export async function runDecodePipeline(input: {
         if (!first.c.parse.ok && first.c.parse.problem && first.c.parse.problem.kind !== "format" && prev.length) {
           feedback = { previous: prev, problem: first.c.parse.problem };
         } else if (first.c.parse.ok && first.e.unknown && first.e.unknown.length) {
-          feedback = { previous: prev, problem: { kind: "unknownJersey", jerseys: first.e.unknown } };
+          const valid = (sideInfo(key).team?.players || []).map(p => String(p.number ?? "").trim().replace(/^#/, "")).filter(Boolean);
+          feedback = { previous: prev, problem: { kind: "unknownJersey", jerseys: first.e.unknown, validJerseys: valid } };
         }
-        for (const [i, temp] of [feedback ? 0.3 : 0.5, 0.9].entries()) {
+        // הפניה לפער באירועים נשלחת לניסיון אחד (השני דגימה רגילה, לגיוון). הפניה למספר חולצה שלא בטבלה נשלחת לשניהם
+        const both = feedback?.problem.kind === "unknownJersey";
+        for (const [i, temp] of [feedback ? 0.3 : 0.5, both ? 0.6 : 0.9].entries()) {
           const budgetMs = Math.min(left() - 1_000, 26_000);
           jobs.push(
-            readLog(key, models, apiKey, effLogParts, budgetMs, temp, attempts, `${key}#${i + 2}`, i === 0 ? feedback : undefined).then(c => {
+            readLog(key, models, apiKey, effLogParts, budgetMs, temp, attempts, `${key}#${i + 2}`, i === 0 || both ? feedback : undefined).then(c => {
               pools[key].push(c);
             })
           );
@@ -297,12 +300,6 @@ export async function runDecodePipeline(input: {
       valid: !!valid,
       quarterEnds: best.c.parse.quarterEnds
     };
-    if (valid) {
-      const label = key === "home" ? ctx.home || "קבוצת הבית" : ctx.away || "קבוצת החוץ";
-      const qs = key === "home" ? parsed.quarterScores?.home : parsed.quarterScores?.away;
-      const note = quarterEndsNote(label, valid.c.parse.quarterEnds, qs);
-      if (note) notes.push(note);
-    }
   }
 
   return { ok: true, parsed, modelUsed, home: outcomes.home, away: outcomes.away, logNotes: notes, attempts, failStatus: 0, failText: "" };
