@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
-import { GEMINI_BASE, runWithFallback } from "@/lib/gemini";
+import { claudeAttempt, DEFAULT_CLAUDE_MODEL, toClaudeBlocks } from "@/lib/claude";
+import { runAttempts, type Attempt } from "@/lib/decodeRunner";
+import { GEMINI_BASE, geminiAttempt } from "@/lib/gemini";
 import {
   assessDecodedSheet,
   enforceTeamRosterBoundary,
@@ -51,12 +53,13 @@ export async function POST(req: NextRequest) {
     if (!isAdminRequest(req)) {
       return NextResponse.json({ error: "נדרשת התחברות מנהל לצורך פענוח טופס." }, { status: 401 });
     }
-    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-    if (!apiKey) {
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
+    const claudeKey = process.env.ANTHROPIC_API_KEY || "";
+    if (!geminiKey && !claudeKey) {
       return NextResponse.json(
         {
           error:
-            "חסר מפתח GEMINI_API_KEY בהגדרות Vercel (Environment Variables). הוסף מפתח חינמי מ-Google AI Studio ובצע Redeploy כדי להפעיל את פענוח הטפסים."
+            "חסר מפתח לפענוח. הוסף ב-Vercel (Environment Variables) מפתח ANTHROPIC_API_KEY (Claude) או GEMINI_API_KEY (Google AI Studio) ובצע Redeploy."
         },
         { status: 400 }
       );
@@ -158,43 +161,56 @@ Return strictly valid JSON:
       });
     }
 
-    // רשימת המודלים הזמינים במפתח הזה. מודלים חזקים (pro/flash) רצים אחד אחרי השני, ומודל lite אחד רץ במקביל
-    // כגיבוי, כדי שגם כשהחזקים נכשלים או נמשכים יותר מדי עדיין תתקבל תשובה, שעוברת את שער האיכות.
-    let availableModels: string[] = [];
-    try {
-      const listRes = await fetch(`${GEMINI_BASE}?key=${encodeURIComponent(apiKey)}`);
-      if (listRes.ok) {
-        const listJson = await listRes.json();
-        availableModels = (listJson?.models || [])
-          .filter((m: { name?: string; supportedGenerationMethods?: string[] }) =>
-            m?.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent")
-          )
-          .map((m: { name: string }) => m.name.replace(/^models\//, ""));
-      }
-    } catch {}
-    const plan = availableModels.length
-      ? planGeminiModels(availableModels, process.env.GEMINI_DECODE_MODEL)
-      : planGeminiModels(
-          ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.5-flash-lite"],
-          process.env.GEMINI_DECODE_MODEL
-        );
+    // ספקים: אם יש מפתח של Claude הוא הניסיון הראשון (אפשר לקבוע DECODE_PROVIDER=gemini כדי להפוך את הסדר),
+    // ואחריו מודלי Gemini חזקים. מודל Gemini קל אחד רץ במקביל כגיבוי אחרון.
+    const main: Attempt[] = [];
+    let hedge: Attempt | null = null;
 
-    const contents = [{ parts: contentParts }];
-    const { used, lastFail, attempts: attemptsLog } = await runWithFallback(plan, apiKey, contents);
+    let geminiMain: Attempt[] = [];
+    if (geminiKey) {
+      let availableModels: string[] = [];
+      try {
+        const listRes = await fetch(`${GEMINI_BASE}?key=${encodeURIComponent(geminiKey)}`);
+        if (listRes.ok) {
+          const listJson = await listRes.json();
+          availableModels = (listJson?.models || [])
+            .filter((m: { name?: string; supportedGenerationMethods?: string[] }) =>
+              m?.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent")
+            )
+            .map((m: { name: string }) => m.name.replace(/^models\//, ""));
+        }
+      } catch {}
+      const plan = planGeminiModels(
+        availableModels.length
+          ? availableModels
+          : ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.5-flash-lite"],
+        process.env.GEMINI_DECODE_MODEL
+      );
+      geminiMain = plan.strong.map(m => geminiAttempt(m, geminiKey, [{ parts: contentParts }]));
+      if (plan.fallback[0]) hedge = geminiAttempt(plan.fallback[0], geminiKey, [{ parts: contentParts }]);
+    }
+
+    const claudeMain: Attempt[] = claudeKey
+      ? [claudeAttempt(process.env.ANTHROPIC_DECODE_MODEL || DEFAULT_CLAUDE_MODEL, claudeKey, systemPrompt, [...toClaudeBlocks(contentParts.slice(1)), { type: "text", text: "Return only the JSON object described in the instructions." }])]
+      : [];
+    const claudeFirst = (process.env.DECODE_PROVIDER || "").toLowerCase() !== "gemini";
+    main.push(...(claudeFirst ? [...claudeMain, ...geminiMain] : [...geminiMain, ...claudeMain]));
+
+    const { used, lastFail, attempts: attemptsLog } = await runAttempts(main, hedge);
 
     if (!used) {
       const status = lastFail ? lastFail.status : 502;
       const friendly =
         status === 504
           ? `הפענוח לקח יותר מדי זמן (${attemptsLog.join(", ")}). נסה שוב, או העלה תמונה קטנה וחדה יותר.`
-          : status === 503 || status === 429
-            ? `עומס או מכסה זמנית בשרתי Google AI (${attemptsLog.join(", ")}). נסה שוב בעוד דקה או השתמש בייבוא JSON.`
-            : `שגיאה מ-Gemini API (${attemptsLog.join(", ")}): ${(lastFail ? lastFail.text : "").slice(0, 180)}`;
+          : status === 503 || status === 429 || status === 529
+            ? `עומס או מכסה זמנית בשרתי ה-AI (${attemptsLog.join(", ")}). נסה שוב בעוד דקה או השתמש בייבוא JSON.`
+            : `שגיאה בפענוח (${attemptsLog.join(", ")}): ${(lastFail ? lastFail.text : "").slice(0, 180)}`;
       return NextResponse.json({ error: friendly, attempts: attemptsLog }, { status: 502 });
     }
     const modelUsed = used.model;
 
-    const rawText = used.result.json?.candidates?.[0]?.content?.parts?.map(p => p?.text || "").join("") || "";
+    const rawText = used.text;
     if (!rawText) {
       return NextResponse.json({ error: "המודל לא החזיר פלט שניתן לפענח.", attempts: attemptsLog }, { status: 502 });
     }
