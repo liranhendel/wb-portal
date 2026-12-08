@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
-import { GEMINI_BASE, claudeModelsFromEnv, planProviders, summarizeAttempts } from "@/lib/gemini";
+import { GEMINI_BASE, claudeModelsFromEnv, claudeOutcome, planProviders, summarizeAttempts } from "@/lib/gemini";
 import { runDecodePipeline, type DecodeImagePart } from "@/lib/decodePipeline";
 import { snapNamesToRosterDetailed, type WeakSnap } from "@/lib/rosterMatch";
 import {
@@ -13,6 +13,14 @@ import {
 } from "@/lib/scoresheetValidation";
 
 export const maxDuration = 60;
+
+/** שדה פנימי של בדיקת השמות: לא נשמר עם התוצאה. */
+function stripNameLock<T extends { nameLocked?: boolean }>(players: T[]): T[] {
+  return players.map(p => {
+    const { nameLocked, ...rest } = p;
+    return rest as T;
+  });
+}
 
 interface ImagePartInput {
   /** תפקיד החיתוך: full / teamA / teamB / final לטבלאות, log12t / log12b / log34t / log34b לרישום השוטף. */
@@ -153,12 +161,12 @@ export async function POST(req: NextRequest) {
     const weakSnaps: { label: string; list: WeakSnap[] }[] = [];
     if (parsed.homeTeam) {
       const r = snapNamesToRosterDetailed(parsed.homeTeam.players, ctx.homeRoster);
-      parsed.homeTeam.players = r.players;
+      parsed.homeTeam.players = stripNameLock(r.players);
       if (r.weak.length) weakSnaps.push({ label: ctx.home || "קבוצת הבית", list: r.weak });
     }
     if (parsed.awayTeam) {
       const r = snapNamesToRosterDetailed(parsed.awayTeam.players, ctx.awayRoster);
-      parsed.awayTeam.players = r.players;
+      parsed.awayTeam.players = stripNameLock(r.players);
       if (r.weak.length) weakSnaps.push({ label: ctx.away || "קבוצת החוץ", list: r.weak });
     }
 
@@ -204,6 +212,15 @@ export async function POST(req: NextRequest) {
       ...result.logNotes,
       ...weakSnaps.map(w => `${w.label}: שמות שהותאמו לסגל לפי דמיון וסיווג, כדאי לוודא: ${w.list.map(x => `${x.from} ← ${x.to}`).join("; ")}`)
     ].filter(Boolean);
+    // מפתח Anthropic מוגדר אבל Claude לא ענה (מפתח שנדחה, מכסה, עומס): אחרת הפענוח פשוט רץ על Gemini ואי אפשר לדעת למה
+    if (anthropicKey && !/^claude-/i.test(modelUsed)) {
+      const cl = claudeOutcome(attemptsLog);
+      if (cl.tried && !cl.answered) {
+        logNotes.push(
+          `Claude לא ענה (${cl.statuses.join(", ")}) והפענוח נעשה ב-${modelUsed}${cl.statuses.some(x => x === "401" || x === "403") ? ". מפתח Anthropic נדחה, כדאי לבדוק את ANTHROPIC_API_KEY" : ""}`
+        );
+      }
+    }
     // ניסיונות הפענוח נשמרים עם הטופס: אם נכשל מודל חזק ונענה מודל קל, רואים למה (סטטוס ושניות)
     parsed.decodeAttempts = attemptsLog;
     const noteParts = [parsed.confidenceNote, ...review.reasons, ...logNotes];
