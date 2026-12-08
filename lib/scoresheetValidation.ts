@@ -110,29 +110,29 @@ export function enforceTeamRosterBoundary(
   });
 }
 
-/**
- * מחשב נקודות לכל שחקן מהרישום השוטף, אבל רק כשהרישום עקבי:
- *  - הסכום שווה לתוצאה שנקראה מהטופס (לא לתוצאה הרשמית שהמודל לא ראה),
- *  - וכל מספר חולצה ברישום שייך לשחקן שנקרא בטבלת הקבוצה.
- * מחזיר true כשהרישום יושם.
- */
-export function reconcileTeamFromCompactLog(
-  team: DecodedTeam | undefined,
-  compactLog: string[] | undefined,
-  scoreReadFromSheet: number | null | undefined
-): boolean {
-  if (!team || !Array.isArray(team.players) || !Array.isArray(compactLog) || !compactLog.length) return false;
-  if (!isNum(scoreReadFromSheet) || scoreReadFromSheet <= 0) return false;
+interface LogTally {
+  tally: Map<string, { pts: number; fg2: number; fg3: number; ft: number }>;
+  valid: boolean;
+  reason?: string;
+}
+
+/** בדיקה בלבד (בלי לשנות את הקבוצה): האם הרישום השוטף עקבי עם הטבלה ועם התוצאה שנקראה מהטופס. */
+function tallyLog(team: DecodedTeam | undefined, compactLog: string[] | undefined, scoreReadFromSheet: number | null | undefined): LogTally {
+  const tally: LogTally["tally"] = new Map();
+  const bad = (reason: string): LogTally => ({ tally, valid: false, reason });
+  if (!team || !Array.isArray(team.players)) return bad("לא זוהתה טבלת שחקנים");
+  if (!Array.isArray(compactLog) || !compactLog.length) return bad("המודל לא החזיר רישום שוטף (מי קלע כל נקודה)");
+  if (!isNum(scoreReadFromSheet) || scoreReadFromSheet <= 0) return bad("לא נקראה תוצאה סופית כדי לאמת את הרישום השוטף");
 
   const known = new Set(team.players.map(p => numKey(p.number)).filter(Boolean));
-  const tally = new Map<string, { pts: number; fg2: number; fg3: number; ft: number }>();
+  const unknownNums = new Set<string>();
   let logSum = 0;
   for (const entry of compactLog) {
     const [rawNum, rawPts] = String(entry || "").split(":");
     const num = numKey(rawNum);
     const pts = parseInt(rawPts || "0", 10);
-    if (!num || !(pts >= 1 && pts <= 3)) return false; // רישום פגום: לא נוגעים בנתונים
-    if (!known.has(num)) return false; // מספר חולצה שלא קיים בטבלת הקבוצה
+    if (!num || !(pts >= 1 && pts <= 3)) return bad(`רישום שוטף פגום ("${String(entry).slice(0, 12)}")`);
+    if (!known.has(num)) unknownNums.add(num);
     logSum += pts;
     const cur = tally.get(num) || { pts: 0, fg2: 0, fg3: 0, ft: 0 };
     cur.pts += pts;
@@ -141,17 +141,52 @@ export function reconcileTeamFromCompactLog(
     else cur.fg3 += 1;
     tally.set(num, cur);
   }
-  if (logSum !== scoreReadFromSheet) return false;
+  if (unknownNums.size) return bad(`ברישום השוטף מופיעים מספרי חולצה שאינם בטבלת הקבוצה (${[...unknownNums].slice(0, 6).join(", ")})`);
+  if (logSum !== scoreReadFromSheet) return bad(`סכום הרישום השוטף (${logSum}) שונה מהתוצאה שנקראה (${scoreReadFromSheet})`);
+  return { tally, valid: true };
+}
 
+/** האם הרישום עקבי (בלי להחיל אותו). משמש לבחירת הניסיון הטוב ביותר מכמה ניסיונות. */
+export function checkTeamLog(
+  team: DecodedTeam | undefined,
+  compactLog: string[] | undefined,
+  scoreReadFromSheet: number | null | undefined
+): { valid: boolean; reason?: string } {
+  const r = tallyLog(team, compactLog, scoreReadFromSheet);
+  return { valid: r.valid, reason: r.reason };
+}
+
+/**
+ * מחשב נקודות לכל שחקן מהרישום השוטף, אבל רק כשהרישום עקבי:
+ *  - הסכום שווה לתוצאה שנקראה מהטופס (לא לתוצאה הרשמית שהמודל לא ראה),
+ *  - וכל מספר חולצה ברישום שייך לשחקן שנקרא בטבלת הקבוצה.
+ * מחזיר applied ובמקרה של דחייה גם reason בעברית, כדי שיהיה ברור למה הנקודות נשארו ריקות.
+ */
+export function reconcileTeamFromLog(
+  team: DecodedTeam | undefined,
+  compactLog: string[] | undefined,
+  scoreReadFromSheet: number | null | undefined
+): { applied: boolean; reason?: string } {
+  const r = tallyLog(team, compactLog, scoreReadFromSheet);
+  if (!r.valid || !team || !Array.isArray(team.players)) return { applied: false, reason: r.reason };
   for (const p of team.players) {
-    const rec = tally.get(numKey(p.number));
+    const rec = r.tally.get(numKey(p.number));
     p.points = rec ? rec.pts : 0;
     p.fg2Made = rec ? rec.fg2 : 0;
     p.fg3Made = rec ? rec.fg3 : 0;
     p.ftMade = rec ? rec.ft : 0;
   }
-  team.totalScore = scoreReadFromSheet;
-  return true;
+  team.totalScore = scoreReadFromSheet as number;
+  return { applied: true };
+}
+
+/** תאימות לאחור: true כשהרישום יושם. */
+export function reconcileTeamFromCompactLog(
+  team: DecodedTeam | undefined,
+  compactLog: string[] | undefined,
+  scoreReadFromSheet: number | null | undefined
+): boolean {
+  return reconcileTeamFromLog(team, compactLog, scoreReadFromSheet).applied;
 }
 
 const sumPoints = (t?: DecodedTeam) => (t?.players || []).reduce((s, p) => s + (Number(p.points) || 0), 0);
@@ -245,6 +280,19 @@ export function assessDecodedSheet(parsed: DecodedSheet, ctx: MatchContext, mode
       const unknown = players.filter(p => p.name && !rosterNames.has(normName(p.name)) && !/בדוק שם/.test(p.name));
       if (unknown.length >= Math.max(3, Math.ceil(players.length / 2))) {
         review.push(`אצל ${s.label} ${unknown.length} משמות השחקנים לא מופיעים בסגל. ייתכן שהקריאה שגויה.`);
+      }
+    }
+
+    // 7b. מספרי חולצה בטופס שונים מהסגל השמור לאותו שחקן (המספרים נקראים מהטופס ולא מהסגל, אז זו הערה ולא תיקון)
+    if (s.roster && s.roster.length) {
+      const rosterNum = new Map(s.roster.filter(r => r.number).map(r => [normName(r.name), numKey(r.number)] as [string, string]));
+      const diffs = players.filter(p => {
+        const rn = rosterNum.get(normName(p.name || ""));
+        return !!rn && !!numKey(p.number) && rn !== numKey(p.number);
+      });
+      if (diffs.length >= 2) {
+        const sample = diffs.slice(0, 3).map(p => `${p.name}: בטופס ${numKey(p.number)}, בסגל ${rosterNum.get(normName(p.name))}`).join("; ");
+        review.push(`אצל ${s.label} מספרי החולצה של ${diffs.length} שחקנים בטופס שונים מהסגל השמור (${sample}). המספרים נקראו מהטופס, כדאי לוודא.`);
       }
     }
   }
