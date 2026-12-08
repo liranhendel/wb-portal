@@ -1,0 +1,105 @@
+/** קריאות ל-Gemini API לפענוח טפסים (מופרד מהנתיב כדי שאפשר יהיה לבדוק אותו). */
+
+export type GeminiResult =
+  | { ok: true; json: { candidates?: { content?: { parts?: { text?: string }[] } }[] }; ms: number }
+  | { ok: false; status: number; text: string; ms: number };
+
+export const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+/** מודלים שתומכים בהגבלת "חשיבה". בלי הגבלה מודלי flash חדשים חושבים עשרות שניות לפני שהם עונים. */
+const supportsThinkingBudget = (model: string) => /^gemini-(2\.5|[3-9])/i.test(model);
+
+/**
+ * קריאה אחת ל-Gemini עם זמן מוגדר. לא זורקת שגיאה.
+ * אם המודל דוחה את הגדרת החשיבה (400), חוזרים על אותה קריאה בלעדיה.
+ */
+export async function callGemini(
+  model: string,
+  apiKey: string,
+  contents: unknown,
+  timeoutMs: number,
+  external?: AbortSignal
+): Promise<GeminiResult> {
+  const t0 = Date.now();
+  const once = async (limitThinking: boolean): Promise<GeminiResult> => {
+    const controller = new AbortController();
+    const onAbort = () => controller.abort();
+    external?.addEventListener("abort", onAbort);
+    const timer = setTimeout(() => controller.abort(), Math.max(1_000, timeoutMs - (Date.now() - t0)));
+    try {
+      const res = await fetch(`${GEMINI_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents,
+          generationConfig: {
+            temperature: 0,
+            responseMimeType: "application/json",
+            ...(limitThinking && supportsThinkingBudget(model) ? { thinkingConfig: { thinkingBudget: 1024 } } : {})
+          }
+        }),
+        signal: controller.signal
+      });
+      if (res.ok) return { ok: true, json: await res.json(), ms: Date.now() - t0 };
+      return { ok: false, status: res.status, text: await res.text(), ms: Date.now() - t0 };
+    } catch (e: unknown) {
+      return { ok: false, status: 504, text: e instanceof Error ? e.message : "Timeout", ms: Date.now() - t0 };
+    } finally {
+      clearTimeout(timer);
+      external?.removeEventListener("abort", onAbort);
+    }
+  };
+  const first = await once(true);
+  if (!first.ok && first.status === 400 && /thinking/i.test(first.text) && Date.now() - t0 < timeoutMs - 5_000) {
+    return once(false);
+  }
+  return first;
+}
+
+export interface ModelPlan {
+  strong: string[];
+  fallback: string[];
+}
+
+/**
+ * מריץ את תוכנית המודלים בתוך תקציב זמן:
+ *  - מודל lite אחד רץ מיד במקביל, כגיבוי.
+ *  - מודלים חזקים רצים בזה אחר זה: הראשון עד 42 שניות, הבאים עד 26 שניות ובתוך מה שנשאר מהתקציב.
+ *  - ברגע שמודל חזק מצליח, הגיבוי מבוטל. אם כולם נכשלים, מחכים לגיבוי.
+ */
+export async function runWithFallback(
+  plan: ModelPlan,
+  apiKey: string,
+  contents: unknown,
+  budgetMs = 54_000
+): Promise<{ used: { model: string; result: GeminiResult & { ok: true } } | null; lastFail: GeminiResult | null; attempts: string[] }> {
+  const attempts: string[] = [];
+  const note = (model: string, r: GeminiResult) => attempts.push(`${model}:${r.ok ? "ok" : r.status}:${Math.round(r.ms / 1000)}s`);
+  const startedAt = Date.now();
+  const hedgeModel = plan.fallback[0];
+  const hedgeCtl = new AbortController();
+  const hedgeP = hedgeModel ? callGemini(hedgeModel, apiKey, contents, Math.min(32_000, budgetMs), hedgeCtl.signal) : null;
+
+  let used: { model: string; result: GeminiResult & { ok: true } } | null = null;
+  let lastFail: GeminiResult | null = null;
+  for (const [i, model] of plan.strong.entries()) {
+    const remaining = budgetMs - (Date.now() - startedAt);
+    if (remaining < 8_000) break;
+    const r = await callGemini(model, apiKey, contents, Math.min(remaining, i === 0 ? 42_000 : 26_000));
+    note(model, r);
+    if (r.ok) {
+      used = { model, result: r };
+      break;
+    }
+    lastFail = r;
+    if (![400, 404, 429, 500, 503, 504].includes(r.status)) break;
+  }
+  if (used) {
+    hedgeCtl.abort();
+  } else if (hedgeP && hedgeModel) {
+    const r = await hedgeP;
+    note(hedgeModel, r);
+    if (r.ok) used = { model: hedgeModel, result: r };
+    else lastFail = r;
+  }
+  return { used, lastFail, attempts };
+}
