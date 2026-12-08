@@ -769,7 +769,7 @@ export async function fetchLogligGames(leagueId: string, fresh = false): Promise
 export async function fetchSpainFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
   try {
     const res = await fetchT("https://www.bilbaobsr.com/calendar-2025-26-2/", {
-      next: { revalidate: DAILY_REVALIDATE },
+      ...videoScanCache(),
       headers: FETCH_HEADERS
     });
     if (!res.ok) return null;
@@ -855,7 +855,7 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
   try {
     const [standingsRes, resP0, resP10, resP20, resP30, resP40, calRes] = await Promise.all([
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/classifica-serie-a", {
-        next: { revalidate: DAILY_REVALIDATE },
+        ...videoScanCache(),
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati", {
@@ -863,19 +863,19 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=10", {
-        next: { revalidate: DAILY_REVALIDATE },
+        ...videoScanCache(),
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=20", {
-        next: { revalidate: DAILY_REVALIDATE },
+        ...videoScanCache(),
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=30", {
-        next: { revalidate: DAILY_REVALIDATE },
+        ...videoScanCache(),
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/risultati?start=40", {
-        next: { revalidate: DAILY_REVALIDATE },
+        ...videoScanCache(),
         headers: FETCH_HEADERS
       }),
       fetchT("https://www.federipic.it/attivita-sportiva/campionati/serie-a/calendario-serie-a", {
@@ -910,6 +910,8 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
     }
 
     const seen = new Set<string>();
+    const seenUpcoming = new Set<string>();
+    const upcomingFromResults: UpcomingGame[] = [];
     const results: GameResult[] = [];
     for (const r of [resP0, resP10, resP20, resP30, resP40]) {
       if (!r.ok) continue;
@@ -918,10 +920,35 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
       $("h3, h4, tr").each((_, el) => {
         const txt = $(el).text().replace(/\s+/g, " ").trim();
         const d = parseItalianDate(txt);
-        if (d && $(el).is("h3, h4")) { curDate = d; return; }
-        if (!$(el).is("tr")) return;
-        const cells = $(el).find("td").map((__, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
-        const scoreIdx = cells.findIndex(c => /^\d{1,3}\s*:\s*\d{1,3}$/.test(c));
+        const isHeading = $(el).is("h3, h4");
+        const cells = isHeading ? [] : $(el).find("td, th").map((__, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
+        // כותרת תאריך: או כותרת h3/h4, או שורת טבלה עם תא אחד ("שבת, 24 אוקטובר 2026")
+        if (d && (isHeading || cells.length <= 1)) { curDate = d; return; }
+        if (isHeading) return;
+        // תא השעה ("15:30") נראה כמו תוצאה, ולכן מחפשים תוצאה רק מהעמודה השנייה
+        const scoreIdx = cells.findIndex((c, i) => i >= 1 && /^\d{1,3}\s*:\s*\d{1,3}$/.test(c));
+        const vsIdx = cells.findIndex((c, i) => i >= 1 && /^-\s*:\s*-$/.test(c));
+        if (vsIdx >= 1 && vsIdx < cells.length - 1 && scoreIdx < 0) {
+          // משחק שעוד לא שוחק: אותו עמוד תוצאות מציג גם את המשך העונה כ-"- : -"
+          const uHome = cells[vsIdx - 1], uAway = cells[vsIdx + 1];
+          const uTime = (cells[0] || "").match(/\d{2}:\d{2}/);
+          const uDate = parseItalianDate(cells[0] || "") || curDate;
+          const uKey = `${uHome}|${uAway}|${uDate}`;
+          if (uHome && uAway && uDate && !seenUpcoming.has(uKey)) {
+            seenUpcoming.add(uKey);
+            const uLink = safeYoutubeUrl($(el).find('a[href*="youtube.com"], a[href*="youtu.be"]').first().attr("href"));
+            upcomingFromResults.push({
+              round: 1,
+              date: uDate,
+              time: uTime ? uTime[0] : "16:00",
+              home: uHome,
+              away: uAway,
+              venue: (cells[vsIdx + 2] || "Italia").replace(/RIVEDI|LIVE/gi, "").trim() || "Italia",
+              ...(uLink ? { videoUrl: uLink } : {})
+            });
+          }
+          return;
+        }
         if (scoreIdx < 1 || scoreIdx >= cells.length - 1) return;
         const [hs, as] = cells[scoreIdx].split(":").map(n => parseInt(n.trim(), 10));
         const home = cells[scoreIdx - 1];
@@ -953,8 +980,13 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
       });
     }
 
-    const upcoming: UpcomingGame[] = [];
-    if (calRes.ok) {
+    const dayKey = (d: string) => { const [dd, mm, yy] = d.split("/").map(Number); return yy * 10000 + mm * 100 + dd; };
+    const upcoming: UpcomingGame[] = upcomingFromResults
+      .sort((x, y) => dayKey(x.date) - dayKey(y.date))
+      .slice(0, 25)
+      .map((u, i) => ({ ...u, round: Math.max(1, Math.ceil((results.length + i + 1) / 5)) }));
+    if (upcoming.length < 5 && calRes.ok) {
+      upcoming.length = 0;
       const $ = cheerio.load(await calRes.text());
       let curDate = "";
       $("h3, h4, tr").each((_, el) => {
