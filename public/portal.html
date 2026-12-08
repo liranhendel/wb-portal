@@ -5211,9 +5211,8 @@
     function getTodayGames() {
       const todayN = dayNum(israelTodayStr());
       const groups = [];
-      // רק ליגות המדינה שנבחרה (ישראל: שלוש הליגות; ספרד/איטליה/גרמניה: ליגה אחת)
-      const wanted = (COUNTRIES[state.country] || COUNTRIES.IL).leagues;
-      wanted.map(id => LEAGUES[id]).filter(Boolean).forEach(lg => {
+      // רק הליגה שנבחרה כרגע (בישראל: ליגת העל / לאומית א׳ / לאומית ב׳; במדינות האחרות: הליגה היחידה)
+      [LEAGUES[state.leagueId]].filter(Boolean).forEach(lg => {
         const rows = [];
         const played = new Set();
         (lg.results || []).forEach(r => {
