@@ -1,4 +1,6 @@
-/** קריאות ל-Gemini API לפענוח טפסים (מופרד מהנתיב כדי שאפשר יהיה לבדוק אותו). */
+/** קריאות לספקי הפענוח (Gemini, ואופציונלית Claude) בתוך תקציב זמן. מופרד מהנתיב כדי שאפשר יהיה לבדוק אותו. */
+
+import { callClaude, isClaudeModel } from "./claude";
 
 /**
  * תוצאה של קריאה אחת. בכוונה מבנה שטוח ולא union מסוג { ok: true } | { ok: false }: ב-tsconfig של הפרויקט
@@ -65,9 +67,53 @@ export async function callGemini(
   return first;
 }
 
+/** מפתחות הספקים. מחרוזת בודדת היא מפתח Gemini (תאימות לאחור). */
+export type ApiKeys = string | { gemini?: string; anthropic?: string };
+
+export const providerOf = (model: string): "claude" | "gemini" => (isClaudeModel(model) ? "claude" : "gemini");
+
+/** קריאה אחת למודל, אצל הספק הנכון לפי שם המודל. חסר מפתח לספק: כישלון קבוע (401) בלי קריאת רשת. */
+export async function callModel(
+  model: string,
+  keys: ApiKeys,
+  contents: unknown,
+  timeoutMs: number,
+  external?: AbortSignal,
+  temperature = 0
+): Promise<GeminiResult> {
+  const provider = providerOf(model);
+  const key = typeof keys === "string" ? (provider === "gemini" ? keys : "") : (provider === "claude" ? keys.anthropic : keys.gemini) || "";
+  if (!key) return { ok: false, status: 401, text: `missing ${provider} api key`, ms: 0 };
+  return provider === "claude"
+    ? callClaude(model, key, contents, timeoutMs, external, temperature)
+    : callGemini(model, key, contents, timeoutMs, external, temperature);
+}
+
 export interface ModelPlan {
   strong: string[];
   fallback: string[];
+}
+
+/** שמות מודלי Claude מהגדרה (ANTHROPIC_DECODE_MODEL, אפשר כמה מופרדים בפסיק). בלי הגדרה: ברירת המחדל. */
+export function claudeModelsFromEnv(value?: string, fallback = "claude-sonnet-5-5"): string[] {
+  const list = String(value || "")
+    .split(",")
+    .map(x => x.trim())
+    .filter(Boolean);
+  return list.length ? list : [fallback];
+}
+
+/**
+ * תוכנית מודלים משני ספקים. Claude ראשון (כשיש לו מפתח) ו-Gemini אחריו, אלא אם נבחר first="gemini".
+ * מודל lite של Gemini כגיבוי מקבילי נשאר רק כש-Gemini ראשון: כש-Claude ראשון הוא היה נקרא בכל פענוח סתם, והטבלאות שלו גרועות יותר.
+ */
+export function planProviders(gemini: ModelPlan | null, claudeModels: string[], first?: string): ModelPlan {
+  const claude = claudeModels.filter(Boolean);
+  if (!claude.length) return gemini || { strong: [], fallback: [] };
+  if (!gemini || !gemini.strong.length) return { strong: claude, fallback: gemini ? gemini.fallback : [] };
+  return String(first || "").toLowerCase() === "gemini"
+    ? { strong: [...gemini.strong, ...claude], fallback: gemini.fallback }
+    : { strong: [...claude, ...gemini.strong], fallback: [] };
 }
 
 export interface RunOptions {
@@ -115,7 +161,7 @@ export function rateLimitTag(text: string): string {
 }
 
 /**
- * בריאות מודלים בתוך מופע השרת: מודל שהחזיר 404 או נתקע זמן רב (504) יורד לסוף הרשימה ל-15 דקות.
+ * בריאות מודלים בתוך מופע השרת: מודל שהחזיר 404 או 401/403 (מפתח שגוי או חסר הרשאה) או נתקע זמן רב (504) יורד לסוף הרשימה ל-15 דקות.
  * מודל שהחזיר 429 יורד לסוף הרשימה לזמן שגוגל ביקשה (ברירת מחדל חצי דקה, ולמכסה יומית שעה), כדי לא להמשיך לפנות אליו
  * בכל קריאה חוזרת. זה לא נשמר בין מופעים, ולכן זה רק האצה: הנכונות נשענת על ההפעלה המדורגת.
  */
@@ -132,7 +178,7 @@ export function noteModelHealth(model: string, r: GeminiResult, now = Date.now()
   if (r.ok) {
     trouble.delete(model);
     limitedUntil.delete(model);
-  } else if (r.status === 404 || (r.status === 504 && r.ms >= SLOW_TIMEOUT_MS)) trouble.set(model, now);
+  } else if (r.status === 404 || r.status === 401 || r.status === 403 || (r.status === 504 && r.ms >= SLOW_TIMEOUT_MS)) trouble.set(model, now);
   else if (r.status === 429) {
     const info = parseRateLimit(r.text);
     const wait = info.kind === "day" ? RATE_LIMIT_DAY_MS : Math.min(RATE_LIMIT_MAX_MS, Math.max(RATE_LIMIT_MIN_MS, info.retryMs ?? RATE_LIMIT_DEFAULT_MS));
@@ -189,9 +235,13 @@ export function summarizeAttempts(attempts: string[]): AttemptsSummary {
  *  - מודלים חזקים: בזה אחר זה (ברירת מחדל) או בהפעלה מדורגת (staggerMs). הראשון שעונה מנצח והשאר מבוטלים.
  *  - אם כל המודלים החזקים נכשלים, מחכים לגיבוי.
  */
+/** Claude: זמן מרבי לקריאה הראשונה, וכמה זמן מחכים לפני שמפעילים גם את המודל הבא. */
+const CLAUDE_MIN_FIRST_MS = 28_000;
+const CLAUDE_STAGGER_MS = 14_000;
+
 export async function runWithFallback(
   plan: ModelPlan,
-  apiKey: string,
+  apiKey: ApiKeys,
   contents: unknown,
   budgetMs = 54_000,
   opts: RunOptions = {}
@@ -207,7 +257,7 @@ export async function runWithFallback(
   const temperature = opts.temperature ?? 0;
   const first = opts.firstTimeoutMs ?? 42_000;
   const later = opts.laterTimeoutMs ?? 26_000;
-  const hedgeP = hedgeModel ? callGemini(hedgeModel, apiKey, contents, Math.min(32_000, budgetMs), hedgeCtl.signal, temperature) : null;
+  const hedgeP = hedgeModel ? callModel(hedgeModel, apiKey, contents, Math.min(32_000, budgetMs), hedgeCtl.signal, temperature) : null;
 
   let used: { model: string; result: GeminiResult } | null = null;
   let lastFail: GeminiResult | null = null;
@@ -216,7 +266,8 @@ export async function runWithFallback(
     const inflight = new Map<number, { ctl: AbortController; model: string; startedAt: number }>();
     const cancelled = new Set<number>();
     let nextIdx = 0;
-    let stop = false;
+    // ספק שהחזיר שגיאה קבועה (מפתח שגוי, אין הרשאה): מדלגים על שאר המודלים שלו, ואלה של הספק האחר ממשיכים
+    const deadProviders = new Set<string>();
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -238,7 +289,8 @@ export async function runWithFallback(
       if (timer) clearTimeout(timer);
       timer = null;
       const remaining = budgetMs - (Date.now() - startedAt);
-      if (stop || nextIdx >= plan.strong.length || remaining < 8_000) {
+      while (nextIdx < plan.strong.length && deadProviders.has(providerOf(plan.strong[nextIdx]))) nextIdx++;
+      if (nextIdx >= plan.strong.length || remaining < 8_000) {
         if (inflight.size === 0) finish();
         return;
       }
@@ -246,7 +298,11 @@ export async function runWithFallback(
       const model = plan.strong[i];
       const ctl = new AbortController();
       inflight.set(i, { ctl, model, startedAt: Date.now() });
-      callGemini(model, apiKey, contents, Math.min(remaining, i === 0 || opts.staggerMs ? first : later), ctl.signal, temperature).then(r => {
+      // Claude עונה לאט יותר על הטבלאות (פלט ארוך), ולכן מקבל זמן ארוך יותר והפעלה מדורגת איטית יותר: אחרת בכל קריאה
+      // היה מופעל גם הספק השני כשהראשון עוד עובד רגיל
+      const claude = providerOf(model) === "claude";
+      const limit = i === 0 || opts.staggerMs ? (claude ? Math.max(first, CLAUDE_MIN_FIRST_MS) : first) : later;
+      callModel(model, apiKey, contents, Math.min(remaining, limit), ctl.signal, temperature).then(r => {
         inflight.delete(i);
         if (cancelled.has(i)) return;
         note(model, r);
@@ -258,10 +314,10 @@ export async function runWithFallback(
           return;
         }
         lastFail = r;
-        if (![400, 404, 429, 500, 503, 504].includes(r.status)) stop = true;
+        if (![400, 404, 429, 500, 502, 503, 504, 529].includes(r.status)) deadProviders.add(providerOf(model));
         launch();
       });
-      if (opts.staggerMs && nextIdx < plan.strong.length) timer = setTimeout(launch, opts.staggerMs);
+      if (opts.staggerMs && nextIdx < plan.strong.length) timer = setTimeout(launch, claude ? Math.max(opts.staggerMs, CLAUDE_STAGGER_MS) : opts.staggerMs);
     };
     launch();
   });

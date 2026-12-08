@@ -11,7 +11,7 @@
  *  רישום שלא עקבי לא משמש לחישוב נקודות. שגיאות מוצגות עם סיבה, ולא מתמלאות במספרים סבירים.
  */
 
-import { orderByHealth, runWithFallback, type GeminiResult, type ModelPlan } from "./gemini";
+import { orderByHealth, runWithFallback, type ApiKeys, type GeminiResult, type ModelPlan } from "./gemini";
 import { buildLogPrompt, buildTablesPrompt, LOG_ROLE_LABELS, type LogFeedback, type PromptContext } from "./scoresheetPrompts";
 import { fillUnreadableJerseys, parseRunningEvents, repairUnknownJerseys, type LogParse } from "./runningScore";
 import { checkTeamLog, type DecodedSheet, type DecodedTeam } from "./scoresheetValidation";
@@ -90,7 +90,7 @@ const STAGGER_MS = 6_000;
 async function readLog(
   side: "home" | "away",
   models: string[],
-  apiKey: string,
+  apiKey: ApiKeys,
   logParts: DecodeImagePart[],
   budgetMs: number,
   temperature: number,
@@ -132,7 +132,7 @@ async function readLog(
 }
 
 export async function runDecodePipeline(input: {
-  apiKey: string;
+  apiKey: ApiKeys;
   plan: ModelPlan;
   parts: DecodeImagePart[];
   ctx: PromptContext;
