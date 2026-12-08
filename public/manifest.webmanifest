@@ -8,7 +8,7 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0a142f",
+  "background_color": "#031a3f",
   "theme_color": "#0038b8",
   "categories": ["sports"],
   "icons": [
