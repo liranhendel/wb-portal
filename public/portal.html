@@ -490,6 +490,33 @@
     </div>
   </div>
 
+  <!-- Official roster editor (admin) -->
+  <div id="rosterEditModal" class="fixed inset-0 z-50 hidden bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between p-5 pb-3">
+        <h3 class="font-black text-base text-slate-900">עריכת סגל רשמי</h3>
+        <button id="closeRosterModalBtn" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm" aria-label="סגור">✕</button>
+      </div>
+      <div class="px-5 space-y-2">
+        <div id="rosterModalTeamLabel" class="text-xs font-bold text-[#0038b8] bg-blue-50 border border-blue-200 rounded-lg px-3 py-2"></div>
+        <p class="text-[11px] text-slate-500 leading-relaxed">הסגל שנשמר כאן הוא הסגל הרשמי של הקבוצה: הוא מחליף את הסגל ההתחלתי ואת הסגל מאתר הליגה, ומשמש גם את פענוח הטפסים. שחקן שהוסר לא יחזור בסנכרון הבא.</p>
+        <div class="grid grid-cols-[3.5rem_1fr_4.5rem_2rem] gap-2 text-[10px] font-extrabold text-slate-500 px-1"><span>מספר</span><span>שם השחקן</span><span>סיווג</span><span></span></div>
+      </div>
+      <div id="rosterModalRows" class="px-5 py-2 space-y-1.5 overflow-y-auto flex-1 min-h-[6rem]"></div>
+      <div class="px-5 pb-2">
+        <button id="rosterAddRowBtn" class="text-[11px] font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-full transition">+ שחקן</button>
+        <div id="rosterModalErr" class="hidden text-xs font-bold text-rose-600 pt-2"></div>
+      </div>
+      <div class="flex items-center justify-between gap-2 p-5 pt-3 border-t border-slate-100">
+        <button id="rosterResetBtn" class="hidden px-3 py-2 text-[11px] font-bold text-rose-600 hover:text-rose-700">חזרה לסגל המקורי</button>
+        <div class="flex items-center gap-2 mr-auto">
+          <button id="cancelRosterModalBtn" class="px-4 py-2 text-xs font-bold text-slate-600">ביטול</button>
+          <button id="saveRosterBtn" class="px-4 py-2 rounded-xl text-xs font-black bg-[#0038b8] hover:bg-blue-700 text-white shadow">שמור סגל</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Mobile bottom navigation -->
   <div id="ptrIndicator" aria-live="polite" class="sm:hidden fixed inset-x-0 z-30 flex justify-center pointer-events-none" style="top: calc(env(safe-area-inset-top, 0px) + 40px); opacity: 0; transform: translateY(0);">
     <span class="inline-flex items-center gap-2 bg-white/95 border border-slate-200 shadow-md rounded-full px-3.5 py-1.5 text-xs font-extrabold text-slate-700"><span data-ptr-label>משכו לרענון</span></span>
@@ -3979,6 +4006,8 @@
       const saved = loadSavedRosters();
       const lid = leagueId || state.leagueId;
       const scopedKey = `${lid}::${teamName}`;
+      const edited = getRosterOverride(teamName, lid);
+      if (edited) return mergeRosterLists(edited);
       return mergeRosterLists(
         SEEDED_ROSTERS[scopedKey] || SEEDED_ROSTERS[teamName] || [],
         LIVE_TEAM_ROSTERS[scopedKey] || LIVE_TEAM_ROSTERS[teamName] || [],
@@ -3992,10 +4021,153 @@
       if (!teamName) return [];
       const lid = leagueId || state.leagueId;
       const scopedKey = `${lid}::${teamName}`;
+      const edited = getRosterOverride(teamName, lid);
+      if (edited) return mergeRosterLists(edited);
       return mergeRosterLists(
         SEEDED_ROSTERS[scopedKey] || SEEDED_ROSTERS[teamName] || [],
         LIVE_TEAM_ROSTERS[scopedKey] || LIVE_TEAM_ROSTERS[teamName] || []
       );
+    }
+
+    // ===== עריכת סגל רשמי (מנהל) =====
+    // סגל שנערך נשמר במאגר המרכזי בשם official::<ליגה>::<קבוצה> ומחליף לגמרי את הסגל ההתחלתי, הסגל מאתר הליגה והשמות שנשמרו מפענוחים.
+    // כך שחקן שהוסר לא חוזר בסנכרון הבא, והפענוח משווה רק לסגל הזה. "חזרה לסגל המקורי" מוחק רק את השמירה הזאת ולא נוגע בשאר הנתונים השמורים.
+    const ROSTER_OVERRIDE_PREFIX = 'official::';
+    const MAX_EDITED_ROSTER = 80;
+    function rosterOverrideKey(teamName, leagueId) {
+      return `${ROSTER_OVERRIDE_PREFIX}${leagueId || state.leagueId}::${teamName}`;
+    }
+    function getRosterOverride(teamName, leagueId) {
+      if (!teamName) return null;
+      const key = rosterOverrideKey(teamName, leagueId);
+      let v = CENTRAL_ROSTERS[key];
+      // בלי מאגר מרכזי מוגדר, העריכה נשמרת בדפדפן בלבד
+      if (!Array.isArray(v) && CENTRAL_STORE_CONFIGURED !== true) {
+        try { v = JSON.parse(localStorage.getItem(ROSTERS_STORAGE_KEY) || '{}')[key]; } catch { v = null; }
+      }
+      return Array.isArray(v) ? v : null;
+    }
+    // סיווג בטופס: מספר בין 0.5 ל-5, נשמר בפורמט אחד אחרי הנקודה ("2.0"). ריק מותר.
+    function normalizeRosterClass(v) {
+      const raw = String(v ?? '').trim().replace(',', '.');
+      if (!raw) return { ok: true, value: '' };
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0.5 || n > 5) return { ok: false };
+      return { ok: true, value: n.toFixed(1) };
+    }
+    // בדיקת הסגל שהוזן: שמות לא ריקים וללא כפילות, מספר חולצה וסיווג תקינים. מחזיר { players } או { error }
+    function validateRosterRows(rows) {
+      const players = [];
+      const seen = new Set();
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i] || {};
+        const name = String(r.name || '').replace(/\s+/g, ' ').trim();
+        const number = String(r.number || '').trim();
+        const clsRaw = String(r.classification || '').trim();
+        if (!name && !number && !clsRaw) continue; // שורה ריקה לגמרי: מתעלמים
+        if (!name) return { error: `בשורה ${i + 1} חסר שם שחקן` };
+        if (number && !/^\d{1,3}$/.test(number)) return { error: `מספר חולצה לא תקין בשורה ${i + 1} (${number})` };
+        const cls = normalizeRosterClass(clsRaw);
+        if (!cls.ok) return { error: `סיווג לא תקין בשורה ${i + 1} (${clsRaw}). מספר בין 0.5 ל-5` };
+        const key = normPlayerName(name);
+        if (seen.has(key)) return { error: `השם "${name}" מופיע יותר מפעם אחת` };
+        seen.add(key);
+        players.push({ name, number, classification: cls.value, approved: r.approved !== undefined ? r.approved : true });
+      }
+      if (players.length > MAX_EDITED_ROSTER) return { error: `אפשר עד ${MAX_EDITED_ROSTER} שחקנים בסגל` };
+      return { players };
+    }
+    // שמירה לשרת עם תשובה למשתמש: אחרת כישלון (התחברות שפגה, רשת) היה נשאר בלי הודעה והעריכה הייתה נעלמת ברענון
+    async function postRosterItem(key, value) {
+      try {
+        const r = await fetch('/api/portal-data', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'roster', key, value })
+        });
+        if (r.status === 401) return { ok: false, error: 'ההתחברות כמנהל פגה. התחבר שוב ונסה לשמור.' };
+        const res = await r.json().catch(() => null);
+        if (res && res.configured === false) { CENTRAL_STORE_CONFIGURED = false; return { ok: true, localOnly: true }; }
+        if (!r.ok || !res || !res.ok) return { ok: false, error: (res && res.error) || 'השמירה לשרת נכשלה' };
+        CENTRAL_STORE_CONFIGURED = true;
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'שגיאת רשת בשמירה. נסה שוב.' };
+      }
+    }
+    function setLocalRosterItem(key, value) {
+      try {
+        const local = JSON.parse(localStorage.getItem(ROSTERS_STORAGE_KEY) || '{}');
+        if (value) local[key] = value; else delete local[key];
+        localStorage.setItem(ROSTERS_STORAGE_KEY, JSON.stringify(local));
+      } catch {}
+    }
+    let rosterEdit = null; // { team, leagueId, rows: [{ name, number, classification, approved }], hadOverride }
+    function openRosterEditor(teamName, leagueId) {
+      if (!requireSheetAdmin()) return;
+      const lid = leagueId || state.leagueId;
+      const hadOverride = Boolean(getRosterOverride(teamName, lid));
+      // נקודת ההתחלה היא הסגל הרשמי הנוכחי (ההתחלתי + האתר, או הסגל שנערך), בלי שמות שנשמרו מפענוחים
+      const rows = getOfficialRoster(teamName, lid)
+        .map(p => ({ name: p.name || '', number: p.number || '', classification: p.classification || '', approved: p.approved }))
+        .sort((a, b) => (Number(a.number) || 999) - (Number(b.number) || 999) || a.name.localeCompare(b.name, 'he'));
+      rosterEdit = { team: teamName, leagueId: lid, rows, hadOverride };
+      document.getElementById('rosterModalTeamLabel').textContent = `${teamName}${hadOverride ? ' · סגל שנערך' : ''}`;
+      document.getElementById('rosterResetBtn').classList.toggle('hidden', !hadOverride);
+      document.getElementById('rosterModalErr').classList.add('hidden');
+      renderRosterEditorRows();
+      document.getElementById('rosterEditModal').classList.remove('hidden');
+    }
+    function renderRosterEditorRows(focusIdx) {
+      if (!rosterEdit) return;
+      const box = document.getElementById('rosterModalRows');
+      box.innerHTML = rosterEdit.rows.length
+        ? rosterEdit.rows.map((r, i) => `
+          <div class="grid grid-cols-[3.5rem_1fr_4.5rem_2rem] gap-2 items-center">
+            <input data-roster-i="${i}" data-roster-f="number" value="${esc(r.number)}" inputmode="numeric" maxlength="3" aria-label="מספר חולצה" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-slate-900 text-center tabular-nums" dir="ltr" />
+            <input data-roster-i="${i}" data-roster-f="name" value="${esc(r.name)}" aria-label="שם שחקן" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900" />
+            <input data-roster-i="${i}" data-roster-f="classification" value="${esc(r.classification)}" inputmode="decimal" maxlength="4" aria-label="סיווג" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-slate-900 text-center tabular-nums" dir="ltr" />
+            <button data-roster-del="${i}" class="w-8 h-8 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-sm" title="הסר שחקן" aria-label="הסר שחקן">✕</button>
+          </div>`).join('')
+        : '<div class="text-xs text-slate-500 text-center py-6">אין שחקנים בסגל. אפשר להוסיף עם "+ שחקן".</div>';
+      if (focusIdx !== undefined) box.querySelector(`[data-roster-i="${focusIdx}"][data-roster-f="name"]`)?.focus();
+    }
+    function showRosterErr(msg) {
+      const el = document.getElementById('rosterModalErr');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+    function closeRosterEditor() {
+      document.getElementById('rosterEditModal').classList.add('hidden');
+      rosterEdit = null;
+    }
+    async function saveRosterEditor() {
+      if (!rosterEdit || !requireSheetAdmin()) return;
+      const v = validateRosterRows(rosterEdit.rows);
+      if (v.error) { showRosterErr(v.error); return; }
+      const key = rosterOverrideKey(rosterEdit.team, rosterEdit.leagueId);
+      const btn = document.getElementById('saveRosterBtn');
+      btn.disabled = true; btn.textContent = 'שומר...';
+      const res = await postRosterItem(key, v.players);
+      btn.disabled = false; btn.textContent = 'שמור סגל';
+      if (!res.ok) { showRosterErr(res.error); return; }
+      CENTRAL_ROSTERS[key] = v.players;
+      if (res.localOnly) setLocalRosterItem(key, v.players);
+      updateAdminUiBadge();
+      closeRosterEditor();
+      renderAll();
+    }
+    async function resetRosterEditor() {
+      if (!rosterEdit || !rosterEdit.hadOverride || !requireSheetAdmin()) return;
+      if (!window.confirm('לחזור לסגל המקורי של הקבוצה (ההתחלתי והסגל מאתר הליגה)? העריכות הידניות בסגל הזה יימחקו.')) return;
+      const key = rosterOverrideKey(rosterEdit.team, rosterEdit.leagueId);
+      const res = await postRosterItem(key, null);
+      if (!res.ok) { showRosterErr(res.error); return; }
+      delete CENTRAL_ROSTERS[key];
+      setLocalRosterItem(key, null);
+      updateAdminUiBadge();
+      closeRosterEditor();
+      renderAll();
     }
 
     function aggregateLeaguePlayerStats(league) {
@@ -5129,11 +5301,18 @@
         const hasStats = mergedRoster.some(p => p.gp > 0);
         const hasNums = mergedRoster.some(p => p.number);
         const hasCls = mergedRoster.some(p => p.classification);
-        rosterCard.innerHTML = mergedRoster.length ? `
+        const rosterEditBtn = state.isAdmin
+          ? `<button data-edit-roster class="text-[11px] font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded-full transition">✏️ ערוך סגל רשמי</button>`
+          : '';
+        const rosterEdited = state.isAdmin && Boolean(getRosterOverride(t.name, l.id));
+        rosterCard.innerHTML = (mergedRoster.length || state.isAdmin) ? `
           <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <h3 class="font-black text-sm text-slate-900">${hasStats ? 'סגל וסטטיסטיקת שחקנים' : 'סגל'} (${esc(mergedRoster.length)})</h3>
-              <span class="text-[11px] font-bold text-slate-500">${hasStats ? 'מתעדכן אוטומטית מפענוח טפסי משחק' : 'הסטטיסטיקה תופיע אחרי פענוח טפסי משחק'}</span>
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
+              <h3 class="font-black text-sm text-slate-900">${hasStats ? 'סגל וסטטיסטיקת שחקנים' : 'סגל'} (${esc(mergedRoster.length)})${rosterEdited ? ' <span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full align-middle">נערך</span>' : ''}</h3>
+              <div class="flex items-center gap-2 flex-wrap justify-end">
+                ${rosterEditBtn}
+                <span class="text-[11px] font-bold text-slate-500">${hasStats ? 'מתעדכן אוטומטית מפענוח טפסי משחק' : 'הסטטיסטיקה תופיע אחרי פענוח טפסי משחק'}</span>
+              </div>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-xs text-right border-collapse">
@@ -5150,6 +5329,7 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
+                  ${mergedRoster.length ? '' : '<tr><td class="py-6 px-2 text-center text-slate-500">אין שחקנים בסגל.</td></tr>'}
                   ${mergedRoster.map(p => `
                     <tr class="hover:bg-slate-50/60">
                       ${hasNums ? `<td class="py-2 px-2 text-center font-black tabular-nums text-slate-500">${esc(p.number || '—')}</td>` : ''}
@@ -5167,6 +5347,7 @@
             </div>
           </div>
         ` : '';
+        rosterCard.querySelector('[data-edit-roster]')?.addEventListener('click', () => openRosterEditor(t.name, l.id));
       }
       document.getElementById('teamMatchesSplit').innerHTML = `
         <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2.5">
@@ -5876,6 +6057,27 @@
     document.getElementById('filterVenueSelect').addEventListener('change', e => { state.filterVenue = e.target.value; renderCalendario(); });
     document.getElementById('togglePastGames').addEventListener('change', e => { state.showPast = e.target.checked; renderCalendario(); });
     document.getElementById('toggleVideoOnly').addEventListener('change', e => { state.videoOnly = e.target.checked; renderCalendario(); });
+    document.getElementById('closeRosterModalBtn').addEventListener('click', closeRosterEditor);
+    document.getElementById('cancelRosterModalBtn').addEventListener('click', closeRosterEditor);
+    document.getElementById('saveRosterBtn').addEventListener('click', saveRosterEditor);
+    document.getElementById('rosterResetBtn').addEventListener('click', resetRosterEditor);
+    document.getElementById('rosterAddRowBtn').addEventListener('click', () => {
+      if (!rosterEdit) return;
+      rosterEdit.rows.push({ name: '', number: '', classification: '', approved: true });
+      renderRosterEditorRows(rosterEdit.rows.length - 1);
+    });
+    document.getElementById('rosterModalRows').addEventListener('input', e => {
+      const el = e.target.closest('[data-roster-i]');
+      if (!el || !rosterEdit) return;
+      const row = rosterEdit.rows[Number(el.dataset.rosterI)];
+      if (row) row[el.dataset.rosterF] = el.value;
+    });
+    document.getElementById('rosterModalRows').addEventListener('click', e => {
+      const del = e.target.closest('[data-roster-del]');
+      if (!del || !rosterEdit) return;
+      rosterEdit.rows.splice(Number(del.dataset.rosterDel), 1);
+      renderRosterEditorRows();
+    });
     document.getElementById('closeVideoModalBtn').addEventListener('click', () => document.getElementById('videoLinkModal').classList.add('hidden'));
     document.getElementById('cancelVideoModalBtn').addEventListener('click', () => document.getElementById('videoLinkModal').classList.add('hidden'));
     document.getElementById('saveVideoLinkBtn').addEventListener('click', async () => {
