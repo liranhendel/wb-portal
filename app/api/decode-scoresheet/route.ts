@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { GEMINI_BASE } from "@/lib/gemini";
 import { runDecodePipeline, type DecodeImagePart } from "@/lib/decodePipeline";
+import { snapNamesToRoster } from "@/lib/rosterMatch";
 import {
   assessDecodedSheet,
   enforceTeamRosterBoundary,
@@ -140,6 +141,10 @@ export async function POST(req: NextRequest) {
         fouls: p.fouls == null ? null : Math.max(0, Math.min(5, Math.round(Number(p.fouls)) || 0))
       }));
     }
+
+    // 0. השמות נקראו כפי שהם כתובים. מעדכנים לאיות שבסגל רק כשהם דומים מאוד לשם אחד בסגל של אותה קבוצה
+    if (parsed.homeTeam) parsed.homeTeam.players = snapNamesToRoster(parsed.homeTeam.players, ctx.homeRoster);
+    if (parsed.awayTeam) parsed.awayTeam.players = snapNamesToRoster(parsed.awayTeam.players, ctx.awayRoster);
 
     // 1. גבול קשיח: שם של שחקן מהסגל של היריבה לא נכנס לקבוצה הזאת
     if (parsed.homeTeam) {
