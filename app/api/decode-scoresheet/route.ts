@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
-import { GEMINI_BASE, summarizeAttempts } from "@/lib/gemini";
+import { GEMINI_BASE, claudeModelsFromEnv, planProviders, summarizeAttempts } from "@/lib/gemini";
 import { runDecodePipeline, type DecodeImagePart } from "@/lib/decodePipeline";
 import { snapNamesToRosterDetailed, type WeakSnap } from "@/lib/rosterMatch";
 import {
@@ -44,12 +44,13 @@ export async function POST(req: NextRequest) {
     if (!isAdminRequest(req)) {
       return NextResponse.json({ error: "נדרשת התחברות מנהל לצורך פענוח טופס." }, { status: 401 });
     }
-    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-    if (!apiKey) {
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
+    const anthropicKey = process.env.ANTHROPIC_API_KEY || "";
+    if (!geminiKey && !anthropicKey) {
       return NextResponse.json(
         {
           error:
-            "חסר מפתח GEMINI_API_KEY בהגדרות Vercel (Environment Variables). הוסף מפתח חינמי מ-Google AI Studio ובצע Redeploy כדי להפעיל את פענוח הטפסים."
+            "חסר מפתח פענוח בהגדרות Vercel (Environment Variables): GEMINI_API_KEY (מפתח מ-Google AI Studio) או ANTHROPIC_API_KEY (מפתח מ-console.anthropic.com). הוסף אחד מהם ובצע Redeploy כדי להפעיל את פענוח הטפסים."
         },
         { status: 400 }
       );
@@ -75,31 +76,36 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "קובץ הטופס לא תקין או ריק." }, { status: 400 });
     }
 
-    // רשימת המודלים הזמינים במפתח הזה. מודלים חזקים (pro/flash) רצים אחד אחרי השני, ומודל lite אחד רץ במקביל
+    // Gemini: רשימת המודלים הזמינים במפתח. מודלים חזקים (pro/flash) רצים אחד אחרי השני, ומודל lite אחד רץ במקביל
     // כגיבוי לקריאת הטבלאות, כדי שגם כשהחזקים נכשלים או נמשכים יותר מדי עדיין תתקבל תשובה, שעוברת את שער האיכות.
-    let availableModels: string[] = [];
-    try {
-      const listRes = await fetch(`${GEMINI_BASE}?key=${encodeURIComponent(apiKey)}`, { signal: AbortSignal.timeout(4_000) });
-      if (listRes.ok) {
-        const listJson = await listRes.json();
-        availableModels = (listJson?.models || [])
-          .filter((m: { name?: string; supportedGenerationMethods?: string[] }) =>
-            m?.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent")
-          )
-          .map((m: { name: string }) => m.name.replace(/^models\//, ""));
-      }
-    } catch {}
-    const plan = availableModels.length
-      ? planGeminiModels(availableModels, process.env.GEMINI_DECODE_MODEL)
-      : planGeminiModels(
-          ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.5-flash-lite"],
-          process.env.GEMINI_DECODE_MODEL
-        );
+    let geminiPlan: { strong: string[]; fallback: string[] } | null = null;
+    if (geminiKey) {
+      let availableModels: string[] = [];
+      try {
+        const listRes = await fetch(`${GEMINI_BASE}?key=${encodeURIComponent(geminiKey)}`, { signal: AbortSignal.timeout(4_000) });
+        if (listRes.ok) {
+          const listJson = await listRes.json();
+          availableModels = (listJson?.models || [])
+            .filter((m: { name?: string; supportedGenerationMethods?: string[] }) =>
+              m?.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent")
+            )
+            .map((m: { name: string }) => m.name.replace(/^models\//, ""));
+        }
+      } catch {}
+      geminiPlan = availableModels.length
+        ? planGeminiModels(availableModels, process.env.GEMINI_DECODE_MODEL)
+        : planGeminiModels(
+            ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.5-flash-lite"],
+            process.env.GEMINI_DECODE_MODEL
+          );
+    }
+    // Claude (אופציונלי, רק כשיש ANTHROPIC_API_KEY): ראשון, ו-Gemini אחריו. DECODE_PROVIDER=gemini הופך את הסדר.
+    const plan = planProviders(geminiPlan, anthropicKey ? claudeModelsFromEnv(process.env.ANTHROPIC_DECODE_MODEL) : [], process.env.DECODE_PROVIDER);
 
     // הקשר שנשלח למודל: שמות הקבוצות והסגלים (שמות בלבד, למילון איות). התוצאה הרשמית לא נשלחת: היא משמשת לאימות בדיעבד,
     // וכשהמודל ידע אותה הוא נטה להמציא רישום שמסתכם בדיוק בה.
     const result = await runDecodePipeline({
-      apiKey,
+      apiKey: { gemini: geminiKey, anthropic: anthropicKey },
       plan,
       parts,
       ctx: {
@@ -119,10 +125,10 @@ export async function POST(req: NextRequest) {
         status === 504
           ? `הפענוח לקח יותר מדי זמן (${summarizeAttempts(attemptsLog).text}). נסה שוב, או העלה תמונה קטנה וחדה יותר.`
           : status === 503 || status === 429
-            ? `עומס או מכסה זמנית בשרתי Google AI (${summarizeAttempts(attemptsLog).text}). נסה שוב בעוד דקה או השתמש בייבוא JSON.`
+            ? `עומס או מכסה זמנית אצל ספק הפענוח (${summarizeAttempts(attemptsLog).text}). נסה שוב בעוד דקה או השתמש בייבוא JSON.`
             : result.failText === "invalid-json"
               ? "המודל החזיר פלט לא תקין. נסה שוב, או צלם את הטופס חד יותר."
-              : `שגיאה מ-Gemini API (${attemptsLog.join(", ")}): ${result.failText.slice(0, 180)}`;
+              : `שגיאה מספק הפענוח (${attemptsLog.join(", ")}): ${result.failText.slice(0, 180)}`;
       return NextResponse.json({ error: friendly, attempts: attemptsLog }, { status: 502 });
     }
     const parsed = result.parsed!;
@@ -207,8 +213,8 @@ export async function POST(req: NextRequest) {
     if (degraded && summary.rateLimited) {
       noteParts.push(
         summary.dayQuota
-          ? `מכסה יומית של Gemini מוצתה${summary.free ? " (חבילה חינמית)" : ""}, ולכן חלק מהמודלים לא ענו. כדאי להמתין, או לבדוק את המכסה ב-Google AI Studio`
-          : `מגבלת קצב של Gemini (429)${summary.free ? " בחבילה חינמית" : ""}: כדאי להמתין כדקה בין פענוחים`
+          ? `מכסה יומית אצל ספק הפענוח מוצתה${summary.free ? " (חבילה חינמית)" : ""}, ולכן חלק מהמודלים לא ענו. כדאי להמתין, או לבדוק את המכסה בחשבון של הספק`
+          : `מגבלת קצב אצל ספק הפענוח (429)${summary.free ? " בחבילה חינמית" : ""}: כדאי להמתין כדקה בין פענוחים`
       );
     }
     if (degraded && attemptsLog.length) noteParts.push(`ניסיונות פענוח: ${summary.text}`);

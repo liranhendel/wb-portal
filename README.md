@@ -17,6 +17,9 @@
 | `CRON_SECRET` | **חובה** לסנכרון | מגן על `/api/sync`. Vercel Cron שולח אותו לבד כ-`Authorization: Bearer`. בלעדיו רק מנהל מחובר יכול להפעיל סנכרון. |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | לשמירה מרכזית | טפסי משחק, סגלים וקישורי שידור שהמנהל שומר. בלעדיהם הנתונים נשמרים רק בדפדפן של המנהל. |
 | `GEMINI_API_KEY` | לפענוח טפסים | פענוח צילומי טופס משחק ב-AI (מנהל בלבד). |
+| `ANTHROPIC_API_KEY` | אופציונלי, לפענוח טפסים | מפתח מ-console.anthropic.com (לא המנוי של claude.ai). כשהוא מוגדר, Claude הוא הספק הראשון לפענוח ו-Gemini נשאר גיבוי. בלי מפתח שום דבר לא משתנה. אפשר להפעיל אותו גם בלי `GEMINI_API_KEY`. |
+| `ANTHROPIC_DECODE_MODEL` | אופציונלי | מודל Claude אחר לפענוח (ברירת מחדל `claude-sonnet-5-5`), או כמה מופרדים בפסיק לפי סדר הניסיון. |
+| `DECODE_PROVIDER` | אופציונלי | `gemini` הופך את הסדר: Gemini ראשון ו-Claude גיבוי. |
 
 כדי להחליף את קוד המנהל או לנתק את כל המחוברים: שנו את `ADMIN_CODE` ב-Vercel ובצעו Redeploy.
 
