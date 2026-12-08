@@ -398,10 +398,6 @@
           <input id="teamGridSearch" type="text" placeholder="חיפוש קבוצה לפי שם..." class="w-full bg-slate-50 border border-slate-200 rounded-xl pr-9 pl-3 py-2 text-xs font-bold text-slate-800" />
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-2.5"></i>
         </div>
-        <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-          <input id="showAllLeaguesTeams" type="checkbox" class="accent-[#0038b8] w-4 h-4" />
-          <span>הצג את כל 56 הקבוצות (ישראל, ספרד, איטליה וגרמניה)</span>
-        </label>
       </div>
       <div id="teamsGridContainer" class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5"></div>
     </section>
@@ -1181,7 +1177,6 @@
       playerFilterTeam: 'ALL',
       playerSearch: '',
       teamSearch: '',
-      showAllLeagues: false,
       activeMatchId: null,
       activeMatchLeagueId: null,
       matchSubTab: 'resumen',
@@ -1310,7 +1305,7 @@
           <div class="fed-header-bg text-white rounded-2xl p-5 sm:p-6 shadow-xl border border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div class="inline-flex items-center gap-1.5 text-[11px] font-black bg-white/15 border border-white/25 px-3 py-0.5 rounded-full mb-2">
-                <span>${esc(c.flag)}</span><span>ליגה ראשונה · עונת 2026/27</span>
+                <span class="inline-flex items-center">${flagSvg(c.code)}</span><span>ליגה ראשונה · עונת 2026/27</span>
               </div>
               <h2 class="text-2xl sm:text-3xl font-black tracking-tight">${esc(l.name)}</h2>
               <p class="text-xs sm:text-sm text-white/85 mt-1">מוליכת הטבלה: <strong class="text-amber-300">${esc(leader.name)} (${esc(leader.w)}-${esc(leader.l)})</strong> · ${esc(l.standings.length)} קבוצות · ${esc(l.results.length)} תוצאות אחרונות</p>
@@ -1591,7 +1586,7 @@
 
     // ===================== VIEW C: EQUIPOS =====================
     function renderEquipos() {
-      const leaguesToShow = state.showAllLeagues ? ['15751', '15752', '15753', 'ES_SL', 'IT_SA', 'DE_RBBL1'] : [state.leagueId];
+      const leaguesToShow = [state.leagueId];
       const q = state.teamSearch.trim();
       const cards = [];
       leaguesToShow.forEach(lid => {
@@ -5191,7 +5186,7 @@
         return `
           <div>
             <div class="flex items-center gap-2 px-3.5 py-1.5 bg-slate-50 border-y border-slate-100 text-[11px]">
-              <span class="text-base leading-none">${esc(c.flag || '')}</span>
+              <span class="inline-flex items-center">${flagSvg(cc)}</span>
               <span class="font-extrabold text-slate-800">${esc(lg.name)}</span>
               ${local ? `<span class="font-bold text-slate-400">· שעון מקומי</span>` : ''}
             </div>
@@ -5206,7 +5201,7 @@
           <div class="flex items-center gap-2.5 px-4 py-3 text-white" style="background: linear-gradient(115deg, #0a142f 0%, #0038b8 100%);">
             <span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping"></span><span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span></span>
             <h2 class="font-black text-base sm:text-lg leading-none">משחקי היום</h2>
-            <span class="text-sm leading-none" title="${esc((COUNTRIES[state.country] || {}).name || '')}">${esc((COUNTRIES[state.country] || {}).flag || '')}</span>
+            <span class="inline-flex items-center" title="${esc((COUNTRIES[state.country] || {}).name || '')}">${flagSvg(state.country)}</span>
             <span class="text-[11px] sm:text-xs font-bold text-white/70">${esc(formatHebrewDate(todayStr))}</span>
             <span class="mr-auto px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-black tabular-nums">${esc(total)} ${total === 1 ? 'משחק' : 'משחקים'}</span>
           </div>
@@ -5813,7 +5808,6 @@
       renderClasificacion();
     }));
     document.getElementById('teamGridSearch').addEventListener('input', e => { state.teamSearch = e.target.value; renderEquipos(); });
-    document.getElementById('showAllLeaguesTeams').addEventListener('change', e => { state.showAllLeagues = e.target.checked; renderEquipos(); });
     document.getElementById('backFromMatchBtn').addEventListener('click', navBack);
     document.getElementById('backFromTeamBtn').addEventListener('click', navBack);
     document.querySelectorAll('.match-sub-btn').forEach(b => b.addEventListener('click', () => { state.matchSubTab = b.dataset.matchSub; renderMatchCenter(); syncHistory(); }));
