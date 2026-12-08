@@ -74,11 +74,25 @@ export function nameMatchScore(read: string, rosterName: string): number {
     sum += best;
   }
   const token = allMatch ? (sum / rt.length) * (0.8 + 0.2 * (rt.length / bt.length)) : 0;
-  return Math.max(whole, token, partialTokens(rt, bt));
+  // נכתב שם אחד בלבד (שם פרטי): דמיון למילה הקרובה ביותר בשם שבסגל, בהנחה קלה כי המילה השנייה לא נכתבה
+  let single = 0;
+  if (rt.length === 1) {
+    const best = Math.max(...bt.map(u => similarity(rt[0], u)));
+    single = best >= 0.5 ? best * 0.85 : 0;
+  }
+  return Math.max(whole, token, single, partialTokens(rt, bt));
+}
+
+const ANCHOR = 0.85;
+/** מילה (לפחות שתי אותיות) מהשם שנקרא שזהה או כמעט זהה למילה בשם שבסגל. */
+function hasAnchor(read: string, rosterName: string): boolean {
+  const rt = norm(read).split(" ").filter(t => t.length >= 2);
+  const bt = norm(rosterName).split(" ").filter(t => t.length >= 2);
+  return rt.some(t => bt.some(u => similarity(t, u) >= ANCHOR));
 }
 
 /**
- * התאמה חלקית: מילה אחת (שם פרטי או משפחה) זהה או כמעט זהה, והשנייה לא. מילים שדומות פחות מ-0.5 לא נספרות.
+ * התאמה חלקית: מילה אחת (שם פרטי או משפחה) זהה או כמעט זהה, והשנייה לא. מילים שדומות פחות מ-0.6 לא נספרות.
  * "איתמר חפיף" מול "איתמר תפילין" נותן בערך 0.5: לא מספיק לבד, אבל מספיק יחד עם סיווג זהה.
  */
 function partialTokens(rt: string[], bt: string[]): number {
@@ -89,7 +103,7 @@ function partialTokens(rt: string[], bt: string[]): number {
   const usedB = new Set<number>();
   let sum = 0;
   for (const pr of pairs) {
-    if (pr.s < 0.5) break;
+    if (pr.s < 0.6) break;
     if (usedR.has(pr.i) || usedB.has(pr.j)) continue;
     usedR.add(pr.i);
     usedB.add(pr.j);
@@ -113,7 +127,7 @@ const CLASS_ASSISTED = 0.42;
 const CLASS_MARGIN = 0.08;
 // שלב 3: דמיון שם בינוני, בלי סיווג, אבל עם פער ברור מהשם הבא
 const MODERATE = 0.58;
-const MODERATE_MARGIN = 0.12;
+const MODERATE_MARGIN = 0.2;
 
 export interface WeakSnap {
   from: string;
@@ -123,7 +137,7 @@ export interface WeakSnap {
 /**
  * מחליף שם שנקרא באיות שבסגל כשההתאמה חד משמעית. כל שם בסגל מוצמד לשורה אחת לכל היותר (הדומה ביותר).
  * שורות ללא התאמה ברורה נשארות עם השם כפי שנקרא, ואף פעם לא מוחלפות בשם אחר רק כי הוא "היחיד שנשאר".
- * שלב 1: שם דומה מאוד. שלב 2: סיווג זהה ושם דומה סביר, מבין השחקנים שעדיין לא הותאמו. שלב 3: שם דומה בינוני עם פער ברור.
+ * שלב 1: שם דומה מאוד. שלב 2: סיווג זהה ושם דומה סביר, מבין השחקנים שעדיין לא הותאמו; ושלב 2ב: מילה אחת זהה שמופיעה בשחקן אחד בלבד. שלב 3: שם דומה בינוני עם פער ברור.
  * התאמות של שלבים 2-3 מדווחות ב-weak, כדי שאפשר יהיה לבדוק אותן.
  */
 export function snapNamesToRosterDetailed(players: DecodedPlayer[] | undefined, roster?: RosterHint[]): { players: DecodedPlayer[]; weak: WeakSnap[] } {
@@ -192,6 +206,27 @@ export function snapNamesToRosterDetailed(players: DecodedPlayer[] | undefined, 
     }
   }
   runPhase({ min: CLASS_ASSISTED, margin: CLASS_MARGIN, classOnly: true, isWeak: true });
+
+  // שלב 2ב: מילה אחת (שם פרטי או משפחה) נקראה זהה, ורק שחקן אחד שעוד לא הותאם בסגל מכיל מילה כזאת.
+  // המודל קורא לפעמים נכון את השם הפרטי ומעוות את המשפחה, וההתאמה הזאת מדווחת בהערה
+  {
+    const picks: { idx: number; name: string; score: number }[] = [];
+    for (const r of rows) {
+      if (snapped.has(r.idx)) continue;
+      const anchored = entries.filter(e => !claimed.has(e.name) && hasAnchor(r.read, e.name));
+      if (anchored.length === 1) picks.push({ idx: r.idx, name: anchored[0].name, score: sc(r.idx, anchored[0].name) });
+    }
+    const winner = new Map<string, { idx: number; score: number }>();
+    for (const pk of picks) {
+      const cur = winner.get(pk.name);
+      if (!cur || pk.score > cur.score) winner.set(pk.name, { idx: pk.idx, score: pk.score });
+    }
+    for (const [name, w] of winner) {
+      snapped.set(w.idx, name);
+      claimed.add(name);
+      weak.push({ from: players[w.idx].name, to: name });
+    }
+  }
   runPhase({ min: MODERATE, margin: MODERATE_MARGIN, classOnly: false, isWeak: true });
 
   const out = players.map((p, idx) => (snapped.has(idx) && snapped.get(idx) !== String(p?.name || "").trim() ? { ...p, name: snapped.get(idx)! } : p));
