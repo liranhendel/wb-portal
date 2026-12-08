@@ -265,3 +265,120 @@ export function rowMatchStatuses(players: DecodedPlayer[] | undefined, roster?: 
   });
   return { status, snapped };
 }
+
+// שיוך לשם הקרוב ביותר בסגל, לשורות שנשארו בלי התאמה אחרי כל השלבים הקודמים
+const CLOSE_MIN = 0.5; // ציון משולב (דמיון שם + סיווג) מינימלי
+const CLOSE_TEXT_FLOOR = 0.25; // דמיון שם מינימלי, כדי שסיווג זהה לבדו לא יספיק
+const NEAREST_MIN = 0.35; // הצעת "הקרוב בסגל" בהערה (לא מוחלת)
+const CLOSE_AMBIGUOUS = 0.05; // שני שמות סגל שקרובים באותה מידה לשורה: לא בוחרים
+const CLASS_SAME_BONUS = 0.2;
+const CLASS_NEAR_BONUS = 0.1; // הפרש של חצי נקודה בסיווג
+const CLASS_FAR_GAP = 1.5;
+const CLASS_FAR_PENALTY = 0.25;
+
+export interface ClosestAssign {
+  jersey: string;
+  from: string;
+  to: string;
+}
+export interface OutsideRoster {
+  jersey: string;
+  name: string;
+  /** שם הסגל הקרוב ביותר שעוד פנוי, כשיש דמיון כלשהו. הצעה לבדיקה בלבד, לא הוחל. */
+  nearest?: string;
+}
+
+/**
+ * שורה שהשם שלה עדיין לא בסגל מקבלת את שם הסגל הקרוב ביותר אליה, רק מבין שמות שאף שורה אחרת לא תפסה,
+ * ורק כשיש לכך בסיס: דמיון אותיות, בתוספת סיווג זהה או קרוב (הסיווג נקרא מהטופס טוב יותר משמות), או בניכוי כשהסיווג רחוק.
+ * סיווג רחוק מהרשום (הפרש של 1.5 ומעלה) מחייב שם דומה מאוד, כי מחליף או אורח יכולים להיכתב בסיווג אחר.
+ * אין בחירה כשיש שני שמות קרובים באותה מידה, ואין שיוך לשם רק כי הוא "היחיד שנשאר".
+ * שורה שהבדיקה על חיתוך מוגדל קבעה אותה כאורחת (nameLocked) לא משתנה. כל שורה שנשארה בשם שלא בסגל מוחזרת ב-outside, כדי לדווח עליה.
+ */
+export function assignClosestRosterNames(
+  players: DecodedPlayer[] | undefined,
+  roster?: RosterHint[]
+): { players: DecodedPlayer[]; assigned: ClosestAssign[]; outside: OutsideRoster[] } {
+  if (!Array.isArray(players)) return { players: [], assigned: [], outside: [] };
+  const entries: { name: string; cls: number | null }[] = [];
+  const seen = new Set<string>();
+  for (const r of roster || []) {
+    const name = String(r?.name || "").trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    entries.push({ name, cls: classOf(r?.classification) });
+  }
+  if (!entries.length) return { players, assigned: [], outside: [] };
+
+  const rosterNames = new Set(entries.map(e => e.name));
+  const held = new Set<string>();
+  for (const p of players) {
+    const n = String(p?.name || "").trim();
+    if (rosterNames.has(n)) held.add(n);
+  }
+  const freeNames = entries.filter(e => !held.has(e.name));
+  const rows = players
+    .map((p, idx) => ({ idx, read: String(p?.name || "").trim(), cls: classOf(p?.classification), locked: !!p?.nameLocked }))
+    .filter(r => r.read && !r.locked && !rosterNames.has(r.read));
+
+  const adjust = (a: number | null, b: number | null): number => {
+    if (a === null || b === null) return 0;
+    const gap = Math.abs(a - b);
+    if (gap < 0.01) return CLASS_SAME_BONUS;
+    if (gap <= 0.5) return CLASS_NEAR_BONUS;
+    if (gap >= CLASS_FAR_GAP) return -CLASS_FAR_PENALTY;
+    return 0;
+  };
+  const pairs: { idx: number; name: string; s: number }[] = [];
+  const perRow = new Map<number, number[]>();
+  for (const r of rows) {
+    const all: number[] = [];
+    for (const e of freeNames) {
+      const text = nameMatchScore(r.read, e.name);
+      const s = text + adjust(r.cls, e.cls);
+      all.push(s);
+      if (text >= CLOSE_TEXT_FLOOR && s >= CLOSE_MIN) pairs.push({ idx: r.idx, name: e.name, s });
+    }
+    perRow.set(r.idx, all.sort((a, b) => b - a));
+  }
+  pairs.sort((a, b) => b.s - a.s);
+  const takenRows = new Set<number>();
+  const takenNames = new Set<string>();
+  const result = new Map<number, string>();
+  for (const pr of pairs) {
+    if (takenRows.has(pr.idx) || takenNames.has(pr.name)) continue;
+    const scores = perRow.get(pr.idx) || [];
+    if (scores.length > 1 && scores[0] - scores[1] < CLOSE_AMBIGUOUS) continue; // שני שמות קרובים באותה מידה
+    takenRows.add(pr.idx);
+    takenNames.add(pr.name);
+    result.set(pr.idx, pr.name);
+  }
+
+  const assigned: ClosestAssign[] = [];
+  const out = players.map((p, idx) => {
+    const to = result.get(idx);
+    if (!to) return p;
+    assigned.push({ jersey: String(p?.number ?? "").trim(), from: String(p?.name || "").trim(), to });
+    return { ...p, name: to };
+  });
+  // שורות שנשארו בשם שאינו בסגל. לשורה שלא נקבעה כאורחת מצורף השם הפנוי הקרוב ביותר, כהצעה לבדיקה בלבד
+  const stillFree = freeNames.filter(e => !takenNames.has(e.name));
+  const outside: OutsideRoster[] = [];
+  out.forEach(p => {
+    const n = String(p?.name || "").trim();
+    if (!n || rosterNames.has(n)) return;
+    const item: OutsideRoster = { jersey: String(p?.number ?? "").trim(), name: n };
+    if (!p?.nameLocked) {
+      const cls = classOf(p?.classification);
+      let best: { name: string; s: number } | null = null;
+      for (const e of stillFree) {
+        const text = nameMatchScore(n, e.name);
+        const sc = text + adjust(cls, e.cls);
+        if (text >= CLOSE_TEXT_FLOOR && sc >= NEAREST_MIN && (!best || sc > best.s)) best = { name: e.name, s: sc };
+      }
+      if (best) item.nearest = best.name;
+    }
+    outside.push(item);
+  });
+  return { players: out, assigned, outside };
+}

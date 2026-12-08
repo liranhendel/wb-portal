@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { GEMINI_BASE, claudeModelsFromEnv, claudeOutcome, planProviders, summarizeAttempts } from "@/lib/gemini";
 import { runDecodePipeline, type DecodeImagePart } from "@/lib/decodePipeline";
-import { snapNamesToRosterDetailed, type WeakSnap } from "@/lib/rosterMatch";
+import { assignClosestRosterNames, snapNamesToRosterDetailed, type ClosestAssign, type OutsideRoster, type WeakSnap } from "@/lib/rosterMatch";
 import {
   assessDecodedSheet,
   enforceTeamRosterBoundary,
@@ -162,17 +162,22 @@ export async function POST(req: NextRequest) {
     }
 
     // 0. השמות נקראו כפי שהם כתובים. מעדכנים לאיות שבסגל של אותה קבוצה כשההתאמה ברורה (דמיון שם, ובמקרה גבולי גם סיווג זהה).
-    // התאמות גבוליות מדווחות בהערה, כדי שאפשר יהיה לוודא אותן
+    // התאמות גבוליות מדווחות בהערה, כדי שאפשר יהיה לוודא אותן. אחר כך שורה שנשארה בלי שם מהסגל מקבלת את השם הקרוב ביותר
+    // שעוד לא נתפס, כשיש לכך בסיס (דמיון וסיווג). שורה בלי בסיס כזה נשארת כפי שנקראה, ומדווחת כשחקן שאינו בסגל
     const weakSnaps: { label: string; list: WeakSnap[] }[] = [];
-    if (parsed.homeTeam) {
-      const r = snapNamesToRosterDetailed(parsed.homeTeam.players, ctx.homeRoster);
-      parsed.homeTeam.players = stripNameLock(r.players);
-      if (r.weak.length) weakSnaps.push({ label: ctx.home || "קבוצת הבית", list: r.weak });
-    }
-    if (parsed.awayTeam) {
-      const r = snapNamesToRosterDetailed(parsed.awayTeam.players, ctx.awayRoster);
-      parsed.awayTeam.players = stripNameLock(r.players);
-      if (r.weak.length) weakSnaps.push({ label: ctx.away || "קבוצת החוץ", list: r.weak });
+    const closest: { label: string; list: ClosestAssign[] }[] = [];
+    const outsideRoster: { label: string; list: OutsideRoster[] }[] = [];
+    for (const side of [
+      { team: parsed.homeTeam, roster: ctx.homeRoster, label: ctx.home || "קבוצת הבית" },
+      { team: parsed.awayTeam, roster: ctx.awayRoster, label: ctx.away || "קבוצת החוץ" }
+    ]) {
+      if (!side.team) continue;
+      const r = snapNamesToRosterDetailed(side.team.players, side.roster);
+      const c = assignClosestRosterNames(r.players, side.roster);
+      side.team.players = stripNameLock(c.players);
+      if (r.weak.length) weakSnaps.push({ label: side.label, list: r.weak });
+      if (c.assigned.length) closest.push({ label: side.label, list: c.assigned });
+      if (c.outside.length && (side.roster || []).length) outsideRoster.push({ label: side.label, list: c.outside });
     }
 
     // 1. גבול קשיח: שם של שחקן מהסגל של היריבה לא נכנס לקבוצה הזאת
@@ -215,7 +220,11 @@ export async function POST(req: NextRequest) {
       logReason(logHome, result.home, ctx.home || "קבוצת הבית"),
       logReason(logAway, result.away, ctx.away || "קבוצת החוץ"),
       ...result.logNotes,
-      ...weakSnaps.map(w => `${w.label}: שמות שהותאמו לסגל לפי דמיון וסיווג, כדאי לוודא: ${w.list.map(x => `${x.from} ← ${x.to}`).join("; ")}`)
+      ...weakSnaps.map(w => `${w.label}: שמות שהותאמו לסגל לפי דמיון וסיווג, כדאי לוודא: ${w.list.map(x => `${x.from} ← ${x.to}`).join("; ")}`),
+      ...closest.map(w => `${w.label}: שמות שהוחלפו לשם הקרוב ביותר בסגל (דמיון אותיות וסיווג), כדאי לוודא: ${w.list.map(x => `חולצה ${x.jersey}: ${x.from} ← ${x.to}`).join("; ")}`),
+      ...outsideRoster.map(
+        w => `${w.label}: שחקנים שאינם בסגל, מחליפים או שם שלא נקרא בבירור. השם נשאר כפי שנקרא ולא הוחלף בשם אחר מהסגל (כדאי לבדוק מול הטופס): ${w.list.map(x => `חולצה ${x.jersey}: ${x.name}${x.nearest ? ` (הקרוב בסגל: ${x.nearest})` : ""}`).join("; ")}`
+      )
     ].filter(Boolean);
     // מפתח Anthropic מוגדר אבל Claude לא ענה (מפתח שנדחה, מכסה, עומס): אחרת הפענוח פשוט רץ על Gemini ואי אפשר לדעת למה
     if (anthropicKey && !/^claude-/i.test(modelUsed)) {
