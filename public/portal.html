@@ -4372,19 +4372,32 @@
             const w = img.naturalWidth || img.width;
             const h = img.naturalHeight || img.height;
             if (!w || !h) { resolve(null); return; }
-            const makeCrop = (sx, sy, sw, sh, maxW) => {
+            // כתב יד קטן בטבלאות דורש רזולוציה גבוהה: הטופס המלא עד 2000px, והאזורים המוגדלים עד 1500-1800px.
+            // האזורים הם חלקים (באחוזים) של התמונה, עם חפיפה, כך שגם צילום עם שוליים עדיין מכסה את הטבלאות.
+            const regions = [
+              { label: 'FULL SCORESHEET (קבוצה א למעלה משמאל, קבוצה ב למטה משמאל):', x: 0, y: 0, w: 1, h: 1, maxW: 2000 },
+              { label: 'ZOOM: LEFT-TOP of the sheet (team table, usually קבוצה א):', x: 0, y: 0, w: 0.42, h: 0.56, maxW: 1500 },
+              { label: 'ZOOM: LEFT-BOTTOM of the sheet (team table, usually קבוצה ב):', x: 0, y: 0.44, w: 0.42, h: 0.56, maxW: 1500 },
+              { label: 'ZOOM: RUNNING SCORE & QUARTERS (רישום שוטף ותוצאות רבעים):', x: 0.36, y: 0.12, w: 0.60, h: 0.82, maxW: 1800 }
+            ];
+            const crop = (r, quality) => {
+              const sx = w * r.x, sy = h * r.y, sw = w * r.w, sh = h * r.h;
               const c = document.createElement('canvas');
-              const scale = Math.min(1, maxW / sw);
+              const scale = Math.min(1, r.maxW / sw);
               c.width = Math.max(1, Math.round(sw * scale));
               c.height = Math.max(1, Math.round(sh * scale));
-              const ctx = c.getContext('2d');
-              ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-              return c.toDataURL('image/jpeg', 0.86).split(',')[1];
+              c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+              return c.toDataURL('image/jpeg', quality).split(',')[1];
             };
-            resolve([
-              { label: 'FULL SCORESHEET (קבוצה א למעלה משמאל, קבוצה ב למטה משמאל):', mimeType: 'image/jpeg', data: makeCrop(0, 0, w, h, 1250) },
-              { label: 'ZOOMED RUNNING SCORE & QUARTERS (רישום שוטף ותוצאות רבעים):', mimeType: 'image/jpeg', data: makeCrop(w * 0.36, h * 0.12, w * 0.60, h * 0.82, 1050) }
-            ]);
+            const encode = (q) => regions.map(r => ({ label: r.label, mimeType: 'image/jpeg', data: crop(r, q) }));
+            const size = ps => ps.reduce((n, p) => n + p.data.length, 0);
+            let parts = encode(0.9);
+            // גוף בקשה מוגבל ל-4.5MB בוורסל: מורידים איכות דחיסה בהדרגה ולא רזולוציה
+            for (const q of [0.82, 0.74, 0.66]) {
+              if (size(parts) <= 3200000) break;
+              parts = encode(q);
+            }
+            resolve(parts);
           } catch {
             resolve(null);
           }
@@ -4583,16 +4596,45 @@
                 : (rawBody ? rawBody.slice(0, 140) : 'הפענוח נכשל');
               throw new Error((json && json.error) || fallbackErr);
             }
-            saveDecodedScoresheet(mKey, json.data);
-            if (json.data?.homeTeam?.players) saveTeamRoster(g.home, json.data.homeTeam.players);
-            if (json.data?.awayTeam?.players) saveTeamRoster(g.away, json.data.awayTeam.players);
-            if (json.data?.quarterScores?.home && json.data?.quarterScores?.away && !g.qHome) {
-              g.qHome = json.data.quarterScores.home;
-              g.qAway = json.data.quarterScores.away;
+            const review = json.review || { level: 'ok', reasons: [] };
+            const commitDecoded = (trusted) => {
+              saveDecodedScoresheet(mKey, json.data);
+              // הסגלים מתעדכנים רק מפענוח שעבר את כל הבדיקות, כדי שפענוח שגוי לא יזהם אותם
+              if (trusted) {
+                if (json.data?.homeTeam?.players) saveTeamRoster(g.home, json.data.homeTeam.players);
+                if (json.data?.awayTeam?.players) saveTeamRoster(g.away, json.data.awayTeam.players);
+              }
+              if (json.data?.quarterScores?.home && json.data?.quarterScores?.away && !g.qHome) {
+                g.qHome = json.data.quarterScores.home;
+                g.qAway = json.data.quarterScores.away;
+              }
+              pendingScoresheetFile = null;
+              editingPlayerRowKey = null;
+              renderMatchCenter();
+            };
+            if (review.level === 'reject') {
+              // פענוח שנראה מומצא או שייך למשחק אחר לא נשמר אוטומטית (שמירה מפרסמת אותו לכל המבקרים)
+              runBtn.disabled = false;
+              runBtn.innerHTML = '<span>פענח טופס עם AI ✨</span>';
+              statusEl.className = 'text-xs font-bold rounded-xl px-3.5 py-2.5 bg-rose-50 text-rose-700 border border-rose-200';
+              statusEl.textContent = '';
+              const head = document.createElement('div');
+              head.textContent = 'הפענוח לא נשמר כי הוא נראה לא אמין:';
+              const ul = document.createElement('ul');
+              ul.className = 'list-disc pr-5 mt-1 space-y-0.5 font-semibold';
+              (review.reasons || []).forEach(r => { const li = document.createElement('li'); li.textContent = r; ul.appendChild(li); });
+              const tip = document.createElement('div');
+              tip.className = 'mt-1.5 font-semibold text-rose-600';
+              tip.textContent = 'כדאי לצלם את הטופס ישר מלמעלה, בתאורה אחידה ובלי צל, או להעלות סריקה. אפשר גם להזין ידנית עם "ייבא JSON".';
+              const forceBtn = document.createElement('button');
+              forceBtn.type = 'button';
+              forceBtn.className = 'mt-2 text-[11px] font-extrabold bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 px-3 py-1.5 rounded-full';
+              forceBtn.textContent = 'שמור בכל זאת ואתקן ידנית';
+              forceBtn.addEventListener('click', () => commitDecoded(false));
+              statusEl.append(head, ul, tip, forceBtn);
+              return;
             }
-            pendingScoresheetFile = null;
-            editingPlayerRowKey = null;
-            renderMatchCenter();
+            commitDecoded(review.level === 'ok');
           } catch (err) {
             runBtn.disabled = false;
             runBtn.innerHTML = '<span>פענח טופס עם AI ✨</span>';
