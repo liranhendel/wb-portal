@@ -1,8 +1,17 @@
 /** קריאות ל-Gemini API לפענוח טפסים (מופרד מהנתיב כדי שאפשר יהיה לבדוק אותו). */
 
-export type GeminiResult =
-  | { ok: true; json: { candidates?: { content?: { parts?: { text?: string }[] } }[] }; ms: number }
-  | { ok: false; status: number; text: string; ms: number };
+/**
+ * תוצאה של קריאה אחת. בכוונה מבנה שטוח ולא union מסוג { ok: true } | { ok: false }: ב-tsconfig של הפרויקט
+ * strict כבוי, ושם TypeScript לא מצמצם union לפי השדה ok והבנייה בוורסל נכשלת.
+ * ok: הצליח ו-json מלא. אחרת status ו-text מתארים את הכישלון.
+ */
+export interface GeminiResult {
+  ok: boolean;
+  status: number;
+  text: string;
+  json?: { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  ms: number;
+}
 
 export const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 /** מודלים שתומכים בהגבלת "חשיבה". בלי הגבלה מודלי flash חדשים חושבים עשרות שניות לפני שהם עונים. */
@@ -39,7 +48,7 @@ export async function callGemini(
         }),
         signal: controller.signal
       });
-      if (res.ok) return { ok: true, json: await res.json(), ms: Date.now() - t0 };
+      if (res.ok) return { ok: true, status: res.status, text: "", json: await res.json(), ms: Date.now() - t0 };
       return { ok: false, status: res.status, text: await res.text(), ms: Date.now() - t0 };
     } catch (e: unknown) {
       return { ok: false, status: 504, text: e instanceof Error ? e.message : "Timeout", ms: Date.now() - t0 };
@@ -71,7 +80,7 @@ export async function runWithFallback(
   apiKey: string,
   contents: unknown,
   budgetMs = 54_000
-): Promise<{ used: { model: string; result: GeminiResult & { ok: true } } | null; lastFail: GeminiResult | null; attempts: string[] }> {
+): Promise<{ used: { model: string; result: GeminiResult } | null; lastFail: GeminiResult | null; attempts: string[] }> {
   const attempts: string[] = [];
   const note = (model: string, r: GeminiResult) => attempts.push(`${model}:${r.ok ? "ok" : r.status}:${Math.round(r.ms / 1000)}s`);
   const startedAt = Date.now();
@@ -79,7 +88,7 @@ export async function runWithFallback(
   const hedgeCtl = new AbortController();
   const hedgeP = hedgeModel ? callGemini(hedgeModel, apiKey, contents, Math.min(32_000, budgetMs), hedgeCtl.signal) : null;
 
-  let used: { model: string; result: GeminiResult & { ok: true } } | null = null;
+  let used: { model: string; result: GeminiResult } | null = null;
   let lastFail: GeminiResult | null = null;
   for (const [i, model] of plan.strong.entries()) {
     const remaining = budgetMs - (Date.now() - startedAt);
