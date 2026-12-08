@@ -97,7 +97,9 @@ export async function GET(req: NextRequest) {
     if (!lg) return;
     let results = lg.results;
     if (results && results.length) {
-      const attached = attachAutoVideosToResults(results, discoveredVideos);
+      const attached = attachAutoVideosToResults(results, discoveredVideos, {
+        fixtures: [...results, ...(lg.upcoming || [])]
+      });
       results = attached.results;
       Object.assign(videosByMatchKey, attached.matchedByKey);
       results.forEach(g => {
