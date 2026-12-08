@@ -16,6 +16,10 @@ export interface LogParse {
   lastTotal: number | null;
   /** סיבה בעברית כשלא ok. */
   reason?: string;
+  /** סוג הבעיה המבנית, כדי לנסח לקריאה החוזרת איפה להסתכל מחדש (gap: חסר אירוע בין from ל-to). */
+  problem?: { kind: "gap" | "order" | "format"; from?: number; to?: number };
+  /** האירועים המקוריים כפי שהמודל החזיר (למקרה של קריאה חוזרת עם הפניה לבעיה). */
+  rawEvents?: string[];
   /** סכומים מעל קווי סוף הרבע, כפי שהמודל דיווח. */
   quarterEnds: number[];
   /** כמה אירועים נקראו (לפני בדיקה). */
@@ -45,14 +49,24 @@ export function parseRunningEvents(events: unknown, quarterEnds?: unknown): LogP
   const ends = Array.isArray(quarterEnds)
     ? quarterEnds.map(Number).filter(n => Number.isFinite(n) && n > 0).slice(0, 5)
     : [];
-  const fail = (reason: string, eventCount = 0): LogParse => ({ ok: false, compact: [], lastTotal: null, reason, quarterEnds: ends, eventCount });
+  const rawStrings = Array.isArray(events) ? events.map(e => (typeof e === "string" ? e : JSON.stringify(e))).slice(0, 80) : [];
+  const fail = (reason: string, eventCount = 0, problem?: LogParse["problem"]): LogParse => ({
+    ok: false,
+    compact: [],
+    lastTotal: null,
+    reason,
+    problem,
+    rawEvents: rawStrings,
+    quarterEnds: ends,
+    eventCount
+  });
 
-  if (!Array.isArray(events) || !events.length) return fail("המודל לא החזיר אירועי קליעה ברישום השוטף");
+  if (!Array.isArray(events) || !events.length) return fail("המודל לא החזיר אירועי קליעה ברישום השוטף", 0, { kind: "format" });
 
   const raw: RawEvent[] = [];
   for (const e of events) {
     const r = toRawEvent(e);
-    if (!r) return fail(`אירוע לא תקין ברישום השוטף ("${String(typeof e === "string" ? e : JSON.stringify(e)).slice(0, 14)}")`, events.length);
+    if (!r) return fail(`אירוע לא תקין ברישום השוטף ("${String(typeof e === "string" ? e : JSON.stringify(e)).slice(0, 14)}")`, events.length, { kind: "format" });
     raw.push(r);
   }
 
@@ -61,15 +75,15 @@ export function parseRunningEvents(events: unknown, quarterEnds?: unknown): LogP
   for (const [i, r] of raw.entries()) {
     const diff = r.total - prev;
     if (diff < 1) {
-      return fail(`הסכום ברישום לא עולה (אחרי ${prev} הגיע ${r.total}, אירוע ${i + 1})`, raw.length);
+      return fail(`הסכום ברישום לא עולה (אחרי ${prev} הגיע ${r.total}, אירוע ${i + 1})`, raw.length, { kind: "order", from: prev, to: r.total });
     }
     if (diff > 3) {
-      return fail(`בין ${prev} ל-${r.total} חסר אירוע קליעה (הפרש ${diff} בלי קליעה אחת)`, raw.length);
+      return fail(`בין ${prev} ל-${r.total} חסר אירוע קליעה (הפרש ${diff} בלי קליעה אחת)`, raw.length, { kind: "gap", from: prev, to: r.total });
     }
     compact.push(`${r.num}:${diff}`);
     prev = r.total;
   }
-  return { ok: true, compact, lastTotal: prev, quarterEnds: ends, eventCount: raw.length };
+  return { ok: true, compact, lastTotal: prev, quarterEnds: ends, eventCount: raw.length, rawEvents: rawStrings };
 }
 
 /** סכומי הרבעים המצטברים, למשל [19,15,11,13] -> [19,34,45,58]. */

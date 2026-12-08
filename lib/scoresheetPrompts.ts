@@ -82,13 +82,33 @@ Return strictly valid JSON:
 }`;
 }
 
-export function buildLogPrompt(side: "home" | "away"): string {
+/** הפניה לקריאה חוזרת: איפה הקריאה הקודמת של אותו מודל לא עקבית. לא כוללת את התוצאה הסופית ולא את הסגל. */
+export interface LogFeedback {
+  previous: string[];
+  problem: { kind: "gap" | "order" | "format" | "unknownJersey"; from?: number; to?: number; jerseys?: string[] };
+}
+
+function feedbackBlock(fb: LogFeedback, side: "home" | "away"): string {
+  const col = side === "home" ? "right-hand (HOME)" : "left-hand (AWAY)";
+  const p = fb.problem;
+  let issue = "It was not a valid list of events.";
+  if (p.kind === "gap" && p.from != null && p.to != null)
+    issue = `Between total ${p.from} and total ${p.to} no event was listed, but a basket is at most 3 points. Look again at the printed numbers ${p.from + 1} to ${p.to} in the ${col} column, and list every mark there with its handwritten jersey number.`;
+  else if (p.kind === "order" && p.from != null && p.to != null)
+    issue = `Total ${p.to} was listed after total ${p.from}, but totals must keep rising. Re-read that part of the column in order.`;
+  else if (p.kind === "unknownJersey")
+    issue = `Some jersey numbers could not be matched to a player on the team table (${(p.jerseys || []).join(", ")}). Re-read those handwritten numbers carefully, they may be misread.`;
+  return `\nA PREVIOUS READING of this column had a problem. Its events were: ${JSON.stringify(fb.previous.slice(0, 60))}.\nProblem: ${issue}\nRead the whole column again from the beginning, looking at the images rather than at the previous list, and return the complete corrected list. Do not copy the previous list.\n`;
+}
+
+export function buildLogPrompt(side: "home" | "away", feedback?: LogFeedback): string {
   const isHome = side === "home";
   const teamWord = isHome ? "HOME" : "AWAY";
   const printedCol = isHome ? "RIGHT-hand" : "LEFT-hand";
   const letter = isHome ? '"א"' : '"ב"';
   const scorerSide = isHome ? "to the RIGHT of the right-hand number column" : "to the LEFT of the left-hand number column";
   const otherWord = isHome ? "AWAY" : "HOME";
+  const fb = feedback ? feedbackBlock(feedback, side) : "";
   return `You read the running score ("רישום שוטף") of a handwritten wheelchair basketball scoresheet and list every scoring event of the ${teamWord} team, in order. The images are crops of the running-score area of ONE sheet.
 
 YOU TRANSCRIBE WHAT IS WRITTEN. Only list an event when you can see both its mark and the handwritten jersey number beside it. An empty or shorter list is better than a guessed one.
@@ -110,6 +130,7 @@ OUTPUT, in order from the first basket of the game to the last:
 - "lastTotal": the highest marked number of the team.
 - "notes": short Hebrew remark if something was hard to read, else null.
 
+${fb}
 Return strictly valid JSON:
 { "events": ["23@2", "15@4", "9@5"], "quarterEnds": [number], "lastTotal": number or null, "notes": "string or null" }`;
 }
