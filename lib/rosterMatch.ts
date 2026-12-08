@@ -140,7 +140,11 @@ export interface WeakSnap {
  * שלב 1: שם דומה מאוד. שלב 2: סיווג זהה ושם דומה סביר, מבין השחקנים שעדיין לא הותאמו; ושלב 2ב: מילה אחת זהה שמופיעה בשחקן אחד בלבד. שלב 3: שם דומה בינוני עם פער ברור.
  * התאמות של שלבים 2-3 מדווחות ב-weak, כדי שאפשר יהיה לבדוק אותן.
  */
-export function snapNamesToRosterDetailed(players: DecodedPlayer[] | undefined, roster?: RosterHint[]): { players: DecodedPlayer[]; weak: WeakSnap[] } {
+export function snapNamesToRosterDetailed(
+  players: DecodedPlayer[] | undefined,
+  roster?: RosterHint[],
+  blocked?: Iterable<string>
+): { players: DecodedPlayer[]; weak: WeakSnap[] } {
   if (!Array.isArray(players)) return { players: [], weak: [] };
   const seen = new Set<string>();
   const entries: { name: string; cls: number | null }[] = [];
@@ -163,7 +167,9 @@ export function snapNamesToRosterDetailed(players: DecodedPlayer[] | undefined, 
   for (const r of rows) for (const e of entries) score.set(`${r.idx}|${e.name}`, nameMatchScore(r.read, e.name));
   const sc = (idx: number, name: string) => score.get(`${idx}|${name}`) || 0;
 
-  const claimed = new Set<string>(preClaimed); // שמות סגל שכבר הוצמדו
+  // שמות שחקנים שהצד השני של המשחק כבר מחזיק בביטחון: שחקן רשום בכמה קבוצות, אבל במשחק אחד הוא משחק בצד אחד.
+  // הם לא מוצמדים לשורות בשלבים שאינם דמיון גבוה (2 ומעלה). דמיון גבוה מאוד (שלב 1) נשאר מותר, וכפילות כזאת מדווחת בהערה
+  const claimed = new Set<string>([...preClaimed, ...Array.from(blocked || [], x => String(x).trim())]); // שמות סגל שכבר הוצמדו
   const snapped = new Map<number, string>();
   const weak: WeakSnap[] = [];
 
@@ -245,6 +251,16 @@ export function snapNamesToRoster(players: DecodedPlayer[] | undefined, roster?:
 
 export type RowMatch = "strong" | "weak" | "none";
 
+/** שמות הסגל שמוחזקים בביטחון בטבלה (התאמה חזקה, או שם סגל מדויק שנבחר בבדיקה על חיתוך מוגדל). */
+export function strongRosterNames(players: DecodedPlayer[] | undefined, roster?: RosterHint[]): Set<string> {
+  const out = new Set<string>();
+  const { status, snapped } = rowMatchStatuses(players, roster);
+  status.forEach((s, i) => {
+    if (s === "strong" && snapped[i]) out.add(snapped[i]);
+  });
+  return out;
+}
+
 /**
  * לכל שורה: האם שמה הותאם לסגל בביטחון (strong: דמיון גבוה או שם זהה), בהתאמה גבולית (weak) או בכלל לא (none).
  * snapped = השם אחרי ההתאמה (שם הסגל כשהותאם, אחרת השם שנקרא).
@@ -297,7 +313,8 @@ export interface OutsideRoster {
  */
 export function assignClosestRosterNames(
   players: DecodedPlayer[] | undefined,
-  roster?: RosterHint[]
+  roster?: RosterHint[],
+  blocked?: Iterable<string>
 ): { players: DecodedPlayer[]; assigned: ClosestAssign[]; outside: OutsideRoster[] } {
   if (!Array.isArray(players)) return { players: [], assigned: [], outside: [] };
   const entries: { name: string; cls: number | null }[] = [];
@@ -311,7 +328,8 @@ export function assignClosestRosterNames(
   if (!entries.length) return { players, assigned: [], outside: [] };
 
   const rosterNames = new Set(entries.map(e => e.name));
-  const held = new Set<string>();
+  // שמות שהצד השני של המשחק מחזיק בביטחון נחשבים תפוסים (שחקן רשום בכמה קבוצות משחק בצד אחד)
+  const held = new Set<string>(Array.from(blocked || [], x => String(x).trim()));
   for (const p of players) {
     const n = String(p?.name || "").trim();
     if (rosterNames.has(n)) held.add(n);
@@ -381,4 +399,40 @@ export function assignClosestRosterNames(
     outside.push(item);
   });
   return { players: out, assigned, outside };
+}
+
+export interface SharedName {
+  name: string;
+  homeJersey: string;
+  awayJersey: string;
+}
+
+/**
+ * שם שמופיע בשתי טבלאות המשחק. שחקן יכול להיות רשום בכמה קבוצות, ולכן כפילות כזאת לא נחסמת ולא משתנה,
+ * אבל במשחק אחד הוא משחק בצד אחד בלבד, ולכן היא מדווחת לבדיקה מול הטופס.
+ */
+export function sharedPlayerNames(home: DecodedPlayer[] | undefined, away: DecodedPlayer[] | undefined): SharedName[] {
+  // גרשיים וגרש נמחקים (בוז'נה = בוזנה), מקפים ונקודות הופכים לרווח, ורווחים מתכווצים
+  const key = (p: DecodedPlayer) =>
+    String(p?.name || "")
+      .replace(/["״׳'`]/g, "")
+      .replace(/[.,\-()]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  const awayByName = new Map<string, DecodedPlayer>();
+  for (const p of away || []) {
+    const k = key(p);
+    if (k && !awayByName.has(k)) awayByName.set(k, p);
+  }
+  const out: SharedName[] = [];
+  const seen = new Set<string>();
+  for (const p of home || []) {
+    const k = key(p);
+    const other = k ? awayByName.get(k) : undefined;
+    if (!other || seen.has(k)) continue;
+    seen.add(k);
+    out.push({ name: String(p.name).replace(/\s+/g, " ").trim(), homeJersey: String(p?.number ?? "").trim(), awayJersey: String(other?.number ?? "").trim() });
+  }
+  return out;
 }

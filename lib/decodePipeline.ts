@@ -19,6 +19,7 @@ import { buildLogPrompt, buildTablesPrompt, LOG_ROLE_LABELS, type LogFeedback, t
 import { fillUnreadableJerseys, parseRunningEvents, repairUnknownJerseys, type LogParse } from "./runningScore";
 import { checkTeamLog, type DecodedSheet, type DecodedTeam } from "./scoresheetValidation";
 import { applyNameChoices, buildNamesPrompt, parseNameChoices, planNameCheck, type NameChoice } from "./nameCheck";
+import { strongRosterNames } from "./rosterMatch";
 import { applyFoulCounts, buildFoulsPrompt, parseFoulCounts, planFoulsCheck, type FoulCount } from "./foulsCheck";
 
 export interface DecodeImagePart {
@@ -241,7 +242,10 @@ export async function runDecodePipeline(input: {
     const models = [...new Set([...(input.namesModels || []), ...healthyModels()])];
     if (models.length) {
       for (const key of ["home", "away"] as const) {
-        const plan = planNameCheck(sideInfo(key).team?.players, key === "home" ? ctx.homeRoster : ctx.awayRoster);
+        // שחקן רשום בכמה קבוצות משחק בצד אחד: שם שהצד השני כבר מחזיק בביטחון לא מוצע כאן
+        const other = key === "home" ? "away" : "home";
+        const blocked = strongRosterNames(sideInfo(other).team?.players, other === "home" ? ctx.homeRoster : ctx.awayRoster);
+        const plan = planNameCheck(sideInfo(key).team?.players, key === "home" ? ctx.homeRoster : ctx.awayRoster, blocked);
         const imgs = namesParts(key);
         if (!plan || !imgs.length) continue;
         const budgetMs = Math.min(left() - 1_000, 24_000);
@@ -371,10 +375,15 @@ export async function runDecodePipeline(input: {
   const notes: string[] = [];
 
   // שמות שנבחרו בבדיקה על חיתוך מוגדל נקבעים בטבלה הסופית (לפי מספר חולצה), ומדווחים
+  // לפני שמיישמים בחירות: השמות שכל צד מחזיק בביטחון מהקריאה עצמה, כדי שהסדר בין הקבוצות לא ישנה את התוצאה
+  const heldRaw = {
+    home: strongRosterNames(parsed.homeTeam?.players, ctx.homeRoster),
+    away: strongRosterNames(parsed.awayTeam?.players, ctx.awayRoster)
+  };
   for (const key of ["home", "away"] as const) {
     const choices = nameChecks[key];
     const team = key === "home" ? parsed.homeTeam : parsed.awayTeam;
-    const plan = choices && team ? planNameCheck(team.players, key === "home" ? ctx.homeRoster : ctx.awayRoster) : null;
+    const plan = choices && team ? planNameCheck(team.players, key === "home" ? ctx.homeRoster : ctx.awayRoster, key === "home" ? heldRaw.away : heldRaw.home) : null;
     if (!choices || !team || !plan) continue;
     const applied = applyNameChoices(team.players, plan, choices);
     team.players = applied.players;
