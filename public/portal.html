@@ -304,7 +304,7 @@
     </div>
 
     <!-- VIEW A: CALENDARIO -->
-    <section id="view-calendario" class="space-y-4 anim-in">
+    <section id="view-calendario" class="hidden space-y-4 anim-in">
       <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl p-3.5 shadow-sm space-y-3">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="roundCarousel"></div>
 
@@ -346,7 +346,7 @@
     </section>
 
     <!-- VIEW B: CLASIFICACIÓN (11-COLUMN SORTABLE + FORM DOTS + VISUAL BAR) -->
-    <section id="view-clasificacion" class="hidden space-y-4 anim-in">
+    <section id="view-clasificacion" class="space-y-4 anim-in">
       <div id="standingsModeBar" class="flex flex-wrap items-center justify-between gap-2 bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl p-2 shadow-sm">
         <div class="inline-flex gap-1 bg-slate-100 p-1 rounded-xl">
           <button id="standingsModeTableBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-[#0038b8] shadow-sm transition">🏆 טבלת דירוג</button>
@@ -1162,8 +1162,8 @@
       country: 'IL',
       isAdmin: false,
       leagueId: '15751',
-      mainTab: 'calendario',
-      mobileHome: true,   // טלפון: מסך הבית (משחקי היום + ליגות) הוא ברירת המחדל
+      mainTab: 'clasificacion',   // ברירת המחדל: טבלת הדירוג של הליגה
+      mobileHome: true,   // טלפון: מסך הבית (משחקי היום + טבלת הליגה) הוא ברירת המחדל
       detailView: null,
       todayExpanded: false,
       selectedRound: 'ALL',
@@ -1510,8 +1510,9 @@
       if (badgeEl) badgeEl.textContent = decodedGamesCount ? `${decodedGamesCount} משחקים עם נתוני שחקנים` : 'העלה טופס משחק לחישוב מובילים';
 
       const isIL = /^1575/.test(String(l.id));
+      const onHome = isMobile() && state.mobileHome && !state.detailView;   // בבית: הטבלה בלבד, בלי מעבר לסטטיסטיקת שחקנים
       const modeBar = document.getElementById('standingsModeBar');
-      if (modeBar) modeBar.classList.toggle('hidden', !isIL);
+      if (modeBar) modeBar.classList.toggle('hidden', !isIL || onHome);
       if (!isIL) state.standingsMode = 'table';
 
       const tblBtn = document.getElementById('standingsModeTableBtn');
@@ -1519,7 +1520,7 @@
       const tblWrap = document.getElementById('standingsTableWrap');
       const plsWrap = document.getElementById('leaguePlayersStatsWrap');
       if (tblBtn && plsBtn && tblWrap && plsWrap) {
-        const isPlayers = isIL && state.standingsMode === 'players';
+        const isPlayers = isIL && !onHome && state.standingsMode === 'players';
         tblWrap.classList.toggle('hidden', isPlayers);
         plsWrap.classList.toggle('hidden', !isPlayers);
         tblBtn.className = `px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${!isPlayers ? 'bg-white text-[#0038b8] shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
@@ -5176,19 +5177,7 @@
       if (!el) return;
       const groups = (state.detailView || (isMobile() && !state.mobileHome)) ? [] : getTodayGames();
       const total = groups.reduce((n, g) => n + g.rows.length, 0);
-      if (!total) {
-        // בטלפון המסך הראשי לא נשאר ריק כשאין משחקים היום
-        if (isMobile() && state.mobileHome && !state.detailView) {
-          el.classList.remove('hidden');
-          el.innerHTML = `
-            <div class="rounded-2xl border border-slate-200/90 bg-white/95 shadow-sm p-5 text-center anim-in">
-              <div class="font-black text-base text-slate-900">אין משחקים היום</div>
-              <p class="text-xs font-semibold text-slate-500 mt-1">אפשר לעבור ללוח המשחקים של הליגה</p>
-              <button type="button" data-today-cal class="mt-3 min-h-[44px] px-6 rounded-full theme-bg text-white text-sm font-black">ללוח המשחקים</button>
-            </div>`;
-        } else { el.classList.add('hidden'); el.innerHTML = ''; }
-        return;
-      }
+      if (!total) { el.classList.add('hidden'); el.innerHTML = ''; return; }
 
       const collapsible = total > TODAY_MAX_ROWS;
       let budget = (collapsible && !state.todayExpanded) ? TODAY_COLLAPSED_ROWS : Infinity;
@@ -5226,9 +5215,8 @@
         </div>`;
     }
     document.getElementById('todaySection').addEventListener('click', e => {
-      const t = e.target.closest('[data-today-match],[data-today-watch],[data-today-toggle],[data-today-cal]');
+      const t = e.target.closest('[data-today-match],[data-today-watch],[data-today-toggle]');
       if (!t) return;
-      if (t.hasAttribute('data-today-cal')) { goMobileTab('calendario'); return; }
       if (t.hasAttribute('data-today-toggle')) { state.todayExpanded = !state.todayExpanded; renderTodayGames(); return; }
       const lid = t.dataset.todayLeague;
       if (t.hasAttribute('data-today-watch')) openMatchCenter(t.dataset.todayWatch, lid, 'video');
@@ -5245,7 +5233,7 @@
 
       if (state.detailView === 'match') { document.getElementById('view-match').classList.remove('hidden'); renderMatchCenter(); }
       else if (state.detailView === 'team') { document.getElementById('view-team').classList.remove('hidden'); renderTeamProfile(); }
-      else if (mobHome) { /* מסך הבית בטלפון: בלי תצוגת לשונית */ }
+      else if (mobHome) { document.getElementById('view-clasificacion').classList.remove('hidden'); renderClasificacion(); }   // מסך הבית בטלפון: משחקי היום + טבלת הליגה
       else {
         document.getElementById('view-' + state.mainTab).classList.remove('hidden');
         if (state.mainTab === 'calendario') renderCalendario();
@@ -5286,7 +5274,7 @@
     function navFromHash(hash) {
       const m = /^#\/([A-Z]{2})\/([^/]+)\/(.+)$/.exec(hash || '');
       if (!m) return null;
-      const n = { c: m[1], l: m[2], t: 'calendario', h: 0, d: null };
+      const n = { c: m[1], l: m[2], t: 'clasificacion', h: 0, d: null };
       try {
         const seg = m[3];
         if (seg.startsWith('match/')) { n.d = 'match'; n.m = decodeURIComponent(seg.slice(6)); n.ml = n.l; }
@@ -5306,7 +5294,7 @@
       }
       state.country = country;
       state.leagueId = n.l;
-      state.mainTab = (NAV_TABS.includes(n.t) && (n.t !== 'copa' || COUNTRIES[country].hasCup)) ? n.t : 'calendario';
+      state.mainTab = (NAV_TABS.includes(n.t) && (n.t !== 'copa' || COUNTRIES[country].hasCup)) ? n.t : 'clasificacion';
       state.mobileHome = !!n.h;
       state.detailView = null;
       if (n.d === 'match') {
@@ -5443,7 +5431,6 @@
       state.selectedRound = 'ALL';
       state.filterTeam = '';
       state.filterVenue = '';
-      if (isMobile() && state.mobileHome) { state.mobileHome = false; state.mainTab = 'calendario'; }
       renderAll();
       if (isMobile()) window.scrollTo({ top: 0 });
     }
@@ -5774,7 +5761,7 @@
     }
 
     document.querySelectorAll('.main-tab-btn').forEach(b => b.addEventListener('click', () => { state.detailView = null; state.mobileHome = false; state.mainTab = b.dataset.mainTab; renderAll(); if (window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'smooth' }); }));
-    document.getElementById('brandResetBtn').addEventListener('click', () => { state.detailView = null; state.mobileHome = true; state.mainTab = 'calendario'; renderAll(); if (isMobile()) window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    document.getElementById('brandResetBtn').addEventListener('click', () => { state.detailView = null; state.mobileHome = true; state.mainTab = 'clasificacion'; renderAll(); if (isMobile()) window.scrollTo({ top: 0, behavior: 'smooth' }); });
     document.getElementById('mobileFilterBtn').addEventListener('click', openFilterSheet);
     document.getElementById('mobileVideoChip').addEventListener('click', () => { state.videoOnly = !state.videoOnly; renderCalendario(); });
     document.getElementById('filterTeamSelect').addEventListener('change', e => { state.filterTeam = e.target.value; renderCalendario(); });
