@@ -4,6 +4,8 @@
  *  סבב 1 (במקביל): טבלאות הקבוצות + עבירות + תוצאה סופית + רבעים | רישום שוטף של בית | רישום שוטף של חוץ.
  *    כל קריאה רצה בהפעלה מדורגת של מודלים: אם הראשון לא ענה אחרי כמה שניות מפעילים גם את הבא, והראשון שעונה מנצח.
  *    (במציאות מודל חדש נתקע 26 שניות ב-504 בכל הקריאות, ומודל סמוך ענה תוך 2 שניות.)
+ *  בדיקת שמות (במקביל לסבב 2, קריאה אחת לכל קבוצה): שורות ששמן לא הותאם לסגל בביטחון נבדקות על חיתוך מוגדל של עמודת השמות,
+ *    והמודל בוחר שם מהסגל או "אחר" (lib/nameCheck.ts).
  *  סבב 2 (אם יש זמן):
  *    - הטבלאות נקראו רק במודל קל, או לא נקראו: קוראים אותן שוב במודל חזק שכבר הוכיח שהוא עונה.
  *    - רישום שוטף לא עקבי: קריאה חוזרת עם הפניה לבעיה (איפה חסר אירוע), ועוד קריאה בטמפרטורה גבוהה.
@@ -15,6 +17,7 @@ import { orderByHealth, runWithFallback, type ApiKeys, type GeminiResult, type M
 import { buildLogPrompt, buildTablesPrompt, LOG_ROLE_LABELS, type LogFeedback, type PromptContext } from "./scoresheetPrompts";
 import { fillUnreadableJerseys, parseRunningEvents, repairUnknownJerseys, type LogParse } from "./runningScore";
 import { checkTeamLog, type DecodedSheet, type DecodedTeam } from "./scoresheetValidation";
+import { applyNameChoices, buildNamesPrompt, parseNameChoices, planNameCheck, type NameChoice } from "./nameCheck";
 
 export interface DecodeImagePart {
   role?: string;
@@ -147,7 +150,13 @@ export async function runDecodePipeline(input: {
   const logParts = parts.filter(p => p.role && p.role.startsWith("log"));
   // טופס שנשלח בלי תפקידים (לקוח ישן): כל התמונות משמשות לשתי הקריאות
   const effLogParts = logParts.length ? logParts : parts;
-  const tableParts = parts.filter(p => !(p.role && p.role.startsWith("log")));
+  // חיתוכי השמות המוגדלים משמשים רק לבדיקת השמות, לא לקריאת הטבלאות
+  const tableParts = parts.filter(p => !(p.role && (p.role.startsWith("log") || p.role === "namesA" || p.role === "namesB")));
+  const namesParts = (side: "home" | "away"): DecodeImagePart[] => {
+    const pick = (role: string) => parts.find(p => p.role === role);
+    const one = pick(side === "home" ? "namesA" : "namesB") || pick(side === "home" ? "teamA" : "teamB");
+    return one ? [one] : [];
+  };
   const tablesContents = [{ parts: [{ text: buildTablesPrompt(ctx) }, ...toGeminiParts(tableParts.length ? tableParts : parts, p => p.label)] }];
 
   const strongNoLite = orderByHealth(plan.strong).filter(m => !isLite(m));
@@ -214,6 +223,34 @@ export async function runDecodePipeline(input: {
     }));
   };
 
+  // בדיקת שמות על חיתוך מוגדל: שורות שלא הותאמו לסגל בביטחון. רצה במקביל לסבב 2
+  const nameChecks: Record<"home" | "away", Map<string, NameChoice> | null> = { home: null, away: null };
+  const nameJobs: Promise<void>[] = [];
+  if (st.tables && !st.tables.parsed.unreadable && left() >= 14_000) {
+    const models = healthyModels();
+    if (models.length) {
+      for (const key of ["home", "away"] as const) {
+        const plan = planNameCheck(sideInfo(key).team?.players, key === "home" ? ctx.homeRoster : ctx.awayRoster);
+        const imgs = namesParts(key);
+        if (!plan || !imgs.length) continue;
+        const budgetMs = Math.min(left() - 1_000, 24_000);
+        const contents = [{ parts: [{ text: buildNamesPrompt(key, plan) }, ...toGeminiParts(imgs, p => p.label)] }];
+        nameJobs.push(
+          runWithFallback({ strong: models, fallback: [] }, apiKey, contents, budgetMs, {
+            temperature: 0,
+            firstTimeoutMs: Math.min(budgetMs, FIRST_TIMEOUT_MS),
+            staggerMs: STAGGER_MS
+          })
+            .then(res => {
+              for (const x of res.attempts) attempts.push(`names-${key}|${x}`);
+              if (res.used) nameChecks[key] = parseNameChoices(extractJson(res.used.result), plan);
+            })
+            .catch(() => {})
+        );
+      }
+    }
+  }
+
   // סבב 2
   if (left() >= 12_000) {
     const models = healthyModels();
@@ -270,6 +307,7 @@ export async function runDecodePipeline(input: {
     }
     await Promise.all(jobs);
   }
+  await Promise.all(nameJobs);
 
   const fail = (status: number, text: string): PipelineResult => ({
     ok: false,
@@ -293,6 +331,20 @@ export async function runDecodePipeline(input: {
   // בחירת הרישום הסופי לכל קבוצה, מול הטבלה הסופית
   const outcomes: Record<"home" | "away", LogOutcome> = { home: emptyOutcome("לא נקרא"), away: emptyOutcome("לא נקרא") };
   const notes: string[] = [];
+
+  // שמות שנבחרו בבדיקה על חיתוך מוגדל נקבעים בטבלה הסופית (לפי מספר חולצה), ומדווחים
+  for (const key of ["home", "away"] as const) {
+    const choices = nameChecks[key];
+    const team = key === "home" ? parsed.homeTeam : parsed.awayTeam;
+    const plan = choices && team ? planNameCheck(team.players, key === "home" ? ctx.homeRoster : ctx.awayRoster) : null;
+    if (!choices || !team || !plan) continue;
+    const applied = applyNameChoices(team.players, plan, choices);
+    team.players = applied.players;
+    if (applied.picks.length) {
+      const label = key === "home" ? ctx.home || "קבוצת הבית" : ctx.away || "קבוצת החוץ";
+      notes.push(`${label}: שמות שנבחרו מהסגל בבדיקה על חיתוך מוגדל של כתב היד, כדאי לוודא: ${applied.picks.map(x => `${x.from || "(ריק)"} ← ${x.to}`).join("; ")}`);
+    }
+  }
   for (const key of ["home", "away"] as const) {
     const pool = filled(key);
     const evals = pool.map(c => ({ c, e: evaluate(key, c) }));

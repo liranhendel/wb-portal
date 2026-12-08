@@ -204,6 +204,19 @@ export interface AttemptsSummary {
   free: boolean;
 }
 
+/** מה קרה בקריאות ל-Claude: האם נוסה, האם ענה, ובאילו סטטוסים נכשל (בלי קריאות שבוטלו). */
+export function claudeOutcome(attempts: string[]): { tried: boolean; answered: boolean; statuses: string[] } {
+  const statuses: string[] = [];
+  let answered = false;
+  for (const a of attempts) {
+    const m = /(?:^|\|)claude-[^:|]+:([^:|]+)/.exec(a);
+    if (!m || m[1] === "cancelled") continue;
+    if (m[1] === "ok") answered = true;
+    else if (!statuses.includes(m[1])) statuses.push(m[1]);
+  }
+  return { tried: answered || statuses.length > 0, answered, statuses };
+}
+
 /** מסכם את רשימת הניסיונות ("home|gemini-3.8-flash:429:0s:day-free") לפי מודל וסטטוס. קריאות שבוטלו לא נספרות. */
 export function summarizeAttempts(attempts: string[]): AttemptsSummary {
   const perModel = new Map<string, Map<string, number>>();

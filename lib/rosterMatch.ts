@@ -152,12 +152,18 @@ export function snapNamesToRosterDetailed(players: DecodedPlayer[] | undefined, 
   }
   if (!entries.length) return { players, weak: [] };
 
-  const rows = players.map((p, idx) => ({ idx, read: String(p?.name || "").trim(), cls: classOf(p?.classification) })).filter(r => r.read);
+  // שורות שהבדיקה על חיתוך מוגדל כבר החליטה עליהן (nameLocked): לא משנים אותן, והשם שבחרה נחשב תפוס
+  const rosterNames = new Set(entries.map(e => e.name));
+  const preClaimed = new Set<string>();
+  for (const p of players) if (p?.nameLocked && rosterNames.has(String(p.name || "").trim())) preClaimed.add(String(p.name).trim());
+  const rows = players
+    .map((p, idx) => ({ idx, read: String(p?.name || "").trim(), cls: classOf(p?.classification), locked: !!p?.nameLocked }))
+    .filter(r => r.read && !r.locked);
   const score = new Map<string, number>(); // `${idx}|${rosterName}`
   for (const r of rows) for (const e of entries) score.set(`${r.idx}|${e.name}`, nameMatchScore(r.read, e.name));
   const sc = (idx: number, name: string) => score.get(`${idx}|${name}`) || 0;
 
-  const claimed = new Set<string>(); // שמות סגל שכבר הוצמדו
+  const claimed = new Set<string>(preClaimed); // שמות סגל שכבר הוצמדו
   const snapped = new Map<number, string>();
   const weak: WeakSnap[] = [];
 
@@ -193,7 +199,7 @@ export function snapNamesToRosterDetailed(players: DecodedPlayer[] | undefined, 
       const cands = entries.map(e => ({ n: e.name, s: sc(r.idx, e.name) })).sort((a, b) => b.s - a.s);
       const best = cands[0];
       const second = cands[1];
-      if (best && best.s >= STRONG && (!second || best.s - second.s >= STRONG_MARGIN)) picks.push({ idx: r.idx, name: best.n, score: best.s });
+      if (best && !preClaimed.has(best.n) && best.s >= STRONG && (!second || best.s - second.s >= STRONG_MARGIN)) picks.push({ idx: r.idx, name: best.n, score: best.s });
     }
     const winner = new Map<string, { idx: number; score: number }>();
     for (const pk of picks) {
@@ -235,4 +241,27 @@ export function snapNamesToRosterDetailed(players: DecodedPlayer[] | undefined, 
 
 export function snapNamesToRoster(players: DecodedPlayer[] | undefined, roster?: RosterHint[]): DecodedPlayer[] {
   return snapNamesToRosterDetailed(players, roster).players;
+}
+
+export type RowMatch = "strong" | "weak" | "none";
+
+/**
+ * לכל שורה: האם שמה הותאם לסגל בביטחון (strong: דמיון גבוה או שם זהה), בהתאמה גבולית (weak) או בכלל לא (none).
+ * snapped = השם אחרי ההתאמה (שם הסגל כשהותאם, אחרת השם שנקרא).
+ */
+export function rowMatchStatuses(players: DecodedPlayer[] | undefined, roster?: RosterHint[]): { status: RowMatch[]; snapped: string[] } {
+  const list = Array.isArray(players) ? players : [];
+  const res = snapNamesToRosterDetailed(list, roster);
+  const rosterNames = new Set((roster || []).map(r => String(r?.name || "").trim()).filter(Boolean));
+  const status: RowMatch[] = [];
+  const snapped: string[] = [];
+  res.players.forEach((p, i) => {
+    const after = String(p?.name || "").trim();
+    const before = String(list[i]?.name || "").trim();
+    snapped.push(after);
+    if (!rosterNames.has(after)) status.push("none");
+    else if (res.weak.some(w => w.from.trim() === before && w.to === after)) status.push("weak");
+    else status.push("strong");
+  });
+  return { status, snapped };
 }

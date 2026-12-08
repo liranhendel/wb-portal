@@ -25,6 +25,8 @@ export interface DecodedPlayer {
   ftAttempted?: number | null;
   starter?: boolean | null;
   notes?: string | null;
+  /** פנימי: הבדיקה על חיתוך מוגדל כבר החליטה על השם. התאמת הסגל לא משנה אותו, והשדה מוסר לפני שהתוצאה נשמרת. */
+  nameLocked?: boolean;
 }
 
 export interface DecodedTeam {
