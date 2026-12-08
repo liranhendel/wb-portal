@@ -26,7 +26,8 @@ export async function callGemini(
   apiKey: string,
   contents: unknown,
   timeoutMs: number,
-  external?: AbortSignal
+  external?: AbortSignal,
+  temperature = 0
 ): Promise<GeminiResult> {
   const t0 = Date.now();
   const once = async (limitThinking: boolean): Promise<GeminiResult> => {
@@ -41,7 +42,7 @@ export async function callGemini(
         body: JSON.stringify({
           contents,
           generationConfig: {
-            temperature: 0,
+            temperature,
             responseMimeType: "application/json",
             ...(limitThinking && supportsThinkingBudget(model) ? { thinkingConfig: { thinkingBudget: 1024 } } : {})
           }
@@ -69,6 +70,15 @@ export interface ModelPlan {
   fallback: string[];
 }
 
+export interface RunOptions {
+  /** טמפרטורה (0 = דטרמיניסטי). לניסיון חוזר על רישום שוטף משתמשים בערך גבוה יותר כדי לקבל קריאה שונה. */
+  temperature?: number;
+  /** זמן מרבי לניסיון הראשון (ברירת מחדל 42 שניות). */
+  firstTimeoutMs?: number;
+  /** זמן מרבי לניסיונות הבאים (ברירת מחדל 26 שניות). */
+  laterTimeoutMs?: number;
+}
+
 /**
  * מריץ את תוכנית המודלים בתוך תקציב זמן:
  *  - מודל lite אחד רץ מיד במקביל, כגיבוי.
@@ -79,21 +89,25 @@ export async function runWithFallback(
   plan: ModelPlan,
   apiKey: string,
   contents: unknown,
-  budgetMs = 54_000
+  budgetMs = 54_000,
+  opts: RunOptions = {}
 ): Promise<{ used: { model: string; result: GeminiResult } | null; lastFail: GeminiResult | null; attempts: string[] }> {
   const attempts: string[] = [];
   const note = (model: string, r: GeminiResult) => attempts.push(`${model}:${r.ok ? "ok" : r.status}:${Math.round(r.ms / 1000)}s`);
   const startedAt = Date.now();
   const hedgeModel = plan.fallback[0];
   const hedgeCtl = new AbortController();
-  const hedgeP = hedgeModel ? callGemini(hedgeModel, apiKey, contents, Math.min(32_000, budgetMs), hedgeCtl.signal) : null;
+  const temperature = opts.temperature ?? 0;
+  const first = opts.firstTimeoutMs ?? 42_000;
+  const later = opts.laterTimeoutMs ?? 26_000;
+  const hedgeP = hedgeModel ? callGemini(hedgeModel, apiKey, contents, Math.min(32_000, budgetMs), hedgeCtl.signal, temperature) : null;
 
   let used: { model: string; result: GeminiResult } | null = null;
   let lastFail: GeminiResult | null = null;
   for (const [i, model] of plan.strong.entries()) {
     const remaining = budgetMs - (Date.now() - startedAt);
     if (remaining < 8_000) break;
-    const r = await callGemini(model, apiKey, contents, Math.min(remaining, i === 0 ? 42_000 : 26_000));
+    const r = await callGemini(model, apiKey, contents, Math.min(remaining, i === 0 ? first : later), undefined, temperature);
     note(model, r);
     if (r.ok) {
       used = { model, result: r };
