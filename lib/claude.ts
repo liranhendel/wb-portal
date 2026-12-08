@@ -57,7 +57,7 @@ export async function callClaude(
       const json = (await res.json()) as { content?: { type?: string; text?: string }[]; stop_reason?: string };
       const text = (json.content || []).filter(b => b?.type === "text").map(b => b.text || "").join("");
       if (json.stop_reason === "max_tokens") return { ok: false, status: 502, text: "הפלט נקטע (max_tokens)", ms: Date.now() - t0 };
-      return { ok: true, text, ms: Date.now() - t0 };
+      return { ok: true, status: res.status, text, ms: Date.now() - t0 };
     } catch (e: unknown) {
       return { ok: false, status: 504, text: e instanceof Error ? e.message : "Timeout", ms: Date.now() - t0 };
     } finally {

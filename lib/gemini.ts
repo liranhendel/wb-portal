@@ -2,9 +2,14 @@
 
 import { runAttempts, type Attempt, type AttemptResult } from "./decodeRunner";
 
-export type GeminiResult =
-  | { ok: true; json: { candidates?: { content?: { parts?: { text?: string }[] } }[] }; ms: number }
-  | { ok: false; status: number; text: string; ms: number };
+/** תוצאה שטוחה (ראו הסבר ב-lib/decodeRunner.ts): ok, status, text, json אופציונלי, ms. */
+export interface GeminiResult {
+  ok: boolean;
+  status: number;
+  text: string;
+  json?: { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  ms: number;
+}
 
 export const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 /** מודלים שתומכים בהגבלת "חשיבה". בלי הגבלה מודלי flash חדשים חושבים עשרות שניות לפני שהם עונים. */
@@ -41,7 +46,7 @@ export async function callGemini(
         }),
         signal: controller.signal
       });
-      if (res.ok) return { ok: true, json: await res.json(), ms: Date.now() - t0 };
+      if (res.ok) return { ok: true, status: res.status, text: "", json: await res.json(), ms: Date.now() - t0 };
       return { ok: false, status: res.status, text: await res.text(), ms: Date.now() - t0 };
     } catch (e: unknown) {
       return { ok: false, status: 504, text: e instanceof Error ? e.message : "Timeout", ms: Date.now() - t0 };
@@ -62,7 +67,7 @@ export interface ModelPlan {
   fallback: string[];
 }
 
-const geminiText = (r: GeminiResult & { ok: true }) =>
+const geminiText = (r: GeminiResult) =>
   r.json?.candidates?.[0]?.content?.parts?.map(p => p?.text || "").join("") || "";
 
 /** ניסיון פענוח במודל Gemini אחד, בצורה שמתאימה ל-runAttempts. */
@@ -72,7 +77,7 @@ export function geminiAttempt(model: string, apiKey: string, contents: unknown):
     model,
     run: async (timeoutMs, signal): Promise<AttemptResult> => {
       const r = await callGemini(model, apiKey, contents, timeoutMs, signal);
-      return r.ok ? { ok: true, text: geminiText(r), ms: r.ms } : r;
+      return r.ok ? { ok: true, status: r.status, text: geminiText(r), ms: r.ms } : { ok: false, status: r.status, text: r.text, ms: r.ms };
     }
   };
 }

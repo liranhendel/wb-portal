@@ -199,13 +199,13 @@ Return strictly valid JSON:
     const { used, lastFail, attempts: attemptsLog } = await runAttempts(main, hedge);
 
     if (!used) {
-      const status = lastFail && !lastFail.ok ? lastFail.status : 502;
+      const status = lastFail ? lastFail.status : 502;
       const friendly =
         status === 504
           ? `הפענוח לקח יותר מדי זמן (${attemptsLog.join(", ")}). נסה שוב, או העלה תמונה קטנה וחדה יותר.`
           : status === 503 || status === 429 || status === 529
             ? `עומס או מכסה זמנית בשרתי ה-AI (${attemptsLog.join(", ")}). נסה שוב בעוד דקה או השתמש בייבוא JSON.`
-            : `שגיאה בפענוח (${attemptsLog.join(", ")}): ${(lastFail && !lastFail.ok ? lastFail.text : "").slice(0, 180)}`;
+            : `שגיאה בפענוח (${attemptsLog.join(", ")}): ${(lastFail ? lastFail.text : "").slice(0, 180)}`;
       return NextResponse.json({ error: friendly, attempts: attemptsLog }, { status: 502 });
     }
     const modelUsed = used.model;

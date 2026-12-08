@@ -1,8 +1,16 @@
 /** הרצת ניסיונות פענוח (ממודלים וספקים שונים) בתוך תקציב זמן. */
 
-export type AttemptResult =
-  | { ok: true; text: string; ms: number }
-  | { ok: false; status: number; text: string; ms: number };
+/**
+ * תוצאה של ניסיון אחד. מבנה שטוח ולא union מסוג { ok: true } | { ok: false }: ב-tsconfig של הפרויקט strict כבוי,
+ * ושם TypeScript לא מצמצם union לפי השדה ok והבנייה בוורסל נכשלת.
+ * ok: הצליח, text הוא פלט המודל. אחרת status ו-text מתארים את הכישלון.
+ */
+export interface AttemptResult {
+  ok: boolean;
+  status: number;
+  text: string;
+  ms: number;
+}
 
 export interface Attempt {
   /** ספק ("gemini" / "claude"). שגיאה קבועה (למשל מפתח שגוי) מדלגת על שאר הניסיונות של אותו ספק. */
