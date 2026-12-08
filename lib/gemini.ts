@@ -86,25 +86,101 @@ export interface RunOptions {
 }
 
 /**
+ * 429 מ-Gemini: מגבלת קצב (לדקה) או מכסה (ליום). הגוף כולל בדרך כלל RetryInfo ("retryDelay": "34s"),
+ * ו-QuotaFailure עם quotaId שמכיל PerMinute / PerDay ולרוב גם FreeTier. מחלצים את זה כדי לדעת כמה זמן לא כדאי לפנות שוב למודל,
+ * וכדי שהפענוח יוכל להסביר מה קרה במקום מספר שגיאה.
+ */
+export interface RateLimitInfo {
+  kind: "day" | "minute" | "unknown";
+  free: boolean;
+  retryMs: number | null;
+}
+
+export function parseRateLimit(text: string): RateLimitInfo {
+  const raw = String(text || "");
+  let retryMs: number | null = null;
+  const m = /"retryDelay"\s*:\s*"([\d.]+)s"/i.exec(raw) || /retry in ([\d.]+)\s*s/i.exec(raw);
+  if (m) {
+    const sec = parseFloat(m[1]);
+    if (Number.isFinite(sec)) retryMs = Math.round(sec * 1000);
+  }
+  const kind = /PerDay|per_day|requests_per_day/i.test(raw) ? "day" : /PerMinute|per_minute|requests_per_minute/i.test(raw) ? "minute" : "unknown";
+  return { kind, free: /free_?tier/i.test(raw), retryMs };
+}
+
+/** תיאור קצר של 429 להוספה לרשימת הניסיונות, ריק כשאין מידע. */
+export function rateLimitTag(text: string): string {
+  const i = parseRateLimit(text);
+  return [i.kind !== "unknown" ? i.kind : "", i.free ? "free" : ""].filter(Boolean).join("-");
+}
+
+/**
  * בריאות מודלים בתוך מופע השרת: מודל שהחזיר 404 או נתקע זמן רב (504) יורד לסוף הרשימה ל-15 דקות.
- * זה לא נשמר בין מופעים, ולכן זה רק האצה: הנכונות נשענת על ההפעלה המדורגת.
+ * מודל שהחזיר 429 יורד לסוף הרשימה לזמן שגוגל ביקשה (ברירת מחדל חצי דקה, ולמכסה יומית שעה), כדי לא להמשיך לפנות אליו
+ * בכל קריאה חוזרת. זה לא נשמר בין מופעים, ולכן זה רק האצה: הנכונות נשענת על ההפעלה המדורגת.
  */
 const TROUBLE_WINDOW_MS = 15 * 60_000;
 const SLOW_TIMEOUT_MS = 18_000;
+const RATE_LIMIT_DEFAULT_MS = 30_000;
+const RATE_LIMIT_MIN_MS = 10_000;
+const RATE_LIMIT_MAX_MS = 5 * 60_000;
+const RATE_LIMIT_DAY_MS = 60 * 60_000;
 const trouble = new Map<string, number>();
+const limitedUntil = new Map<string, number>();
 
 export function noteModelHealth(model: string, r: GeminiResult, now = Date.now()): void {
-  if (r.ok) trouble.delete(model);
-  else if (r.status === 404 || (r.status === 504 && r.ms >= SLOW_TIMEOUT_MS)) trouble.set(model, now);
+  if (r.ok) {
+    trouble.delete(model);
+    limitedUntil.delete(model);
+  } else if (r.status === 404 || (r.status === 504 && r.ms >= SLOW_TIMEOUT_MS)) trouble.set(model, now);
+  else if (r.status === 429) {
+    const info = parseRateLimit(r.text);
+    const wait = info.kind === "day" ? RATE_LIMIT_DAY_MS : Math.min(RATE_LIMIT_MAX_MS, Math.max(RATE_LIMIT_MIN_MS, info.retryMs ?? RATE_LIMIT_DEFAULT_MS));
+    limitedUntil.set(model, now + wait);
+  }
 }
 
 export function orderByHealth(models: string[], now = Date.now()): string[] {
-  const bad = (m: string) => (trouble.get(m) ?? 0) > now - TROUBLE_WINDOW_MS;
+  const bad = (m: string) => (trouble.get(m) ?? 0) > now - TROUBLE_WINDOW_MS || (limitedUntil.get(m) ?? 0) > now;
   return [...models.filter(m => !bad(m)), ...models.filter(bad)];
 }
 
 export function resetModelHealth(): void {
   trouble.clear();
+  limitedUntil.clear();
+}
+
+export interface AttemptsSummary {
+  /** "3.8-flash: 429×6 · 3.6-flash: ok, 504×3": שורה אחת במקום רשימה של כל קריאה. */
+  text: string;
+  rateLimited: boolean;
+  dayQuota: boolean;
+  free: boolean;
+}
+
+/** מסכם את רשימת הניסיונות ("home|gemini-3.8-flash:429:0s:day-free") לפי מודל וסטטוס. קריאות שבוטלו לא נספרות. */
+export function summarizeAttempts(attempts: string[]): AttemptsSummary {
+  const perModel = new Map<string, Map<string, number>>();
+  let rateLimited = false;
+  let dayQuota = false;
+  let free = false;
+  for (const a of attempts || []) {
+    const body = a.includes("|") ? a.slice(a.indexOf("|") + 1) : a;
+    const [model, status, , tag] = body.split(":");
+    if (!model || !status || status === "cancelled") continue;
+    if (status === "429") {
+      rateLimited = true;
+      if (tag && /day/.test(tag)) dayQuota = true;
+      if (tag && /free/.test(tag)) free = true;
+    }
+    const m = perModel.get(model) || new Map<string, number>();
+    m.set(status, (m.get(status) || 0) + 1);
+    perModel.set(model, m);
+  }
+  const text = [...perModel.entries()]
+    .map(([model, counts]) => `${model.replace(/^gemini-/, "")}: ${[...counts.entries()].map(([st, n]) => (n > 1 ? `${st}×${n}` : st)).join(", ")}`)
+    .join(" · ");
+  return { text, rateLimited, dayQuota, free };
 }
 
 /**
@@ -121,7 +197,10 @@ export async function runWithFallback(
   opts: RunOptions = {}
 ): Promise<{ used: { model: string; result: GeminiResult } | null; lastFail: GeminiResult | null; attempts: string[] }> {
   const attempts: string[] = [];
-  const note = (model: string, r: GeminiResult) => attempts.push(`${model}:${r.ok ? "ok" : r.status}:${Math.round(r.ms / 1000)}s`);
+  const note = (model: string, r: GeminiResult) => {
+    const tag = !r.ok && r.status === 429 ? rateLimitTag(r.text) : "";
+    attempts.push(`${model}:${r.ok ? "ok" : r.status}:${Math.round(r.ms / 1000)}s${tag ? `:${tag}` : ""}`);
+  };
   const startedAt = Date.now();
   const hedgeModel = plan.fallback[0];
   const hedgeCtl = new AbortController();

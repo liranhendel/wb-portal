@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
-import { GEMINI_BASE } from "@/lib/gemini";
+import { GEMINI_BASE, summarizeAttempts } from "@/lib/gemini";
 import { runDecodePipeline, type DecodeImagePart } from "@/lib/decodePipeline";
 import { snapNamesToRosterDetailed, type WeakSnap } from "@/lib/rosterMatch";
 import {
@@ -117,9 +117,9 @@ export async function POST(req: NextRequest) {
       const status = result.failStatus;
       const friendly =
         status === 504
-          ? `הפענוח לקח יותר מדי זמן (${attemptsLog.join(", ")}). נסה שוב, או העלה תמונה קטנה וחדה יותר.`
+          ? `הפענוח לקח יותר מדי זמן (${summarizeAttempts(attemptsLog).text}). נסה שוב, או העלה תמונה קטנה וחדה יותר.`
           : status === 503 || status === 429
-            ? `עומס או מכסה זמנית בשרתי Google AI (${attemptsLog.join(", ")}). נסה שוב בעוד דקה או השתמש בייבוא JSON.`
+            ? `עומס או מכסה זמנית בשרתי Google AI (${summarizeAttempts(attemptsLog).text}). נסה שוב בעוד דקה או השתמש בייבוא JSON.`
             : result.failText === "invalid-json"
               ? "המודל החזיר פלט לא תקין. נסה שוב, או צלם את הטופס חד יותר."
               : `שגיאה מ-Gemini API (${attemptsLog.join(", ")}): ${result.failText.slice(0, 180)}`;
@@ -201,7 +201,17 @@ export async function POST(req: NextRequest) {
     // ניסיונות הפענוח נשמרים עם הטופס: אם נכשל מודל חזק ונענה מודל קל, רואים למה (סטטוס ושניות)
     parsed.decodeAttempts = attemptsLog;
     const noteParts = [parsed.confidenceNote, ...review.reasons, ...logNotes];
-    if (/lite|nano|8b/i.test(modelUsed) && attemptsLog.length) noteParts.push(`ניסיונות פענוח: ${attemptsLog.join(", ")}`);
+    // כשהפענוח נפגע (מודל קל, או רישום שוטף שלא נקרא): מה קרה בקריאות ל-Gemini, בשורה אחת ובלי הצפה
+    const summary = summarizeAttempts(attemptsLog);
+    const degraded = /lite|nano|8b/i.test(modelUsed) || !result.home.compact.length || !result.away.compact.length;
+    if (degraded && summary.rateLimited) {
+      noteParts.push(
+        summary.dayQuota
+          ? `מכסה יומית של Gemini מוצתה${summary.free ? " (חבילה חינמית)" : ""}, ולכן חלק מהמודלים לא ענו. כדאי להמתין, או לבדוק את המכסה ב-Google AI Studio`
+          : `מגבלת קצב של Gemini (429)${summary.free ? " בחבילה חינמית" : ""}: כדאי להמתין כדקה בין פענוחים`
+      );
+    }
+    if (degraded && attemptsLog.length) noteParts.push(`ניסיונות פענוח: ${summary.text}`);
     if (noteParts.some(Boolean) && (review.reasons.length || logNotes.length || /lite|nano|8b/i.test(modelUsed))) {
       parsed.confidenceNote = noteParts.filter(Boolean).join(" · ");
     }
