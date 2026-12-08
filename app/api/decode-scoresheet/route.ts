@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { GEMINI_BASE } from "@/lib/gemini";
 import { runDecodePipeline, type DecodeImagePart } from "@/lib/decodePipeline";
-import { snapNamesToRoster } from "@/lib/rosterMatch";
+import { snapNamesToRosterDetailed, type WeakSnap } from "@/lib/rosterMatch";
 import {
   assessDecodedSheet,
   enforceTeamRosterBoundary,
@@ -142,9 +142,19 @@ export async function POST(req: NextRequest) {
       }));
     }
 
-    // 0. השמות נקראו כפי שהם כתובים. מעדכנים לאיות שבסגל רק כשהם דומים מאוד לשם אחד בסגל של אותה קבוצה
-    if (parsed.homeTeam) parsed.homeTeam.players = snapNamesToRoster(parsed.homeTeam.players, ctx.homeRoster);
-    if (parsed.awayTeam) parsed.awayTeam.players = snapNamesToRoster(parsed.awayTeam.players, ctx.awayRoster);
+    // 0. השמות נקראו כפי שהם כתובים. מעדכנים לאיות שבסגל של אותה קבוצה כשההתאמה ברורה (דמיון שם, ובמקרה גבולי גם סיווג זהה).
+    // התאמות גבוליות מדווחות בהערה, כדי שאפשר יהיה לוודא אותן
+    const weakSnaps: { label: string; list: WeakSnap[] }[] = [];
+    if (parsed.homeTeam) {
+      const r = snapNamesToRosterDetailed(parsed.homeTeam.players, ctx.homeRoster);
+      parsed.homeTeam.players = r.players;
+      if (r.weak.length) weakSnaps.push({ label: ctx.home || "קבוצת הבית", list: r.weak });
+    }
+    if (parsed.awayTeam) {
+      const r = snapNamesToRosterDetailed(parsed.awayTeam.players, ctx.awayRoster);
+      parsed.awayTeam.players = r.players;
+      if (r.weak.length) weakSnaps.push({ label: ctx.away || "קבוצת החוץ", list: r.weak });
+    }
 
     // 1. גבול קשיח: שם של שחקן מהסגל של היריבה לא נכנס לקבוצה הזאת
     if (parsed.homeTeam) {
@@ -185,7 +195,8 @@ export async function POST(req: NextRequest) {
     const logNotes = [
       logReason(logHome, result.home, ctx.home || "קבוצת הבית"),
       logReason(logAway, result.away, ctx.away || "קבוצת החוץ"),
-      ...result.logNotes
+      ...result.logNotes,
+      ...weakSnaps.map(w => `${w.label}: שמות שהותאמו לסגל לפי דמיון וסיווג, כדאי לוודא: ${w.list.map(x => `${x.from} ← ${x.to}`).join("; ")}`)
     ].filter(Boolean);
     // ניסיונות הפענוח נשמרים עם הטופס: אם נכשל מודל חזק ונענה מודל קל, רואים למה (סטטוס ושניות)
     parsed.decodeAttempts = attemptsLog;
