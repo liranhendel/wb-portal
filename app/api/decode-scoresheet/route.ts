@@ -169,8 +169,10 @@ export async function POST(req: NextRequest) {
     parsed.modelUsed = modelUsed;
 
     // למה הנקודות לא חושבו מהרישום השוטף: מופיע בהערה, כדי שלא יישאר "אפס" בלי הסבר
-    const logReason = (rec: { applied: boolean; reason?: string }, out: typeof result.home, label: string) => {
-      if (rec.applied) return "";
+    const logReason = (rec: { applied: boolean; reason?: string; unassignedPoints?: number }, out: typeof result.home, label: string) => {
+      if (rec.applied) {
+        return rec.unassignedPoints ? `${label}: ${rec.unassignedPoints} נקודות ברישום השוטף לא שויכו לשחקן כי מספר החולצה לא היה קריא` : "";
+      }
       const why = !out.compact.length && out.structuralReason ? out.structuralReason : rec.reason;
       if (!why) return "";
       return `${label}: ${why}${out.samples > 1 ? ` (אחרי ${out.samples} ניסיונות קריאה)` : ""}`;

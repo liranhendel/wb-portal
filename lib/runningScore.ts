@@ -20,6 +20,8 @@ export interface LogParse {
   problem?: { kind: "gap" | "order" | "format"; from?: number; to?: number };
   /** האירועים המקוריים כפי שהמודל החזיר (למקרה של קריאה חוזרת עם הפניה לבעיה). */
   rawEvents?: string[];
+  /** האירועים אחרי פענוח: מספר חולצה וסכום הקבוצה אחרי הקליעה (ריק כשלא ok). */
+  events?: { num: string; total: number }[];
   /** סכומים מעל קווי סוף הרבע, כפי שהמודל דיווח. */
   quarterEnds: number[];
   /** כמה אירועים נקראו (לפני בדיקה). */
@@ -71,6 +73,7 @@ export function parseRunningEvents(events: unknown, quarterEnds?: unknown): LogP
   }
 
   const compact: string[] = [];
+  const parsedEvents: { num: string; total: number }[] = [];
   let prev = 0;
   for (const [i, r] of raw.entries()) {
     const diff = r.total - prev;
@@ -81,9 +84,47 @@ export function parseRunningEvents(events: unknown, quarterEnds?: unknown): LogP
       return fail(`בין ${prev} ל-${r.total} חסר אירוע קליעה (הפרש ${diff} בלי קליעה אחת)`, raw.length, { kind: "gap", from: prev, to: r.total });
     }
     compact.push(`${r.num}:${diff}`);
+    parsedEvents.push({ num: r.num, total: r.total });
     prev = r.total;
   }
-  return { ok: true, compact, lastTotal: prev, quarterEnds: ends, eventCount: raw.length, rawEvents: rawStrings };
+  return { ok: true, compact, lastTotal: prev, quarterEnds: ends, eventCount: raw.length, rawEvents: rawStrings, events: parsedEvents };
+}
+
+/**
+ * ממלא מספרי חולצה לא קריאים ("?") מקריאות אחרות של אותה עמודה. כל אירוע מזוהה לפי הסכום שאחריו (הסכום הוא מפתח ייחודי),
+ * ולכן אפשר להשוות בין קריאות גם כשהן שונות במספר האירועים. ממלאים רק כשיש הצבעה ברורה: מספר אחד שנקרא ביותר קריאות
+ * מהמספרים האחרים. קריאה שאין בה "?" לא משתנה.
+ */
+export function fillUnreadableJerseys(parse: LogParse, others: LogParse[]): LogParse {
+  if (!parse.ok || !parse.events || !parse.events.some(e => e.num === "?")) return parse;
+  const votes = new Map<number, Map<string, number>>();
+  for (const o of others) {
+    if (!o.ok || !o.events) continue;
+    for (const e of o.events) {
+      if (e.num === "?") continue;
+      const m = votes.get(e.total) || new Map<string, number>();
+      m.set(e.num, (m.get(e.num) || 0) + 1);
+      votes.set(e.total, m);
+    }
+  }
+  let changed = false;
+  const events = parse.events.map(e => {
+    if (e.num !== "?") return e;
+    const m = votes.get(e.total);
+    if (!m) return e;
+    const ranked = [...m.entries()].sort((a, b) => b[1] - a[1]);
+    if (ranked.length > 1 && ranked[0][1] === ranked[1][1]) return e; // שוויון: לא מנחשים
+    changed = true;
+    return { num: ranked[0][0], total: e.total };
+  });
+  if (!changed) return parse;
+  let prev = 0;
+  const compact = events.map(e => {
+    const diff = e.total - prev;
+    prev = e.total;
+    return `${e.num}:${diff}`;
+  });
+  return { ...parse, events, compact };
 }
 
 /** סכומי הרבעים המצטברים, למשל [19,15,11,13] -> [19,34,45,58]. */
@@ -102,15 +143,15 @@ export function cumulativeQuarters(q: unknown): number[] {
 
 /**
  * השוואה של קווי סוף הרבע ברישום השוטף לתוצאות הרבעים שנקראו בנפרד מהטבלה.
- * מחזיר הערה בעברית כשיש סתירה, או null כשיש הסכמה או שאין מספיק נתונים להשוואה.
+ * המודל לפעמים מדלג על קו אחד או מוסיף את קו סוף המשחק, ולכן אין זו סתירה כשהסכום שדווח קיים בין הסכומים המצטברים
+ * (למשל 19, 34, 58 מול 19, 34, 45, 58). סתירה היא סכום שדווח ואינו סוף של אף רבע.
+ * מחזיר הערה בעברית כשיש סתירה, או null כשאין סתירה או שאין מספיק נתונים להשוואה.
  */
 export function quarterEndsNote(label: string, quarterEnds: number[], quarterScores: unknown): string | null {
   const cum = cumulativeQuarters(quarterScores);
   if (!cum.length || !quarterEnds.length) return null;
-  // רבע אחרון לא תמיד מסומן בקו: משווים רק את הרבעים שהמודל דיווח עליהם
-  const n = Math.min(quarterEnds.length, cum.length);
-  const mismatch = [];
-  for (let i = 0; i < n; i++) if (quarterEnds[i] !== cum[i]) mismatch.push(i + 1);
-  if (!mismatch.length) return null;
-  return `${label}: קווי סוף הרבע ברישום השוטף (${quarterEnds.slice(0, n).join(", ")}) לא תואמים לתוצאות הרבעים (${cum.slice(0, n).join(", ")})`;
+  const cumSet = new Set(cum);
+  const stray = quarterEnds.filter(e => !cumSet.has(e));
+  if (!stray.length) return null;
+  return `${label}: קווי סוף הרבע ברישום השוטף (${quarterEnds.join(", ")}) לא תואמים לתוצאות הרבעים (${cum.join(", ")})`;
 }
