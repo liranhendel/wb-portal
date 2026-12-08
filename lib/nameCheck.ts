@@ -7,13 +7,15 @@
  *
  * כדי שלא יוצמד שם רק כי הוא "היחיד שנשאר":
  *  - המודל חייב לבחור באופן מפורש ולציין ביטחון; ניחוש ("unsure") נזרק.
- *  - הסיווג שבטופס הוא רמז חלש בלבד, ופער גדול ממנו (1.5 ומעלה) דורש ביטחון מלא.
+ *  - הסיווג שבטופס הוא רמז חלש בלבד. כשהוא רחוק מהסיווג הרשום של השם שנבחר (1.5 ומעלה), הבחירה מוחלת רק אם גם השם שנקרא
+ *    בקריאה הראשונה דומה לו במעט. אחרת היא מדווחת בהערה כהצעה בלבד ולא מוחלת. (בשורה אחת הסיווג בטופס היה 1 והרשום 4.0, ובשורה אחרת
+ *    המודל בחר בביטחון שם לא נכון: שום אחד מהם לבדו לא מספיק.)
  *  - שם סגל אחד לשורה אחת: כששתי שורות בוחרות אותו, מנצחת הבטוחה יותר, ובשוויון אף אחת.
  *  - כל בחירה מדווחת בהערת הפענוח.
  * שורה שהמודל קבע שהיא שחקן אורח ננעלת בשם שנקרא, והתאמת הסגל לא משנה אותה אחר כך.
  */
 
-import { rowMatchStatuses } from "./rosterMatch";
+import { nameMatchScore, rowMatchStatuses } from "./rosterMatch";
 import type { DecodedPlayer, RosterHint } from "./scoresheetValidation";
 
 export interface NameCheckRow {
@@ -38,8 +40,9 @@ export interface NameChoice {
 }
 
 const MAX_ROWS = 12;
-/** פער סיווג (שבטופס מול הסגל) שמעליו נדרש ביטחון מלא. */
+/** פער סיווג (שבטופס מול הסגל) שמעליו נדרש גם דמיון בין השם שנקרא לשם שנבחר. */
 const CLASS_GAP = 1.5;
+const GAP_TEXT_SUPPORT = 0.4;
 
 const cleanJersey = (v: unknown) => String(v ?? "").trim().replace(/^#/, "");
 const normName = (s: string) => String(s || "").replace(/["״׳'`]/g, "").replace(/\s+/g, " ").trim();
@@ -141,6 +144,8 @@ const rank = (c: NameConfidence) => (c === "sure" ? 2 : c === "likely" ? 1 : 0);
 export interface NameCheckApplied {
   players: DecodedPlayer[];
   picks: { from: string; to: string }[];
+  /** בחירות שלא הוחלו כי הסיווג רחוק והשם שנקרא לא דומה: מדווחות כהצעה. */
+  suggestions: { jersey: string; from: string; to: string }[];
 }
 
 /** מחיל את הבחירות על שורות התכנית. שמות שנבחרו נקבעים (ננעלים); שורת אורח ננעלת בשם שנקרא. */
@@ -148,6 +153,7 @@ export function applyNameChoices(players: DecodedPlayer[], plan: NameCheckPlan, 
   const candCls = new Map(plan.candidates.map(c => [c.name, num(c.classification)]));
   const accepted: { row: NameCheckRow; name: string; conf: number }[] = [];
   const guests: NameCheckRow[] = [];
+  const suggestions: { jersey: string; from: string; to: string }[] = [];
 
   for (const row of plan.rows) {
     const ch = choices.get(row.jersey);
@@ -159,7 +165,13 @@ export function applyNameChoices(players: DecodedPlayer[], plan: NameCheckPlan, 
     if (!candCls.has(ch.choice)) continue; // השם כבר הוצמד בביטחון לשורה אחרת בקריאה הסופית של הטבלה
     const sheet = num(row.cls);
     const reg = candCls.get(ch.choice) ?? null;
-    if (sheet !== null && reg !== null && Math.abs(sheet - reg) >= CLASS_GAP && ch.confidence !== "sure") continue;
+    if (sheet !== null && reg !== null && Math.abs(sheet - reg) >= CLASS_GAP) {
+      const read = String(players[row.idx]?.name || "").trim();
+      if (nameMatchScore(read, ch.choice) < GAP_TEXT_SUPPORT) {
+        suggestions.push({ jersey: row.jersey, from: read, to: ch.choice });
+        continue;
+      }
+    }
     accepted.push({ row, name: ch.choice, conf: rank(ch.confidence) });
   }
 
@@ -186,5 +198,5 @@ export function applyNameChoices(players: DecodedPlayer[], plan: NameCheckPlan, 
     out[a.row.idx].nameLocked = true;
     if (before !== a.name) picks.push({ from: before, to: a.name });
   }
-  return { players: out, picks };
+  return { players: out, picks, suggestions };
 }

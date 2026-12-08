@@ -19,6 +19,7 @@
 | `GEMINI_API_KEY` | לפענוח טפסים | פענוח צילומי טופס משחק ב-AI (מנהל בלבד). |
 | `ANTHROPIC_API_KEY` | אופציונלי, לפענוח טפסים | מפתח מ-console.anthropic.com (לא המנוי של claude.ai). כשהוא מוגדר, Claude הוא הספק הראשון לפענוח ו-Gemini נשאר גיבוי. בלי מפתח שום דבר לא משתנה. אפשר להפעיל אותו גם בלי `GEMINI_API_KEY`. |
 | `ANTHROPIC_DECODE_MODEL` | אופציונלי | מודל Claude אחר לפענוח (ברירת מחדל `claude-sonnet-5-5`), או כמה מופרדים בפסיק לפי סדר הניסיון. |
+| `ANTHROPIC_NAMES_MODEL` | אופציונלי | מודל Claude לבדיקת השמות בלבד (קריאה קטנה על כתב יד), למשל `claude-opus-5-5`. בלי הגדרה: אותו מודל כמו שאר הפענוח. |
 | `DECODE_PROVIDER` | אופציונלי | `gemini` הופך את הסדר: Gemini ראשון ו-Claude גיבוי. |
 
 כדי להחליף את קוד המנהל או לנתק את כל המחוברים: שנו את `ADMIN_CODE` ב-Vercel ובצעו Redeploy.
