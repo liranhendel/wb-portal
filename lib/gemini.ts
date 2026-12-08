@@ -77,13 +77,41 @@ export interface RunOptions {
   firstTimeoutMs?: number;
   /** זמן מרבי לניסיונות הבאים (ברירת מחדל 26 שניות). */
   laterTimeoutMs?: number;
+  /**
+   * הפעלה מדורגת: אם המודל הנוכחי לא ענה אחרי כמה מילישניות מפעילים גם את הבא, בלי לבטל את הקודם, והראשון שעונה מנצח.
+   * בלי ערך (ברירת מחדל) המודלים רצים בזה אחר זה. מודל שנכשל מפעיל את הבא מיד בשני המצבים.
+   * הצורך: מודל חדש שנתקע (504 אחרי 26 שניות) בזבז את כל תקציב הזמן, ומודל סמוך ענה תוך 2 שניות.
+   */
+  staggerMs?: number;
+}
+
+/**
+ * בריאות מודלים בתוך מופע השרת: מודל שהחזיר 404 או נתקע זמן רב (504) יורד לסוף הרשימה ל-15 דקות.
+ * זה לא נשמר בין מופעים, ולכן זה רק האצה: הנכונות נשענת על ההפעלה המדורגת.
+ */
+const TROUBLE_WINDOW_MS = 15 * 60_000;
+const SLOW_TIMEOUT_MS = 18_000;
+const trouble = new Map<string, number>();
+
+export function noteModelHealth(model: string, r: GeminiResult, now = Date.now()): void {
+  if (r.ok) trouble.delete(model);
+  else if (r.status === 404 || (r.status === 504 && r.ms >= SLOW_TIMEOUT_MS)) trouble.set(model, now);
+}
+
+export function orderByHealth(models: string[], now = Date.now()): string[] {
+  const bad = (m: string) => (trouble.get(m) ?? 0) > now - TROUBLE_WINDOW_MS;
+  return [...models.filter(m => !bad(m)), ...models.filter(bad)];
+}
+
+export function resetModelHealth(): void {
+  trouble.clear();
 }
 
 /**
  * מריץ את תוכנית המודלים בתוך תקציב זמן:
  *  - מודל lite אחד רץ מיד במקביל, כגיבוי.
- *  - מודלים חזקים רצים בזה אחר זה: הראשון עד 42 שניות, הבאים עד 26 שניות ובתוך מה שנשאר מהתקציב.
- *  - ברגע שמודל חזק מצליח, הגיבוי מבוטל. אם כולם נכשלים, מחכים לגיבוי.
+ *  - מודלים חזקים: בזה אחר זה (ברירת מחדל) או בהפעלה מדורגת (staggerMs). הראשון שעונה מנצח והשאר מבוטלים.
+ *  - אם כל המודלים החזקים נכשלים, מחכים לגיבוי.
  */
 export async function runWithFallback(
   plan: ModelPlan,
@@ -104,18 +132,61 @@ export async function runWithFallback(
 
   let used: { model: string; result: GeminiResult } | null = null;
   let lastFail: GeminiResult | null = null;
-  for (const [i, model] of plan.strong.entries()) {
-    const remaining = budgetMs - (Date.now() - startedAt);
-    if (remaining < 8_000) break;
-    const r = await callGemini(model, apiKey, contents, Math.min(remaining, i === 0 ? first : later), undefined, temperature);
-    note(model, r);
-    if (r.ok) {
-      used = { model, result: r };
-      break;
-    }
-    lastFail = r;
-    if (![400, 404, 429, 500, 503, 504].includes(r.status)) break;
-  }
+
+  await new Promise<void>(resolve => {
+    const inflight = new Map<number, { ctl: AbortController; model: string; startedAt: number }>();
+    const cancelled = new Set<number>();
+    let nextIdx = 0;
+    let stop = false;
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      for (const [i, f] of inflight) {
+        cancelled.add(i);
+        // נרשם מיד (ולא כשהקריאה המבוטלת חוזרת), כדי שהרשימה שלמה ברגע שהפונקציה מחזירה
+        attempts.push(`${f.model}:cancelled:${Math.round((Date.now() - f.startedAt) / 1000)}s`);
+        f.ctl.abort();
+      }
+      resolve();
+    };
+
+    const launch = () => {
+      if (settled) return;
+      if (timer) clearTimeout(timer);
+      timer = null;
+      const remaining = budgetMs - (Date.now() - startedAt);
+      if (stop || nextIdx >= plan.strong.length || remaining < 8_000) {
+        if (inflight.size === 0) finish();
+        return;
+      }
+      const i = nextIdx++;
+      const model = plan.strong[i];
+      const ctl = new AbortController();
+      inflight.set(i, { ctl, model, startedAt: Date.now() });
+      callGemini(model, apiKey, contents, Math.min(remaining, i === 0 || opts.staggerMs ? first : later), ctl.signal, temperature).then(r => {
+        inflight.delete(i);
+        if (cancelled.has(i)) return;
+        note(model, r);
+        noteModelHealth(model, r);
+        if (settled) return;
+        if (r.ok) {
+          used = { model, result: r };
+          finish();
+          return;
+        }
+        lastFail = r;
+        if (![400, 404, 429, 500, 503, 504].includes(r.status)) stop = true;
+        launch();
+      });
+      if (opts.staggerMs && nextIdx < plan.strong.length) timer = setTimeout(launch, opts.staggerMs);
+    };
+    launch();
+  });
+
   if (used) {
     hedgeCtl.abort();
   } else if (hedgeP && hedgeModel) {

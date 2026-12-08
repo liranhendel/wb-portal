@@ -114,12 +114,14 @@ interface LogTally {
   tally: Map<string, { pts: number; fg2: number; fg3: number; ft: number }>;
   valid: boolean;
   reason?: string;
+  /** מספרי חולצה שברישום ואינם בטבלה (כשזו הסיבה לדחייה). */
+  unknown?: string[];
 }
 
 /** בדיקה בלבד (בלי לשנות את הקבוצה): האם הרישום השוטף עקבי עם הטבלה ועם התוצאה שנקראה מהטופס. */
 function tallyLog(team: DecodedTeam | undefined, compactLog: string[] | undefined, scoreReadFromSheet: number | null | undefined): LogTally {
   const tally: LogTally["tally"] = new Map();
-  const bad = (reason: string): LogTally => ({ tally, valid: false, reason });
+  const bad = (reason: string, unknown?: string[]): LogTally => ({ tally, valid: false, reason, unknown });
   if (!team || !Array.isArray(team.players)) return bad("לא זוהתה טבלת שחקנים");
   if (!Array.isArray(compactLog) || !compactLog.length) return bad("המודל לא החזיר רישום שוטף (מי קלע כל נקודה)");
   if (!isNum(scoreReadFromSheet) || scoreReadFromSheet <= 0) return bad("לא נקראה תוצאה סופית כדי לאמת את הרישום השוטף");
@@ -141,7 +143,7 @@ function tallyLog(team: DecodedTeam | undefined, compactLog: string[] | undefine
     else cur.fg3 += 1;
     tally.set(num, cur);
   }
-  if (unknownNums.size) return bad(`ברישום השוטף מופיעים מספרי חולצה שאינם בטבלת הקבוצה (${[...unknownNums].slice(0, 6).join(", ")})`);
+  if (unknownNums.size) return bad(`ברישום השוטף מופיעים מספרי חולצה שאינם בטבלת הקבוצה (${[...unknownNums].slice(0, 6).join(", ")})`, [...unknownNums]);
   if (logSum !== scoreReadFromSheet) return bad(`סכום הרישום השוטף (${logSum}) שונה מהתוצאה שנקראה (${scoreReadFromSheet})`);
   return { tally, valid: true };
 }
@@ -151,9 +153,9 @@ export function checkTeamLog(
   team: DecodedTeam | undefined,
   compactLog: string[] | undefined,
   scoreReadFromSheet: number | null | undefined
-): { valid: boolean; reason?: string } {
+): { valid: boolean; reason?: string; unknown?: string[] } {
   const r = tallyLog(team, compactLog, scoreReadFromSheet);
-  return { valid: r.valid, reason: r.reason };
+  return { valid: r.valid, reason: r.reason, unknown: r.unknown };
 }
 
 /**
