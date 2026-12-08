@@ -5,7 +5,7 @@
  *  - GET של /api/leagues ו-/api/portal-data: רשת קודם, ובלי חיבור – הנתון האחרון.
  *  - כל השאר (כולל POST, כניסת מנהל, סנכרון, פענוח טפסים): לא נוגעים.
  * כשמשנים את הקוד כאן – להעלות את VERSION. */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL_CACHE = 'wbp-shell-' + VERSION;
 const RUNTIME_CACHE = 'wbp-runtime-' + VERSION;
 const DATA_CACHE = 'wbp-data-' + VERSION;

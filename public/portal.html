@@ -33,7 +33,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script defer src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
     :root {
@@ -195,7 +194,6 @@
     }
     .sheet-flag .flag-ico { width: 34px; height: 23px; border-radius: 4px; }
     #mobileSheetPanel { transition: transform .22s cubic-bezier(0.22, 1, 0.36, 1); }
-    #mobileTickerSlot #tickerBand { border-radius: 1rem; overflow: hidden; border-bottom: 0; }
     @media (max-width: 639px) {
       .top-bar-safe { padding-top: max(0.375rem, env(safe-area-inset-top)) !important; }
       body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
@@ -224,7 +222,7 @@
     <img id="bg-15753" src="/backgrounds/bg-leumit-b.jpg" alt="" style="opacity:0;" />
   </div>
 
-  <!-- Elegant Sticky Federation Header + Interactive Results Ticker -->
+  <!-- Elegant Sticky Federation Header -->
   <header class="sticky top-0 z-40 shadow-lg">
     <div class="fed-header-bg text-white court-pattern">
       <div class="max-w-6xl mx-auto px-3.5 sm:px-6 py-1.5 sm:py-3 flex items-center justify-between gap-3 top-bar-safe">
@@ -275,31 +273,14 @@
       </div>
     </div>
 
-    <!-- Live Interactive Broadcast Ticker Strip -->
-    <div id="tickerBand" class="bg-[#071026] text-white border-b border-blue-500/30">
-      <div class="max-w-6xl mx-auto px-3 sm:px-6 py-1.5 flex items-center gap-2.5">
-        <span class="shrink-0 inline-flex items-center gap-1.5 text-[10px] font-black bg-[#1d5bf2] text-white px-2 py-0.5 rounded uppercase tracking-wide">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
-          <span id="tickerBadgeText">תוצאות אחרונות</span>
-        </span>
-        <button id="tickerScrollRight" type="button" aria-label="גלול ימינה" class="shrink-0 w-6 h-6 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center text-xs font-black transition cursor-pointer">›</button>
-        <div id="broadcastTicker" class="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar text-[11px] cursor-grab active:cursor-grabbing select-none"></div>
-        <button id="tickerScrollLeft" type="button" aria-label="גלול שמאלה" class="shrink-0 w-6 h-6 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center text-xs font-black transition cursor-pointer">‹</button>
-      </div>
-    </div>
-    <!-- Permanently Sticky Main Navigation Bar (לוח / טבלה / גביע / קבוצות / השוואה) — בטלפון: סרגל תחתון -->
+    <!-- Permanently Sticky Main Navigation Bar (לוח / טבלה / גביע / קבוצות) — בטלפון: סרגל תחתון -->
     <div class="max-sm:hidden bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
       <div class="max-w-6xl mx-auto px-3 sm:px-6 py-1.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2.5">
-        <div class="hidden sm:flex items-center gap-2 shrink-0">
-          <span class="text-[11px] font-black px-2.5 py-1 rounded-full bg-[#0038b8]/10 text-[#0038b8] border border-[#0038b8]/20" id="activeLeaguePill">ליגת העל</span>
-          <span class="text-[11px] font-bold text-slate-500">עונת 2026/27</span>
-        </div>
-        <div id="mainTabsBar" class="grid grid-cols-5 sm:inline-flex gap-1 bg-slate-100 p-1 rounded-xl w-full sm:w-auto">
+        <div id="mainTabsBar" class="grid grid-cols-4 sm:inline-flex gap-1 bg-slate-100 p-1 rounded-xl w-full sm:w-auto">
           <button data-main-tab="calendario" class="main-tab-btn px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition">לוח</button>
           <button data-main-tab="clasificacion" class="main-tab-btn px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition">טבלה</button>
           <button id="tabBtnCopa" data-main-tab="copa" class="main-tab-btn px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition">🏆 גביע</button>
           <button data-main-tab="equipos" class="main-tab-btn px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition">קבוצות</button>
-          <button data-main-tab="comparar" class="main-tab-btn px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition">השוואה</button>
         </div>
       </div>
     </div>
@@ -310,20 +291,15 @@
     <!-- TODAY'S GAMES (all leagues) -->
     <section id="todaySection" class="hidden" aria-label="משחקי היום"></section>
 
-    <!-- בטלפון: פס התוצאות עובר לכאן (מסך הבית), ושורת בחירת ליגה מופיעה בשאר המסכים -->
-    <div id="mobileTickerSlot" class="sm:hidden hidden"></div>
+    <!-- בטלפון: שורת בחירת ליגה (ישראל) במסך הבית ובשאר המסכים -->
     <div id="mobileLeagueChips" class="sm:hidden hidden"></div>
 
-    <!-- COMPETITION HEADER + FEATURED LEAGUE CARDS + SPOTLIGHT -->
+    <!-- COMPETITION HEADER + LEAGUE SWITCHER -->
     <div id="compHeaderSection" class="space-y-4">
 
-      <!-- League Selector Cards (Israel: 3 leagues; Europe: Country Hero Card + Israeli Players Strip) -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5" id="leagueCardsGrid"></div>
+      <!-- League switcher (Israel: 3 league chips; Europe: Country Hero Card + Israeli Players Strip) -->
+      <div class="flex flex-wrap gap-2" id="leagueCardsGrid"></div>
       <div id="euroIsraeliPlayersBar" class="hidden"></div>
-
-      <!-- Dynamic League Spotlight Strip (Auto-computed from real Loglig data!) -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3" id="leagueSpotlightStrip"></div>
-
 
     </div>
 
@@ -430,24 +406,6 @@
       <div id="teamsGridContainer" class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5"></div>
     </section>
 
-    <!-- VIEW D: HEAD-TO-HEAD TEAM COMPARISON (השוואת קבוצות אינטראקטיבית) -->
-    <section id="view-comparar" class="hidden space-y-4 anim-in">
-      <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="font-black text-base text-slate-900">השוואת קבוצות ראש-בראש</h2>
-            <p class="max-sm:hidden text-xs text-slate-500">בחר שתי קבוצות בליגה להשוואה מיידית של ממוצעים, הפרשים ומפגש ישיר בעונה</p>
-          </div>
-          <button id="swapCompareBtn" class="text-xs font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-full transition">⇄ החלף צדדים</button>
-        </div>
-        <div class="grid grid-cols-2 gap-2 sm:gap-3">
-          <select id="compareTeamA" class="min-w-0 w-full bg-slate-50 border-2 border-[#0038b8]/30 rounded-xl px-2 sm:px-3.5 max-sm:min-h-[48px] py-2.5 text-xs sm:text-sm font-extrabold text-slate-900"></select>
-          <select id="compareTeamB" class="min-w-0 w-full bg-slate-50 border-2 border-rose-500/30 rounded-xl px-2 sm:px-3.5 max-sm:min-h-[48px] py-2.5 text-xs sm:text-sm font-extrabold text-slate-900"></select>
-        </div>
-        <div id="compareResultPanel" class="space-y-4 pt-2"></div>
-      </div>
-    </section>
-
     <!-- VIEW E: COPA / STATE CUP BRACKET (גביע המדינה) -->
     <section id="view-copa" class="hidden space-y-4 anim-in">
       <div id="copaHeaderBanner"></div>
@@ -473,25 +431,16 @@
       </button>
       <div id="matchHeroCard"></div>
 
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div id="matchSubTabsBar" class="flex flex-wrap items-center justify-between gap-2">
         <div class="inline-flex items-center gap-1 bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-1 shadow-sm">
-          <button data-match-sub="resumen" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">סיכום ומהלך</button>
+          <button data-match-sub="resumen" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">סיכום</button>
           <button data-match-sub="video" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">▶ שידור / צפייה</button>
-          <button data-match-sub="estadisticas" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">📄 טופס AI וקלעים</button>
-        </div>
-        <div id="matchChartModeToggle" class="inline-flex items-center gap-1 bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-1 shadow-sm text-xs">
-          <button data-chart-mode="lead" class="chart-mode-btn px-3 py-1 rounded-lg font-extrabold transition">גרף יתרון</button>
-          <button data-chart-mode="quarters" class="chart-mode-btn px-3 py-1 rounded-lg font-extrabold transition">השוואת רבעים</button>
+          <button data-match-sub="estadisticas" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">📊 סטטיסטיקת שחקנים</button>
         </div>
       </div>
 
       <div id="matchSubResumen" class="space-y-4">
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="matchKeysGrid"></div>
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-          <h3 class="font-black text-sm text-slate-900 mb-1" id="matchChartTitle">יתרון במגרש לאורך המשחק</h3>
-          <p class="text-[11px] text-slate-500 mb-3" id="matchChartSub">מבוסס על תוצאות הרבעים המאומתות מ-Loglig</p>
-          <div class="relative h-64"><canvas id="matchLeadChart"></canvas></div>
-        </div>
       </div>
 
       <div id="matchSubVideo" class="hidden bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4"></div>
@@ -505,18 +454,9 @@
         <button id="backFromTeamBtn" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-700 hover:text-[#0038b8] bg-white/95 backdrop-blur-[2px] border border-slate-200 px-4 py-2 rounded-full shadow-sm transition">
           <span>→ חזרה לליגה</span>
         </button>
-        <button id="compareThisTeamBtn" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3.5 py-2 rounded-full transition">
-          <span>⇄ השווה מול קבוצה אחרת</span>
-        </button>
       </div>
       <div id="teamHeroCard"></div>
       <div id="teamCupBanner"></div>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="teamSeasonCards"></div>
-      <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-        <h3 class="font-black text-sm text-slate-900 mb-1">משחק אחר משחק (הפרש נקודות)</h3>
-        <p class="text-[11px] text-slate-500 mb-3">לחץ על כל תוצאה למטה לפתיחת מרכז המשחק המלא</p>
-        <div class="relative h-56"><canvas id="teamGameDiffChart"></canvas></div>
-      </div>
       <div id="teamRosterStatsCard"></div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" id="teamMatchesSplit"></div>
     </section>
@@ -1245,11 +1185,8 @@
       activeMatchId: null,
       activeMatchLeagueId: null,
       matchSubTab: 'resumen',
-      matchChartMode: 'lead',
       activeTeamName: null,
       activeTeamLeagueId: null,
-      compareA: '',
-      compareB: '',
       copaMobileStage: 'quarters'
     };
 
@@ -1311,46 +1248,7 @@
         .map(r => (r.home === teamName && r.homeScore > r.awayScore) || (r.away === teamName && r.awayScore > r.homeScore));
     }
 
-    // ===================== BROADCAST TICKER =====================
-    function renderTicker() {
-      const lg = getLeague();
-      const badgeText = document.getElementById('tickerBadgeText');
-      if (badgeText) badgeText.textContent = `תוצאות · ${lg.name.replace('ליגה ', '')}`;
-
-      const items = [...(lg.results || [])]
-        .sort((a, b) => parseDateKey(b.date).localeCompare(parseDateKey(a.date)))
-        .slice(0, 10)
-        .map(r => ({ ...r, lid: lg.id }));
-
-      const el = document.getElementById('broadcastTicker');
-      if (!items.length && (lg.upcoming || []).length) {
-        el.innerHTML = lg.upcoming.slice(0, 6).map(u => `
-          <span class="shrink-0 inline-flex items-center gap-1.5 bg-white/8 border border-white/12 px-2.5 py-1 rounded-full">
-            <span class="text-sky-300 font-bold">${esc(u.date.slice(0, 5))}</span>
-            <span class="text-white/90">${esc(u.home)}</span>
-            <span class="text-white/50">–</span>
-            <span class="text-white/90">${esc(u.away)}</span>
-          </span>
-        `).join('');
-        return;
-      }
-
-      el.innerHTML = items.map(r => `
-        <button data-tick-match="${esc(r.id)}" data-tick-league="${esc(r.lid)}" class="shrink-0 inline-flex items-center gap-1.5 bg-white/8 hover:bg-white/18 border border-white/12 px-2.5 py-1 rounded-full transition">
-          <span class="text-sky-300 font-bold tabular-nums">${esc((r.date || '').slice(0, 5))}</span>
-          <span class="text-white/90">${esc(r.home)}</span>
-          <span class="inline-flex items-center gap-0.5 tabular-nums font-black text-amber-300" dir="rtl"><span>${esc(r.homeScore)}</span><span class="text-white/50">:</span><span>${esc(r.awayScore)}</span></span>
-          ${getMatchVideoUrl(r) ? '<span class="text-rose-400 font-black" title="זמין לצפייה">▶</span>' : ''}
-          <span class="text-white/90">${esc(r.away)}</span>
-        </button>
-      `).join('');
-      el.querySelectorAll('[data-tick-match]').forEach(b => b.addEventListener('click', () => {
-        state.leagueId = b.dataset.tickLeague;
-        openMatchCenter(b.dataset.tickMatch, b.dataset.tickLeague);
-      }));
-    }
-
-    // ===================== HEADER, LEAGUE CARDS & SPOTLIGHT =====================
+    // ===================== HEADER & LEAGUE SWITCHER =====================
     function renderHeaderAndLeagueCards() {
       const c = COUNTRIES[state.country];
       const l = getLeague();
@@ -1368,7 +1266,6 @@
           : `פורטל כדורסל בכיסאות גלגלים · ${c.title} (עונת 2026/27 · ${c.sourceLabel})`;
       }
       document.getElementById('countrySourceBadge').textContent = `מקור רשמי: ${c.sourceLabel}`;
-      document.getElementById('activeLeaguePill').textContent = l.name;
 
       document.querySelectorAll('.country-btn').forEach(btn => {
         const act = btn.dataset.country === state.country;
@@ -1385,8 +1282,8 @@
       const tabsBar = document.getElementById('mainTabsBar');
       if (cupBtn && tabsBar) {
         cupBtn.classList.toggle('hidden', !c.hasCup);
-        tabsBar.classList.toggle('grid-cols-5', c.hasCup);
-        tabsBar.classList.toggle('grid-cols-4', !c.hasCup);
+        tabsBar.classList.toggle('grid-cols-4', c.hasCup);
+        tabsBar.classList.toggle('grid-cols-3', !c.hasCup);
       }
 
       // Cross-fade Israel league images vs clean flag gradient for Europe
@@ -1399,31 +1296,9 @@
       const euroBar = document.getElementById('euroIsraeliPlayersBar');
 
       if (state.country === 'IL') {
-        grid.className = 'grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5';
+        grid.className = 'flex flex-wrap gap-2';
         euroBar.classList.add('hidden');
-        grid.innerHTML = c.leagues.map(id => {
-          const lg = LEAGUES[id];
-          const active = id === state.leagueId;
-          const leader = [...lg.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a))[0];
-          return `
-            <button data-pick-league="${esc(id)}" class="dyn-card text-right rounded-2xl p-3.5 sm:p-5 border-2 flex flex-col justify-between relative overflow-hidden ${esc(active ? 'fed-header-bg text-white border-[#0038b8] shadow-xl' : 'bg-white/95 backdrop-blur-[2px] text-slate-900 border-slate-200/90 hover:border-[#0038b8]')}">
-              <div class="max-sm:flex max-sm:items-center max-sm:gap-3">
-                <div class="flex items-center justify-between gap-2 mb-2 max-sm:mb-0 max-sm:order-last max-sm:flex-col max-sm:gap-1 max-sm:shrink-0">
-                  <span class="text-[10px] font-black px-2.5 py-0.5 rounded-full ${esc(active ? 'bg-white text-[#0038b8]' : 'bg-blue-50 text-[#0038b8]')}">★ ${esc(active ? 'ליגה נבחרת' : 'שלב 1')}</span>
-                  <span class="text-[11px] font-bold tabular-nums ${esc(active ? 'text-blue-100' : 'text-slate-500')}">${esc(lg.standings.length)} קבוצות</span>
-                </div>
-                <div class="max-sm:flex-1 max-sm:min-w-0">
-                <div class="font-black text-xl max-sm:text-[17px] tracking-tight">${esc(lg.name)}</div>
-                <div class="text-xs mt-1.5 max-sm:mt-0.5 max-sm:truncate ${esc(active ? 'text-blue-100' : 'text-slate-500')}">מוליכה: <strong class="${esc(active ? 'text-amber-300' : 'text-slate-900')}">${esc(leader ? leader.name : '')}</strong> <span class="tabular-nums">(${esc(leader.w)}-${esc(leader.l)})</span></div>
-                </div>
-              </div>
-              <div class="max-sm:hidden mt-3.5 pt-2.5 border-t ${esc(active ? 'border-white/20 text-blue-100' : 'border-slate-100 text-slate-500')} flex items-center justify-between text-[11px] font-bold">
-                <span class="tabular-nums">${esc(lg.results.length)} תוצאות · ${esc(lg.upcoming.length)} קרובים</span>
-                <span class="${esc(active ? 'text-white' : 'text-[#0038b8]')}">הצג ←</span>
-              </div>
-            </button>
-          `;
-        }).join('');
+        grid.innerHTML = c.leagues.map(id => `<button type="button" data-pick-league="${esc(id)}" class="shrink-0 min-h-[40px] px-5 rounded-full text-sm font-extrabold border-2 transition ${id === state.leagueId ? 'scored-pill-active' : 'bg-white/95 text-slate-700 border-slate-200 hover:border-[#0038b8]'}">${esc(LEAGUES[id].name)}</button>`).join('');
         grid.querySelectorAll('[data-pick-league]').forEach(btn => {
           btn.addEventListener('click', () => pickLeague(btn.dataset.pickLeague));
         });
@@ -1463,43 +1338,6 @@
           euroBar.classList.add('hidden');
         }
       }
-
-      // Dynamic League Spotlight Strip (handles Germany where pf/pa is null)
-      const hasPF = l.standings.every(s => typeof s.pf === 'number');
-      const bestOff = hasPF
-        ? [...l.standings].sort((a, b) => (b.pf / (b.gp || 1)) - (a.pf / (a.gp || 1)))[0]
-        : [...l.standings].sort((a, b) => getTeamDiff(b) - getTeamDiff(a))[0];
-      const bestDef = hasPF
-        ? [...l.standings].sort((a, b) => (a.pa / (a.gp || 1)) - (b.pa / (b.gp || 1)))[0]
-        : [...l.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a))[0];
-      const unbeaten = l.standings.filter(s => s.gp > 0 && s.l === 0 && (s.tech || 0) === 0);
-      const closest = [...l.results].sort((a, b) => Math.abs(a.homeScore - a.awayScore) - Math.abs(b.homeScore - b.awayScore))[0];
-
-      const sp = document.getElementById('leagueSpotlightStrip');
-      sp.innerHTML = `
-        <button data-spot-team="${esc(bestOff.name)}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
-          <div class="text-[10px] font-extrabold theme-text">${esc(hasPF ? '🔥 ההתקפה הפורייה' : '📈 ההפרש הטוב בליגה')}</div>
-          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${esc(bestOff.name)}</div>
-          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">${hasPF ? (bestOff.pf / (bestOff.gp || 1)).toFixed(1) + ' נק׳ למשחק' : '<span dir="ltr">+' + getTeamDiff(bestOff) + '</span> הפרש'}</div>
-        </button>
-        <button data-spot-team="${esc(bestDef.name)}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
-          <div class="text-[10px] font-extrabold text-emerald-700">${esc(hasPF ? '🛡️ ההגנה החזקה' : '⭐ מוליכת הטבלה')}</div>
-          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${esc(bestDef.name)}</div>
-          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">${esc(hasPF ? (bestDef.pa / (bestDef.gp || 1)).toFixed(1) + ' ספיגה למשחק' : bestDef.pts + ' נקודות')}</div>
-        </button>
-        <button data-spot-match="${esc(closest.id)}" class="dyn-card text-right bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
-          <div class="text-[10px] font-extrabold text-amber-700">⚡ המשחק הצמוד</div>
-          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${esc(closest.home)} ${esc(closest.homeScore)}:${esc(closest.awayScore)} ${esc(closest.away)}</div>
-          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">הפרש ${esc(Math.abs(closest.homeScore - closest.awayScore))} · ${esc(closest.date)}</div>
-        </button>
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200/90 rounded-xl p-3 shadow-sm">
-          <div class="text-[10px] font-extrabold text-slate-500">🏆 בלתי מנוצחות</div>
-          <div class="font-black text-xs sm:text-sm text-slate-900 truncate mt-0.5">${esc(unbeaten.length ? unbeaten.map(u => u.name).join(' · ') : 'אין כרגע')}</div>
-          <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">${esc(unbeaten.length)} מתוך ${esc(l.standings.length)} קבוצות</div>
-        </div>
-      `;
-      sp.querySelectorAll('[data-spot-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.spotTeam, state.leagueId)));
-      sp.querySelectorAll('[data-spot-match]').forEach(b => b.addEventListener('click', () => openMatchCenter(b.dataset.spotMatch, state.leagueId)));
 
       document.querySelectorAll('.main-tab-btn').forEach(btn => {
         const active = !state.detailView && btn.dataset.mainTab === state.mainTab;
@@ -1783,71 +1621,6 @@
       c.innerHTML = cards.length ? cards.join('') : `<div class="col-span-full bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">לא נמצאו קבוצות תואמות.</div>`;
       c.querySelectorAll('[data-card-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.cardTeam, b.dataset.cardLeague)));
     }
-
-    // ===================== VIEW D: HEAD-TO-HEAD COMPARISON =====================
-    function renderCompare() {
-      const l = getLeague();
-      const sorted = [...l.standings].sort((a, b) => b.pts - a.pts || getTeamDiff(b) - getTeamDiff(a));
-      if (!state.compareA || !sorted.some(s => s.name === state.compareA)) state.compareA = sorted[0].name;
-      if (!state.compareB || !sorted.some(s => s.name === state.compareB) || state.compareB === state.compareA) state.compareB = sorted[1].name;
-
-      const selA = document.getElementById('compareTeamA');
-      const selB = document.getElementById('compareTeamB');
-      selA.innerHTML = sorted.map(s => `<option value="${esc(s.name)}" ${esc(s.name === state.compareA ? 'selected' : '')}>${esc(s.name)}</option>`).join('');
-      selB.innerHTML = sorted.map(s => `<option value="${esc(s.name)}" ${esc(s.name === state.compareB ? 'selected' : '')}>${esc(s.name)}</option>`).join('');
-
-      const a = sorted.find(s => s.name === state.compareA);
-      const b = sorted.find(s => s.name === state.compareB);
-      const hasPF = typeof a.pf === 'number' && typeof b.pf === 'number';
-      const metrics = [
-        { label: 'נקודות ליגה', va: a.pts, vb: b.pts, fmt: v => String(v), higherWins: true },
-        { label: 'אחוז ניצחונות', va: a.gp ? (a.w / a.gp) * 100 : 0, vb: b.gp ? (b.w / b.gp) * 100 : 0, fmt: v => v.toFixed(0) + '%', higherWins: true },
-        ...(hasPF ? [
-          { label: 'ממוצע קליעה (למשחק)', va: a.gp ? a.pf / a.gp : 0, vb: b.gp ? b.pf / b.gp : 0, fmt: v => v.toFixed(1), higherWins: true },
-          { label: 'ממוצע ספיגה (נמוך עדיף)', va: a.gp ? a.pa / a.gp : 0, vb: b.gp ? b.pa / b.gp : 0, fmt: v => v.toFixed(1), higherWins: false }
-        ] : []),
-        { label: 'הפרש סלים כולל', va: getTeamDiff(a), vb: getTeamDiff(b), fmt: v => (v > 0 ? '+' + v : String(v)), higherWins: true, isLtr: true }
-      ];
-
-      const h2h = l.results.find(r => (r.home === a.name && r.away === b.name) || (r.home === b.name && r.away === a.name));
-      const panel = document.getElementById('compareResultPanel');
-      panel.innerHTML = `
-        <div class="space-y-3">
-          ${metrics.map(m => {
-            const maxVal = Math.max(Math.abs(m.va), Math.abs(m.vb), 1);
-            const pctA = Math.max(8, Math.round((Math.abs(m.va) / maxVal) * 100));
-            const pctB = Math.max(8, Math.round((Math.abs(m.vb) / maxVal) * 100));
-            const aLeads = m.higherWins ? m.va > m.vb : m.va < m.vb;
-            const bLeads = m.higherWins ? m.vb > m.va : m.vb < m.va;
-            return `
-              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="tabular-nums font-black ${esc(aLeads ? 'text-[#0038b8]' : 'text-slate-600')}">${m.isLtr ? `<span dir="ltr">${esc(m.fmt(m.va))}</span>` : m.fmt(m.va)}</span>
-                  <span class="font-extrabold text-slate-700">${esc(m.label)}</span>
-                  <span class="tabular-nums font-black ${esc(bLeads ? 'text-rose-600' : 'text-slate-600')}">${m.isLtr ? `<span dir="ltr">${esc(m.fmt(m.vb))}</span>` : m.fmt(m.vb)}</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2 items-center">
-                  <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden flex justify-start"><div class="h-full bg-[#0038b8] rounded-full transition-all duration-300" style="width:${esc(pctA)}%"></div></div>
-                  <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden flex justify-end"><div class="h-full bg-rose-500 rounded-full transition-all duration-300" style="width:${esc(pctB)}%"></div></div>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-        ${h2h ? `
-          <div class="p-4 rounded-xl bg-blue-50 border border-blue-200 flex flex-wrap items-center justify-between gap-2">
-            <div class="text-xs">
-              <div class="font-black text-[#0038b8]">מפגש ישיר העונה (${esc(h2h.date)})</div>
-              <div class="font-bold text-slate-900 mt-0.5">${esc(h2h.home)} <span class="tabular-nums font-black">${esc(h2h.homeScore)} : ${esc(h2h.awayScore)}</span> ${esc(h2h.away)}</div>
-            </div>
-            <button id="openH2HMatchBtn" class="bg-[#0038b8] text-white font-bold text-xs px-3.5 py-1.5 rounded-full">למרכז המשחק ‹</button>
-          </div>
-        ` : `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">שתי הקבוצות טרם נפגשו העונה בשלב 1.</div>`}
-      `;
-      const h2hBtn = document.getElementById('openH2HMatchBtn');
-      if (h2hBtn && h2h) h2hBtn.addEventListener('click', () => openMatchCenter(h2h.id, state.leagueId));
-    }
-
 
     // ===================== AI SCORESHEET DECODER, ROSTERS & PLAYER STATS =====================
     const SCORESHEET_STORAGE_KEY = 'wb_decoded_scoresheets_v1';
@@ -4965,7 +4738,6 @@
     });
 
     // ===================== DETAIL VIEW 1: MATCH CENTER =====================
-    let matchLeadChartInst = null;
     function openMatchCenter(matchId, leagueId, initialSubTab) {
       state.activeMatchId = matchId;
       state.activeMatchLeagueId = leagueId || state.leagueId;
@@ -5037,36 +4809,28 @@
       document.querySelectorAll('[data-mc-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.mcTeam, l.id)));
 
       const isILMatch = /^1575/.test(String(l.id));
-      const estTabBtn = document.querySelector('[data-match-sub="estadisticas"]');
-      if (estTabBtn) {
-        estTabBtn.classList.toggle('hidden', !isILMatch);
-        estTabBtn.style.display = isILMatch ? '' : 'none';
-      }
-      if (!isILMatch && state.matchSubTab === 'estadisticas') {
-        state.matchSubTab = 'resumen';
-      }
-      const chartSubEl = document.getElementById('matchChartSub');
-      if (chartSubEl) {
-        chartSubEl.textContent = isILMatch
-          ? 'מבוסס על תוצאות הרבעים המאומתות מ-Loglig'
-          : 'מבוסס על נתוני המשחק הרשמיים של הליגה';
-      }
-
+      const hasVideo = !!getMatchVideoUrl(g);
+      const hasSheet = !!loadSavedScoresheets()[`${g.home}|${g.away}|${g.date}`];
+      // מציגים רק לשוניות שיש בהן תוכן: סיכום (כשיש רבעים), שידור (כשיש קישור, או למנהל),
+      // סטטיסטיקת שחקנים (כשפוענח טופס, או למנהל שמעלה אותו). עם לשונית אחת אין סרגל לשוניות בכלל.
+      const subTabs = [];
+      if (hasQ) subTabs.push('resumen');
+      if (hasVideo || state.isAdmin) subTabs.push('video');
+      if (isILMatch && (hasSheet || state.isAdmin)) subTabs.push('estadisticas');
+      if (!subTabs.includes(state.matchSubTab)) state.matchSubTab = subTabs[0] || 'resumen';
+      const activeSub = subTabs.includes(state.matchSubTab) ? state.matchSubTab : null;
+      document.getElementById('matchSubTabsBar').classList.toggle('hidden', subTabs.length < 2);
       document.querySelectorAll('.match-sub-btn').forEach(b => {
-        const act = b.dataset.matchSub === state.matchSubTab;
+        const act = b.dataset.matchSub === activeSub;
+        b.classList.toggle('hidden', !subTabs.includes(b.dataset.matchSub));
         b.classList.toggle('scored-tab-active', act);
         b.classList.toggle('text-slate-600', !act);
       });
-      document.querySelectorAll('.chart-mode-btn').forEach(b => {
-        const act = b.dataset.chartMode === state.matchChartMode;
-        b.classList.toggle('scored-pill-active', act);
-        b.classList.toggle('text-slate-600', !act);
-      });
-      document.getElementById('matchSubResumen').classList.toggle('hidden', state.matchSubTab !== 'resumen');
-      document.getElementById('matchSubVideo').classList.toggle('hidden', state.matchSubTab !== 'video');
+      document.getElementById('matchSubResumen').classList.toggle('hidden', activeSub !== 'resumen');
+      document.getElementById('matchSubVideo').classList.toggle('hidden', activeSub !== 'video');
       const estPanelEl = document.getElementById('matchSubEstadisticas');
-      estPanelEl.classList.toggle('hidden', !isILMatch || state.matchSubTab !== 'estadisticas');
-      estPanelEl.style.display = (isILMatch && state.matchSubTab === 'estadisticas') ? '' : 'none';
+      estPanelEl.classList.toggle('hidden', activeSub !== 'estadisticas');
+      estPanelEl.style.display = activeSub === 'estadisticas' ? '' : 'none';
       if (isILMatch) renderMatchScoresheetPanel(g, l);
       else estPanelEl.innerHTML = '';
 
@@ -5105,75 +4869,40 @@
         `;
         document.getElementById('mcAddVideoBtn')?.addEventListener('click', () => openVideoModal(g.id, `${g.home} — ${g.away} (${g.date})`, ''));
       }
-      document.getElementById('matchChartModeToggle').classList.toggle('hidden', state.matchSubTab !== 'resumen' || !hasQ);
-
-      const diffs = hasQ ? g.qHome.map((v, i) => v - g.qAway[i]) : [];
-      let cum = 0, maxHomeLead = 0, maxAwayLead = 0, bestQIdx = 0;
-      const leadSeries = [0], leadLabels = ['פתיחה'];
+      const keysEl = document.getElementById('matchKeysGrid');
       if (hasQ) {
+        const diffs = g.qHome.map((v, i) => v - g.qAway[i]);
+        let cum = 0, maxHomeLead = 0, maxAwayLead = 0, bestQIdx = 0;
         diffs.forEach((d, i) => {
-          cum += d; leadSeries.push(cum); leadLabels.push(i < 4 ? `סוף Q${i + 1}` : 'סוף Q5');
+          cum += d;
           if (cum > maxHomeLead) maxHomeLead = cum;
           if (-cum > maxAwayLead) maxAwayLead = -cum;
           if (Math.abs(d) > Math.abs(diffs[bestQIdx])) bestQIdx = i;
         });
+        keysEl.innerHTML = `
+          <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
+            <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${esc(g.home)})</div>
+            <div class="text-2xl font-black text-[#0038b8] tabular-nums mt-0.5"><span dir="ltr">+${esc(maxHomeLead)}</span></div>
+          </div>
+          <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
+            <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${esc(g.away)})</div>
+            <div class="text-2xl font-black text-rose-600 tabular-nums mt-0.5"><span dir="ltr">+${esc(maxAwayLead)}</span></div>
+          </div>
+          <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
+            <div class="text-[11px] font-bold text-slate-500">הרבע המכריע</div>
+            <div class="text-xl font-black text-slate-900 mt-0.5">${esc(bestQIdx < 4 ? `Q${bestQIdx + 1}` : 'Q5')}</div>
+          </div>
+          <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
+            <div class="text-[11px] font-bold text-slate-500">פער ברבע המכריע</div>
+            <div class="text-xl font-black text-emerald-700 tabular-nums mt-0.5">${esc(`${g.qHome[bestQIdx]}-${g.qAway[bestQIdx]}`)}</div>
+          </div>
+        `;
       } else {
-        leadSeries.push(g.homeScore - g.awayScore); leadLabels.push('סופי');
-      }
-
-      document.getElementById('matchKeysGrid').innerHTML = `
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${esc(g.home)})</div>
-          <div class="text-2xl font-black text-[#0038b8] tabular-nums mt-0.5"><span dir="ltr">+${esc(maxHomeLead)}</span></div>
-        </div>
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${esc(g.away)})</div>
-          <div class="text-2xl font-black text-rose-600 tabular-nums mt-0.5"><span dir="ltr">+${esc(maxAwayLead)}</span></div>
-        </div>
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500">הרבע המכריע</div>
-          <div class="text-xl font-black text-slate-900 mt-0.5">${esc(hasQ ? (bestQIdx < 4 ? `Q${bestQIdx + 1}` : 'Q5') : '—')}</div>
-        </div>
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500">פער ברבע המכריע</div>
-          <div class="text-xl font-black text-emerald-700 tabular-nums mt-0.5">${esc(hasQ ? `${g.qHome[bestQIdx]}-${g.qAway[bestQIdx]}` : '—')}</div>
-        </div>
-      `;
-
-      if (matchLeadChartInst) matchLeadChartInst.destroy();
-      if (state.matchChartMode === 'quarters' && hasQ) {
-        document.getElementById('matchChartTitle').textContent = 'השוואת ניקוד לפי רבעים';
-        matchLeadChartInst = new Chart(document.getElementById('matchLeadChart'), {
-          type: 'bar',
-          data: {
-            labels: qLabels,
-            datasets: [
-              { label: g.home, data: g.qHome, backgroundColor: '#0038b8', borderRadius: 6 },
-              { label: g.away, data: g.qAway, backgroundColor: '#f43f5e', borderRadius: 6 }
-            ]
-          },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { font: { family: 'Heebo', weight: 'bold' } } } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } } }
-        });
-      } else {
-        document.getElementById('matchChartTitle').textContent = 'יתרון במגרש לאורך המשחק';
-        matchLeadChartInst = new Chart(document.getElementById('matchLeadChart'), {
-          type: 'line',
-          data: {
-            labels: leadLabels,
-            datasets: [{
-              label: `יתרון (${g.home} חיובי / ${g.away} שלילי)`,
-              data: leadSeries, borderColor: '#0038b8', backgroundColor: 'rgba(0, 56, 184, 0.14)',
-              fill: true, tension: 0.28, borderWidth: 2.8, pointRadius: 4.5,
-              pointBackgroundColor: leadSeries.map(v => v >= 0 ? '#0038b8' : '#e11d48')
-            }]
-          },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } } }
-        });
+        keysEl.innerHTML = '';
       }
     }
 
     // ===================== DETAIL VIEW 2: TEAM PROFILE =====================
-    let teamDiffChartInst = null;
     function openTeamProfile(teamName, leagueId) {
       state.activeTeamName = teamName;
       state.activeTeamLeagueId = leagueId || state.leagueId;
@@ -5205,6 +4934,12 @@
         return `<span class="w-6 h-6 rounded-full text-[11px] font-black inline-flex items-center justify-center ${esc(win ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white')}">${esc(win ? 'נ' : 'ה')}</span>`;
       }).join('');
 
+      const heroStats = [
+        hasPF ? { label: 'ממוצע קליעה', val: ppg.toFixed(1), sub: `#${ppgRank} בליגה` } : null,
+        hasPF ? { label: 'ממוצע ספיגה', val: papg.toFixed(1), sub: `#${defRank} בהגנה` } : null,
+        { label: 'אחוז ניצחונות', val: `${t.gp ? Math.round((t.w / t.gp) * 100) : 0}%`, sub: `${t.gp} משחקים` }
+      ].filter(Boolean);
+
       document.getElementById('teamHeroCard').innerHTML = `
         <div class="rounded-2xl overflow-hidden shadow-lg text-white p-5 sm:p-6 court-pattern" style="background: linear-gradient(115deg, ${esc(col)} 0%, #0a142f 85%);">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -5226,6 +4961,9 @@
               <div class="w-px h-8 bg-white/20"></div>
               <div><div class="text-[11px] text-white/75">הפרש</div><div class="text-2xl font-black tabular-nums"><span dir="ltr">${esc(diff > 0 ? '+' + diff : diff)}</span></div></div>
             </div>
+          </div>
+          <div class="mt-4 pt-4 border-t border-white/20 flex items-start justify-around gap-3 text-center">
+            ${heroStats.map(x => `<div><div class="text-[11px] text-white/75">${esc(x.label)}</div><div class="text-xl font-black tabular-nums">${esc(x.val)}</div><div class="text-[10px] font-bold text-white/70">${esc(x.sub)}</div></div>`).join('')}
           </div>
         </div>
       `;
@@ -5262,22 +5000,6 @@
           cupBanner.innerHTML = '';
         }
       }
-
-      document.getElementById('teamSeasonCards').innerHTML = `
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">ממוצע קליעה</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${esc(hasPF ? ppg.toFixed(1) : '—')}</div><div class="text-[11px] font-extrabold theme-text mt-0.5">${esc(hasPF ? '#' + ppgRank + ' בליגה' : 'לא מפורסם בטבלה')}</div></div>
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">ממוצע ספיגה</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${esc(hasPF ? papg.toFixed(1) : '—')}</div><div class="text-[11px] font-extrabold text-emerald-700 mt-0.5">${esc(hasPF ? '#' + defRank + ' בהגנה' : 'לא מפורסם בטבלה')}</div></div>
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">אחוז ניצחונות</div><div class="text-2xl font-black text-slate-900 tabular-nums mt-0.5">${esc(t.gp ? Math.round((t.w / t.gp) * 100) : 0)}%</div><div class="text-[11px] text-slate-500 mt-0.5">${esc(t.gp)} משחקים</div></div>
-        <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">הפרש ממוצע</div><div class="text-2xl font-black tabular-nums mt-0.5 ${esc(diff >= 0 ? 'text-emerald-700' : 'text-rose-700')}"><span dir="ltr">${esc(t.gp ? ((diff / t.gp) > 0 ? '+' + (diff / t.gp).toFixed(1) : (diff / t.gp).toFixed(1)) : '0.0')}</span></div><div class="text-[11px] text-slate-500 mt-0.5">${esc(l.name)}</div></div>
-      `;
-
-      const chartLabels = teamResults.map(r => r.date.slice(0, 5));
-      const chartData = teamResults.map(r => r.home === t.name ? (r.homeScore - r.awayScore) : (r.awayScore - r.homeScore));
-      if (teamDiffChartInst) teamDiffChartInst.destroy();
-      teamDiffChartInst = new Chart(document.getElementById('teamGameDiffChart'), {
-        type: 'bar',
-        data: { labels: chartLabels, datasets: [{ label: 'הפרש', data: chartData, backgroundColor: chartData.map(v => v >= 0 ? '#0038b8' : '#e11d48'), borderRadius: 6 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } } }
-      });
 
       const rosterCard = document.getElementById('teamRosterStatsCard');
       if (rosterCard && !/^1575/.test(String(l.id))) {
@@ -5454,7 +5176,19 @@
       if (!el) return;
       const groups = (state.detailView || (isMobile() && !state.mobileHome)) ? [] : getTodayGames();
       const total = groups.reduce((n, g) => n + g.rows.length, 0);
-      if (!total) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+      if (!total) {
+        // בטלפון המסך הראשי לא נשאר ריק כשאין משחקים היום
+        if (isMobile() && state.mobileHome && !state.detailView) {
+          el.classList.remove('hidden');
+          el.innerHTML = `
+            <div class="rounded-2xl border border-slate-200/90 bg-white/95 shadow-sm p-5 text-center anim-in">
+              <div class="font-black text-base text-slate-900">אין משחקים היום</div>
+              <p class="text-xs font-semibold text-slate-500 mt-1">אפשר לעבור ללוח המשחקים של הליגה</p>
+              <button type="button" data-today-cal class="mt-3 min-h-[44px] px-6 rounded-full theme-bg text-white text-sm font-black">ללוח המשחקים</button>
+            </div>`;
+        } else { el.classList.add('hidden'); el.innerHTML = ''; }
+        return;
+      }
 
       const collapsible = total > TODAY_MAX_ROWS;
       let budget = (collapsible && !state.todayExpanded) ? TODAY_COLLAPSED_ROWS : Infinity;
@@ -5492,8 +5226,9 @@
         </div>`;
     }
     document.getElementById('todaySection').addEventListener('click', e => {
-      const t = e.target.closest('[data-today-match],[data-today-watch],[data-today-toggle]');
+      const t = e.target.closest('[data-today-match],[data-today-watch],[data-today-toggle],[data-today-cal]');
       if (!t) return;
+      if (t.hasAttribute('data-today-cal')) { goMobileTab('calendario'); return; }
       if (t.hasAttribute('data-today-toggle')) { state.todayExpanded = !state.todayExpanded; renderTodayGames(); return; }
       const lid = t.dataset.todayLeague;
       if (t.hasAttribute('data-today-watch')) openMatchCenter(t.dataset.todayWatch, lid, 'video');
@@ -5502,12 +5237,11 @@
 
     // ===================== MASTER RENDER & EVENTS =====================
     function renderAll() {
-      renderTicker();
       renderTodayGames();
       renderHeaderAndLeagueCards();
       const mobHome = isMobile() && state.mobileHome && !state.detailView;
-      document.getElementById('compHeaderSection').classList.toggle('hidden', !!state.detailView || (isMobile() && !mobHome));
-      ['calendario', 'clasificacion', 'copa', 'equipos', 'comparar', 'match', 'team'].forEach(v => document.getElementById('view-' + v).classList.add('hidden'));
+      document.getElementById('compHeaderSection').classList.toggle('hidden', !!state.detailView || (isMobile() && (!mobHome || COUNTRIES[state.country].leagues.length > 1)));
+      ['calendario', 'clasificacion', 'copa', 'equipos', 'match', 'team'].forEach(v => document.getElementById('view-' + v).classList.add('hidden'));
 
       if (state.detailView === 'match') { document.getElementById('view-match').classList.remove('hidden'); renderMatchCenter(); }
       else if (state.detailView === 'team') { document.getElementById('view-team').classList.remove('hidden'); renderTeamProfile(); }
@@ -5518,7 +5252,6 @@
         if (state.mainTab === 'clasificacion') renderClasificacion();
         if (state.mainTab === 'equipos') renderEquipos();
         if (state.mainTab === 'copa') renderCopa();
-        if (state.mainTab === 'comparar') renderCompare();
       }
       renderMobileChrome();
       syncHistory();
@@ -5527,7 +5260,7 @@
     // ===================== HISTORY / BACK BUTTON (כפתור "חזרה" + קישורים ישירים) =====================
     // כל מסך (לשונית, מרכז משחק, עמוד קבוצה) מקבל כתובת (#/IL/15751/match/...) ורשומה בהיסטוריה,
     // כך ש"חזרה" בטלפון או בדפדפן חוזרת למסך הקודם במקום לצאת מהאתר, וגם חלונות מלמטה וחיפוש נסגרים ב"חזרה".
-    const NAV_TABS = ['calendario', 'clasificacion', 'equipos', 'comparar', 'copa'];
+    const NAV_TABS = ['calendario', 'clasificacion', 'equipos', 'copa'];
     const nav = { inited: false, started: false, restoring: false, overlayEntry: false, pendingBack: false, afterPop: [], key: '', idx: 0, lastY: 0 };
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     window.addEventListener('scroll', () => { nav.lastY = window.scrollY; }, { passive: true });
@@ -5569,7 +5302,7 @@
       const country = LEAGUES[n.l].country || n.c;
       if (!COUNTRIES[country]) return false;
       if (n.l !== state.leagueId) {
-        state.selectedRound = 'ALL'; state.filterTeam = ''; state.filterVenue = ''; state.compareA = ''; state.compareB = '';
+        state.selectedRound = 'ALL'; state.filterTeam = ''; state.filterVenue = '';
       }
       state.country = country;
       state.leagueId = n.l;
@@ -5689,7 +5422,6 @@
       search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
       chevron: '<path d="m6 9 6 6 6-6"/>',
       trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
-      compare: '<path d="M7 7h13M7 7l3-3M7 7l3 3M17 17H4M17 17l-3-3M17 17l-3 3"/>',
       link: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
       check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
       install: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
@@ -5711,8 +5443,6 @@
       state.selectedRound = 'ALL';
       state.filterTeam = '';
       state.filterVenue = '';
-      state.compareA = '';
-      state.compareB = '';
       if (isMobile() && state.mobileHome) { state.mobileHome = false; state.mainTab = 'calendario'; }
       renderAll();
       if (isMobile()) window.scrollTo({ top: 0 });
@@ -5828,7 +5558,6 @@
       const c = COUNTRIES[state.country];
       const items = [];
       if (c.hasCup) items.push({ id: 'copa', icon: 'trophy', label: 'גביע המדינה' });
-      items.push({ id: 'comparar', icon: 'compare', label: 'השוואת קבוצות' });
       items.push({ id: 'search', icon: 'search', label: 'חיפוש קבוצה' });
       if (canOfferInstall()) items.push({ id: 'install', icon: 'install', label: 'התקנה על מסך הבית' });
       const rowCls = 'w-full flex items-center gap-3.5 px-3 rounded-2xl text-right min-h-[56px] text-[15px] font-extrabold text-slate-900 active:bg-slate-100';
@@ -5956,19 +5685,9 @@
       else closeSheet();
     });
 
-    // ---- פס התוצאות: בטלפון הוא חלק ממסך הבית, בשולחן עבודה בכותרת ----
-    const tickerBand = document.getElementById('tickerBand');
-    const tickerHome = { parent: tickerBand.parentNode, next: tickerBand.nextSibling };
-    function placeTicker() {
-      const slot = document.getElementById('mobileTickerSlot');
-      if (isMobile()) { if (tickerBand.parentNode !== slot) slot.appendChild(tickerBand); }
-      else if (tickerBand.parentNode !== tickerHome.parent) tickerHome.parent.insertBefore(tickerBand, tickerHome.next);
-    }
-
     // ---- עדכון מצב הממשק הנייד בכל רינדור ----
     function renderMobileChrome() {
       const mob = isMobile();
-      const home = mob && state.mobileHome && !state.detailView;
 
       const act = mobileActiveNav();
       document.querySelectorAll('#mobileNavInner .mnav-btn').forEach(b => {
@@ -5982,10 +5701,8 @@
       document.getElementById('mobileCountryBtn').innerHTML = `${flagSvg(c.code)}<span>${esc(c.name)}</span>${mIcon('chevron', 'w-4 h-4 opacity-80')}`;
       document.getElementById('mobileSearchBtn').innerHTML = mIcon('search', 'w-5 h-5');
 
-      document.getElementById('mobileTickerSlot').classList.toggle('hidden', !home);
-
       const chips = document.getElementById('mobileLeagueChips');
-      const showChips = mob && !home && !state.detailView && c.leagues.length > 1;
+      const showChips = mob && !state.detailView && c.leagues.length > 1;
       chips.classList.toggle('hidden', !showChips);
       chips.innerHTML = showChips ? `
         <div class="flex gap-2 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 pb-1">
@@ -6028,8 +5745,7 @@
         });
       }, { passive: true });
 
-      placeTicker();
-      mqMobile.addEventListener('change', () => { placeTicker(); closeSheet(); closeSearchOverlay(); renderAll(); });
+      mqMobile.addEventListener('change', () => { closeSheet(); closeSearchOverlay(); renderAll(); });
     }
     initMobileShell();
 
@@ -6098,7 +5814,6 @@
       try { localStorage.setItem('wheelchair_portal_videos_v1', JSON.stringify(state.customVideos)); } catch (e) {}
       pushCentralPortalItem('video', state.editingVideoMatchKey, normUrl || null);
       document.getElementById('videoLinkModal').classList.add('hidden');
-      renderTicker();
       renderAll();
 
     });
@@ -6112,20 +5827,9 @@
     }));
     document.getElementById('teamGridSearch').addEventListener('input', e => { state.teamSearch = e.target.value; renderEquipos(); });
     document.getElementById('showAllLeaguesTeams').addEventListener('change', e => { state.showAllLeagues = e.target.checked; renderEquipos(); });
-    document.getElementById('compareTeamA').addEventListener('change', e => { state.compareA = e.target.value; renderCompare(); });
-    document.getElementById('compareTeamB').addEventListener('change', e => { state.compareB = e.target.value; renderCompare(); });
-    document.getElementById('swapCompareBtn').addEventListener('click', () => { const tmp = state.compareA; state.compareA = state.compareB; state.compareB = tmp; renderCompare(); });
-    document.getElementById('compareThisTeamBtn').addEventListener('click', () => {
-      state.compareA = state.activeTeamName;
-      state.detailView = null;
-      state.mobileHome = false;
-      state.mainTab = 'comparar';
-      renderAll();
-    });
     document.getElementById('backFromMatchBtn').addEventListener('click', navBack);
     document.getElementById('backFromTeamBtn').addEventListener('click', navBack);
     document.querySelectorAll('.match-sub-btn').forEach(b => b.addEventListener('click', () => { state.matchSubTab = b.dataset.matchSub; renderMatchCenter(); syncHistory(); }));
-    document.querySelectorAll('.chart-mode-btn').forEach(b => b.addEventListener('click', () => { state.matchChartMode = b.dataset.chartMode; renderMatchCenter(); }));
 
     function selectCountry(code) {
       state.country = code;
@@ -6135,9 +5839,6 @@
       state.selectedRound = 'ALL';
       state.filterTeam = '';
       state.filterVenue = '';
-      state.compareA = '';
-      state.compareB = '';
-      renderTicker();
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -6157,7 +5858,6 @@
     window.addEventListener('DOMContentLoaded', () => {
       if (window.lucide) lucide.createIcons();
       navInit();
-      renderTicker();
       renderAll();
     });
   
@@ -6356,7 +6056,6 @@
           if (payload.videos) {
             state.customVideos = { ...payload.videos, ...state.customVideos };
           }
-          renderTicker();
           renderAll();
         })
         .catch(() => {})
@@ -6445,7 +6144,6 @@
           }
           syncLocalToCentralIfAdmin();
           updateAdminUiBadge();
-          renderTicker();
           renderAll();
           if (state.activeMatchId) openMatchCenter(state.activeMatchId, state.activeMatchLeagueId);
         })
@@ -6490,37 +6188,6 @@
         }
       });
 
-
-      // Desktop Ticker Controls: Arrow Buttons, Mouse Wheel & Drag-to-Scroll
-      (function initTickerControls() {
-        const ticker = document.getElementById('broadcastTicker');
-        const btnR = document.getElementById('tickerScrollRight');
-        const btnL = document.getElementById('tickerScrollLeft');
-        if (!ticker) return;
-        if (btnR) btnR.addEventListener('click', () => ticker.scrollBy({ left: 280, behavior: 'smooth' }));
-        if (btnL) btnL.addEventListener('click', () => ticker.scrollBy({ left: -280, behavior: 'smooth' }));
-        ticker.addEventListener('wheel', (e) => {
-          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-            e.preventDefault();
-            ticker.scrollLeft -= e.deltaY;
-          }
-        }, { passive: false });
-        let isDown = false, startX = 0, startScroll = 0, moved = false;
-        ticker.addEventListener('mousedown', (e) => {
-          isDown = true; moved = false;
-          startX = e.pageX; startScroll = ticker.scrollLeft;
-        });
-        window.addEventListener('mousemove', (e) => {
-          if (!isDown) return;
-          const dx = e.pageX - startX;
-          if (Math.abs(dx) > 5) moved = true;
-          ticker.scrollLeft = startScroll - dx;
-        });
-        window.addEventListener('mouseup', () => { isDown = false; });
-        ticker.addEventListener('click', (e) => {
-          if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
-        }, true);
-      })();
 
   </script>
 </body>
