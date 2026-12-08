@@ -6,6 +6,7 @@
  *    (במציאות מודל חדש נתקע 26 שניות ב-504 בכל הקריאות, ומודל סמוך ענה תוך 2 שניות.)
  *  בדיקת שמות (במקביל לסבב 2, קריאה אחת לכל קבוצה): שורות ששמן לא הותאם לסגל בביטחון נבדקות על חיתוך מוגדל של עמודת השמות,
  *    והמודל בוחר שם מהסגל או "אחר" (lib/nameCheck.ts).
+ *  - בדיקת עבירות במקביל: ספירת הקופסאות לכל שורה על חיתוך מוגדל של עמודות העבירות (lib/foulsCheck.ts).
  *  סבב 2 (אם יש זמן):
  *    - הטבלאות נקראו רק במודל קל, או לא נקראו: קוראים אותן שוב במודל חזק שכבר הוכיח שהוא עונה.
  *    - רישום שוטף לא עקבי: קריאה חוזרת עם הפניה לבעיה (איפה חסר אירוע), ועוד קריאה בטמפרטורה גבוהה.
@@ -18,6 +19,7 @@ import { buildLogPrompt, buildTablesPrompt, LOG_ROLE_LABELS, type LogFeedback, t
 import { fillUnreadableJerseys, parseRunningEvents, repairUnknownJerseys, type LogParse } from "./runningScore";
 import { checkTeamLog, type DecodedSheet, type DecodedTeam } from "./scoresheetValidation";
 import { applyNameChoices, buildNamesPrompt, parseNameChoices, planNameCheck, type NameChoice } from "./nameCheck";
+import { applyFoulCounts, buildFoulsPrompt, parseFoulCounts, planFoulsCheck, type FoulCount } from "./foulsCheck";
 
 export interface DecodeImagePart {
   role?: string;
@@ -153,10 +155,17 @@ export async function runDecodePipeline(input: {
   // טופס שנשלח בלי תפקידים (לקוח ישן): כל התמונות משמשות לשתי הקריאות
   const effLogParts = logParts.length ? logParts : parts;
   // חיתוכי השמות המוגדלים משמשים רק לבדיקת השמות, לא לקריאת הטבלאות
-  const tableParts = parts.filter(p => !(p.role && (p.role.startsWith("log") || p.role === "namesA" || p.role === "namesB")));
+  const tableParts = parts.filter(
+    p => !(p.role && (p.role.startsWith("log") || p.role === "namesA" || p.role === "namesB" || p.role === "foulsA" || p.role === "foulsB"))
+  );
   const namesParts = (side: "home" | "away"): DecodeImagePart[] => {
     const pick = (role: string) => parts.find(p => p.role === role);
     const one = pick(side === "home" ? "namesA" : "namesB") || pick(side === "home" ? "teamA" : "teamB");
+    return one ? [one] : [];
+  };
+  // חיתוך עמודות העבירות המוגדל: רק לספירת העבירות (בלי חיתוך כזה אין בדיקה, כי קריאה חוזרת של אותה טבלה לא תוסיף מידע)
+  const foulsParts = (side: "home" | "away"): DecodeImagePart[] => {
+    const one = parts.find(p => p.role === (side === "home" ? "foulsA" : "foulsB"));
     return one ? [one] : [];
   };
   const tablesContents = [{ parts: [{ text: buildTablesPrompt(ctx) }, ...toGeminiParts(tableParts.length ? tableParts : parts, p => p.label)] }];
@@ -246,6 +255,33 @@ export async function runDecodePipeline(input: {
             .then(res => {
               for (const x of res.attempts) attempts.push(`names-${key}|${x}`);
               if (res.used) nameChecks[key] = parseNameChoices(extractJson(res.used.result), plan);
+            })
+            .catch(() => {})
+        );
+      }
+    }
+  }
+
+  // בדיקת עבירות על חיתוך מוגדל של עמודות העבירות, לכל שחקן עם מספר חולצה ברור. רצה במקביל לסבב 2
+  const foulChecks: Record<"home" | "away", Map<string, FoulCount> | null> = { home: null, away: null };
+  if (st.tables && !st.tables.parsed.unreadable && left() >= 14_000) {
+    const models = [...new Set([...(input.namesModels || []), ...healthyModels()])];
+    if (models.length) {
+      for (const key of ["home", "away"] as const) {
+        const rows = planFoulsCheck(sideInfo(key).team?.players);
+        const imgs = foulsParts(key);
+        if (!rows || !imgs.length) continue;
+        const budgetMs = Math.min(left() - 1_000, 24_000);
+        const contents = [{ parts: [{ text: buildFoulsPrompt(key, rows) }, ...toGeminiParts(imgs, p => p.label)] }];
+        nameJobs.push(
+          runWithFallback({ strong: models, fallback: [] }, apiKey, contents, budgetMs, {
+            temperature: 0,
+            firstTimeoutMs: Math.min(budgetMs, FIRST_TIMEOUT_MS),
+            staggerMs: STAGGER_MS
+          })
+            .then(res => {
+              for (const x of res.attempts) attempts.push(`fouls-${key}|${x}`);
+              if (res.used) foulChecks[key] = parseFoulCounts(extractJson(res.used.result), rows);
             })
             .catch(() => {})
         );
@@ -351,6 +387,19 @@ export async function runDecodePipeline(input: {
       notes.push(
         `${label}: הצעות שלא הוחלו, כי הסיווג בטופס רחוק מהרשום בסגל והשם שנקרא לא דומה (כדאי לבדוק מול הטופס): ${applied.suggestions.map(x => `חולצה ${x.jersey}: ${x.from || "(ריק)"} ← ${x.to}`).join("; ")}`
       );
+    }
+  }
+  // עבירות שנספרו בחיתוך המוגדל (ביטחון sure/likely) מחליפות את הקריאה מהטבלה, ומדווחות
+  for (const key of ["home", "away"] as const) {
+    const counts = foulChecks[key];
+    const team = key === "home" ? parsed.homeTeam : parsed.awayTeam;
+    const rows = counts && team ? planFoulsCheck(team.players) : null;
+    if (!counts || !team || !rows) continue;
+    const applied = applyFoulCounts(team.players, rows, counts);
+    team.players = applied.players;
+    if (applied.changes.length) {
+      const label = key === "home" ? ctx.home || "קבוצת הבית" : ctx.away || "קבוצת החוץ";
+      notes.push(`${label}: עבירות שתוקנו בספירה על חיתוך מוגדל של עמודות העבירות, כדאי לוודא: ${applied.changes.map(x => `חולצה ${x.jersey}: ${x.from ?? "(ריק)"} ← ${x.to}`).join("; ")}`);
     }
   }
   for (const key of ["home", "away"] as const) {
