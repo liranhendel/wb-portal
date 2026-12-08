@@ -13,7 +13,7 @@
 
 import { orderByHealth, runWithFallback, type GeminiResult, type ModelPlan } from "./gemini";
 import { buildLogPrompt, buildTablesPrompt, LOG_ROLE_LABELS, type LogFeedback, type PromptContext } from "./scoresheetPrompts";
-import { parseRunningEvents, quarterEndsNote, type LogParse } from "./runningScore";
+import { fillUnreadableJerseys, parseRunningEvents, quarterEndsNote, type LogParse } from "./runningScore";
 import { checkTeamLog, type DecodedSheet, type DecodedTeam } from "./scoresheetValidation";
 
 export interface DecodeImagePart {
@@ -204,6 +204,9 @@ export async function runDecodePipeline(input: {
   };
 
   const pools: Record<"home" | "away", Candidate[]> = { home: [homeC], away: [awayC] };
+  // מספרי חולצה לא קריאים ("?") נמלאים מקריאות אחרות של אותה עמודה, לפי הסכום שאחרי הקליעה
+  const filled = (key: "home" | "away"): Candidate[] =>
+    pools[key].map((c, i) => ({ ...c, parse: fillUnreadableJerseys(c.parse, pools[key].filter((_, j) => j !== i).map(o => o.parse)) }));
 
   // סבב 2
   if (left() >= 12_000) {
@@ -233,7 +236,7 @@ export async function runDecodePipeline(input: {
     const unreadable = !!(st.tables && st.tables.parsed.unreadable);
     if (!unreadable && models.length) {
       for (const key of ["home", "away"] as const) {
-        const evals = pools[key].map(c => ({ c, e: evaluate(key, c) }));
+        const evals = filled(key).map(c => ({ c, e: evaluate(key, c) }));
         if (evals.some(x => x.e.valid)) continue;
         const { score } = sideInfo(key);
         const first = evals[0];
@@ -282,7 +285,7 @@ export async function runDecodePipeline(input: {
   const outcomes: Record<"home" | "away", LogOutcome> = { home: emptyOutcome("לא נקרא"), away: emptyOutcome("לא נקרא") };
   const notes: string[] = [];
   for (const key of ["home", "away"] as const) {
-    const pool = pools[key];
+    const pool = filled(key);
     const evals = pool.map(c => ({ c, e: evaluate(key, c) }));
     const valid = evals.find(x => x.e.valid);
     // כשאף ניסיון לא עקבי: ניסיון שנקרא מבנית קודם (כדי שהסיבה תהיה ספציפית), אחרת הראשון
