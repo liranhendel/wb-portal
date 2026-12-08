@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
+import {
+  assessDecodedSheet,
+  enforceTeamRosterBoundary,
+  rankGeminiModels,
+  reconcileTeamFromCompactLog,
+  type DecodedSheet,
+  type RosterHint
+} from "@/lib/scoresheetValidation";
 
 export const maxDuration = 60;
-
-interface RosterHint {
-  number?: string;
-  name: string;
-  classification?: string;
-}
 
 interface ImagePartInput {
   label?: string;
@@ -32,28 +34,6 @@ interface DecodeRequestBody {
   };
 }
 
-interface DecodedPlayer {
-  number?: string | null;
-  name: string;
-  classification?: string | null;
-  points: number;
-  fouls?: number | null;
-  fg2Made?: number | null;
-  fg3Made?: number | null;
-  ftMade?: number | null;
-  ftAttempted?: number | null;
-  starter?: boolean | null;
-  notes?: string | null;
-}
-
-function normName(s: string): string {
-  return String(s || "")
-    .replace(/["״׳']/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-}
-
 function formatRosterHint(label: string, roster?: RosterHint[]): string {
   if (!Array.isArray(roster) || !roster.length) return "";
   const items = roster
@@ -63,77 +43,6 @@ function formatRosterHint(label: string, roster?: RosterHint[]): string {
       return parts.join(" ");
     });
   return items.length ? `${label}: ${items.join(", ")}` : "";
-}
-
-/**
- * Hard server-side boundary: NEVER allow a player from the opponent's roster
- * to leak into this team's box score.
- */
-function enforceTeamRosterBoundary(
-  players: DecodedPlayer[] | undefined,
-  ownRoster?: RosterHint[],
-  otherRoster?: RosterHint[]
-): DecodedPlayer[] {
-  if (!Array.isArray(players)) return [];
-  const ownSet = new Set((ownRoster || []).map(r => normName(r.name)).filter(Boolean));
-  const otherSet = new Set((otherRoster || []).map(r => normName(r.name)).filter(Boolean));
-
-  return players.map(p => {
-    const n = normName(p.name || "");
-    // If name exists in opponent roster and NOT in own roster -> blocked!
-    if (n && otherSet.has(n) && !ownSet.has(n)) {
-      return {
-        ...p,
-        name: p.number ? `שחקן #${p.number} (בדוק שם)` : "שחקן לא מזוהה (בדוק שם)"
-      };
-    }
-    return p;
-  });
-}
-
-function reconcileTeamFromCompactLog(
-  team: { totalScore?: number | null; players?: DecodedPlayer[] } | undefined,
-  compactLog: string[] | undefined,
-  expectedScore?: number
-) {
-  if (!team || !Array.isArray(team.players) || !Array.isArray(compactLog) || !compactLog.length) return;
-  const target = typeof expectedScore === "number" ? expectedScore : team.totalScore;
-  if (typeof target !== "number" || target <= 0) return;
-
-  const tally = new Map<string, { pts: number; fg2: number; fg3: number; ft: number }>();
-  let logSum = 0;
-  for (const entry of compactLog) {
-    const [rawNum, rawPts] = String(entry || "").split(":");
-    const num = (rawNum || "").trim().replace(/^#/, "");
-    const pts = parseInt(rawPts || "0", 10);
-    if (!num || pts <= 0 || pts > 3) continue;
-    logSum += pts;
-    const cur = tally.get(num) || { pts: 0, fg2: 0, fg3: 0, ft: 0 };
-    cur.pts += pts;
-    if (pts === 1) cur.ft += 1;
-    else if (pts === 2) cur.fg2 += 1;
-    else if (pts === 3) cur.fg3 += 1;
-    tally.set(num, cur);
-  }
-
-  if (logSum === target) {
-    for (const p of team.players) {
-      const pNum = String(p.number ?? "").trim().replace(/^#/, "");
-      const rec = pNum ? tally.get(pNum) : undefined;
-      if (rec) {
-        p.points = rec.pts;
-        p.fg2Made = rec.fg2;
-        p.fg3Made = rec.fg3;
-        p.ftMade = rec.ft;
-      } else {
-        p.points = 0;
-        p.fg2Made = 0;
-        p.fg3Made = 0;
-        p.ftMade = 0;
-      }
-    }
-    team.totalScore = target;
-  }
 }
 
 export async function POST(req: NextRequest) {
@@ -156,47 +65,44 @@ export async function POST(req: NextRequest) {
     const contentParts: Record<string, unknown>[] = [];
 
     const ctx = body.matchContext || {};
+    // ההקשר נשלח למודל רק כדי לזהות את המשחק. התוצאה הרשמית לא נשלחת: היא משמשת לאימות בדיעבד בשרת,
+    // וכשהמודל ידע אותה הוא נטה להמציא רישום שמסתכם בדיוק בה.
     const contextHint = [
       ctx.leagueName ? `League: ${ctx.leagueName}` : "",
-      ctx.home && ctx.away ? `Expected Match: קבוצה א' (Home) = ${ctx.home} | קבוצה ב' (Away) = ${ctx.away}` : "",
-      ctx.date ? `Date: ${ctx.date}` : "",
-      typeof ctx.homeScore === "number" && typeof ctx.awayScore === "number"
-        ? `Expected Final Score: Home ${ctx.homeScore} - Away ${ctx.awayScore}`
-        : ""
+      ctx.home && ctx.away ? `The sheet should be for: ${ctx.home} (Home, "קבוצה א'") vs ${ctx.away} (Away, "קבוצה ב'")` : "",
+      ctx.date ? `Date: ${ctx.date}` : ""
     ]
       .filter(Boolean)
       .join(" | ");
 
-    const homeRosterHint = formatRosterHint(`OFFICIAL HOME ROSTER ONLY (${ctx.home || "Home"} - Top-Left Table "קבוצה א'")`, ctx.homeRoster);
-    const awayRosterHint = formatRosterHint(`OFFICIAL AWAY ROSTER ONLY (${ctx.away || "Away"} - Bottom-Left Table "קבוצה ב'")`, ctx.awayRoster);
+    const homeRosterHint = formatRosterHint(`Known spellings, home team (${ctx.home || "Home"})`, ctx.homeRoster);
+    const awayRosterHint = formatRosterHint(`Known spellings, away team (${ctx.away || "Away"})`, ctx.awayRoster);
     const rosterBlock = [homeRosterHint, awayRosterHint].filter(Boolean).join("\n");
 
-    const systemPrompt = `You are an expert wheelchair basketball (Israeli Basketball Association / FIBA / IWBF) official scoresheet OCR analyst.
-You are given the full scoresheet AND zoomed-in high-resolution crops of:
-- Crop 1: Home Team Table ("קבוצה א'")
-- Crop 2: Away Team Table ("קבוצה ב'")
-- Crop 3: Running Score ("רישום שוטף") & Quarter Scores ("תוצאות")
+    const systemPrompt = `You are a careful transcriber of Israeli wheelchair basketball (IWBF / FIBA style) official scoresheets. The images are a photo or scan of a handwritten form.
+You are given the whole sheet first, then zoomed regions of it (left side with the two team tables, and the running score with the quarter results).
 
-Do NOT guess or hallucinate numbers or names.
+YOUR JOB IS TO TRANSCRIBE WHAT IS WRITTEN, NOT TO FILL IN WHAT IS EXPECTED.
 ${contextHint ? `Context: ${contextHint}` : ""}
-${rosterBlock ? `\n${rosterBlock}\n` : ""}
-CRITICAL RULES FOR ACCURACY:
-1. STRICT TEAM SEPARATION:
-   - Use Crop 1 ("קבוצה א' מארחת") EXCLUSIVELY for ${ctx.home || "Home Team"}. Match handwritten names ONLY to OFFICIAL HOME ROSTER (never pick a name from the Away roster!). If a player written on the sheet is NOT in the Home roster (e.g. a new/guest player), transcribe their handwritten name accurately.
-   - Use Crop 2 ("קבוצה ב' אורחת") EXCLUSIVELY for ${ctx.away || "Away Team"}. Match handwritten names ONLY to OFFICIAL AWAY ROSTER (never pick a name from the Home roster!).
-   - Read each player's exact handwritten jersey number ("מס' שחקן"), classification ("ניקוד"), and count the X/slash marks in the 5 foul boxes ("עבירות").
-2. COMPACT RUNNING SCORE LOG ("רישום שוטף" in Crop 3):
-   - Trace column "א" (Home) from 1 up to ${ctx.homeScore ?? "total"} and column "ב" (Away) from 1 up to ${ctx.awayScore ?? "total"}.
-   - Output compact strings "<jerseyNum>:<pts>" (pts is 1, 2, or 3) in "homeLog" and "awayLog" in chronological order (e.g. ["0:2", "22:2", "24:3"]).
-   - "/" slash = 2 pts, single dot/mark = 1 pt, circled number = 3 pts.
-3. QUARTER SCORES ("תוצאות"): Column "א" = Home, Column "ב" = Away. Verify Q1+Q2+Q3+Q4 == totalScore.
+${rosterBlock ? `\nSPELLING DICTIONARY (not an answer key):\n${rosterBlock}\n` : ""}
+RULES:
+1. Only report players who are actually written on the sheet. The dictionary above is only for correcting the spelling of a name you can already read. Never copy the dictionary, never add a dictionary player that is not on the sheet, and keep a name or number as written when it is not in the dictionary.
+2. Team tables: "קבוצה א'" is Home, "קבוצה ב'" is Away. For each player read the jersey number ("מס' שחקן"), classification ("ניקוד"), and count the marks in the 5 foul boxes ("עבירות"). A player's points are NOT their jersey number.
+3. Final score: read the final score written on the sheet for each team and return it in "finalScoreRead". Do not infer it. Use null when it is not legible.
+4. Running score ("רישום שוטף"): column "א" is Home and column "ב" is Away. Go through each column from 1 up to the last number that is actually marked, and list who scored each point as "<jerseyNum>:<pts>" in chronological order in "homeLog" and "awayLog". A slash is 2 points, a single dot or mark is 1 point, a circled number is 3 points. If you cannot read the running score reliably, return empty arrays. An empty log is better than a guessed one.
+5. Quarter scores ("תוצאות"): column "א" is Home, column "ב" is Away. Return null when not legible.
+6. If the image is not a scoresheet, is cut off, blurred or unreadable, return {"unreadable": true, "unreadableReason": "short reason in Hebrew"} and nothing else.
+7. Never invent a value. Use null for anything you cannot read, and mention it in "confidenceNote".
 
 Return strictly valid JSON:
 {
+  "unreadable": false,
+  "unreadableReason": null,
+  "finalScoreRead": { "home": number or null, "away": number or null },
   "homeLog": ["0:2", "22:2"],
   "awayLog": ["22:2", "76:2"],
   "homeTeam": {
-    "name": "string",
+    "name": "string as written",
     "coach": "string or null",
     "totalScore": number or null,
     "players": [
@@ -204,7 +110,7 @@ Return strictly valid JSON:
         "number": "string or null",
         "name": "string",
         "classification": "string or null",
-        "points": number,
+        "points": number or null,
         "fouls": number or null,
         "fg2Made": number or null,
         "fg3Made": number or null,
@@ -212,22 +118,14 @@ Return strictly valid JSON:
       }
     ]
   },
-  "awayTeam": {
-    "name": "string",
-    "coach": "string or null",
-    "totalScore": number or null,
-    "players": [ ...same structure... ]
-  },
-  "quarterScores": {
-    "home": [Q1, Q2, Q3, Q4] or null,
-    "away": [Q1, Q2, Q3, Q4] or null
-  },
+  "awayTeam": { ...same structure... },
+  "quarterScores": { "home": [Q1, Q2, Q3, Q4] or null, "away": [Q1, Q2, Q3, Q4] or null },
   "referees": ["string"],
   "venue": "string or null",
   "date": "string or null",
   "mvp": "string or null",
-  "summaryHe": "2-3 sentences in natural Hebrew summarizing key performers and quarter momentum",
-  "confidenceNote": "string in Hebrew noting any uncertain handwriting (or null if clear)"
+  "summaryHe": "2-3 sentences in natural Hebrew about key performers and quarter momentum, based only on what was read",
+  "confidenceNote": "string in Hebrew noting anything uncertain (or null if clear)"
 }`;
 
     contentParts.push({ text: systemPrompt });
@@ -259,32 +157,19 @@ Return strictly valid JSON:
       });
     }
 
-    // Discover active generateContent models on this key, prioritizing strongest Flash/Pro models
-    let candidateModels = [
-      "gemini-3.8-flash",
-      "gemini-3-flash-preview",
-      "gemini-2.5-flash",
-      "gemini-3.5-flash-lite"
-    ];
+    // המודלים הזמינים במפתח הזה. מודלים קלים (lite) מדורגים אחרונים: בכתב יד הם נוטים להמציא.
+    let candidateModels = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash"];
     try {
       const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
       if (listRes.ok) {
         const listJson = await listRes.json();
-        const avail = (listJson?.models || [])
+        const avail: string[] = (listJson?.models || [])
           .filter((m: { name?: string; supportedGenerationMethods?: string[] }) =>
             m?.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent")
           )
-          .map((m: { name: string }) => m.name.replace(/^models\//, ""))
-          .filter((n: string) => /gemini-(3|2\.5)/i.test(n) && !/embedding|tts|image|audio|live|thinking/i.test(n));
-        if (avail.length) {
-          // Put preferred order first, then any other discovered gemini-3 / 2.5 models
-          const preferred = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-3.0-flash", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.5-flash-lite"];
-          const ordered = [
-            ...preferred.filter(p => avail.includes(p)),
-            ...avail.filter((a: string) => !preferred.includes(a))
-          ];
-          if (ordered.length) candidateModels = ordered.slice(0, 5);
-        }
+          .map((m: { name: string }) => m.name.replace(/^models\//, ""));
+        const ranked = rankGeminiModels(avail);
+        if (ranked.length) candidateModels = ranked.slice(0, 5);
       }
     } catch {}
 
@@ -297,14 +182,20 @@ Return strictly valid JSON:
     const payloadBody = JSON.stringify({
       contents: [{ parts: contentParts }],
       generationConfig: {
-        temperature: 0.1,
+        temperature: 0,
         responseMimeType: "application/json"
       }
     });
 
-    for (const model of candidateModels) {
+    // קריאת כתב יד בתמונה לוקחת זמן. המודל הראשון (החזק ביותר) מקבל עד 40 שניות, וגיבויים מקבלים את מה שנשאר
+    // בתוך מגבלת הפונקציה (maxDuration). קודם היו 16 שניות לכל ניסיון, וזה גרם לנפילה שקטה למודל קל.
+    const BUDGET_MS = 54_000;
+    const startedAt = Date.now();
+    for (const [i, model] of candidateModels.entries()) {
+      const remaining = BUDGET_MS - (Date.now() - startedAt);
+      if (remaining < 8_000) break;
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 16000);
+      const timer = setTimeout(() => controller.abort(), Math.min(remaining, i === 0 ? 40_000 : 28_000));
       try {
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const res = await fetch(geminiUrl, {
@@ -340,15 +231,22 @@ Return strictly valid JSON:
     }
 
     const geminiJson = await geminiRes.json();
-    const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const rawText = geminiJson?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p?.text || "").join("") || "";
     if (!rawText) {
       return NextResponse.json({ error: "המודל לא החזיר פלט שניתן לפענח." }, { status: 502 });
     }
 
-    const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-    const parsed = JSON.parse(cleaned);
+    let parsed: DecodedSheet;
+    try {
+      const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+      const start = cleaned.indexOf("{");
+      const end = cleaned.lastIndexOf("}");
+      parsed = JSON.parse(start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned) as DecodedSheet;
+    } catch {
+      return NextResponse.json({ error: "המודל החזיר פלט לא תקין. נסה שוב, או צלם את הטופס חד יותר." }, { status: 502 });
+    }
 
-    // 1. Hard team boundary: block any player name that leaked from the opponent's roster
+    // 1. גבול קשיח: שם של שחקן מהסגל של היריבה לא נכנס לקבוצה הזאת
     if (parsed.homeTeam) {
       parsed.homeTeam.players = enforceTeamRosterBoundary(parsed.homeTeam.players, ctx.homeRoster, ctx.awayRoster);
     }
@@ -356,21 +254,32 @@ Return strictly valid JSON:
       parsed.awayTeam.players = enforceTeamRosterBoundary(parsed.awayTeam.players, ctx.awayRoster, ctx.homeRoster);
     }
 
-    // 2. Reconcile points mathematically from compact log if it sums cleanly to target
-    reconcileTeamFromCompactLog(parsed.homeTeam, parsed.homeLog, ctx.homeScore);
-    reconcileTeamFromCompactLog(parsed.awayTeam, parsed.awayLog, ctx.awayScore);
+    // 2. נקודות לשחקנים מהרישום השוטף, רק כשהרישום עקבי עם התוצאה שנקראה מהטופס עצמו
+    const readHome = parsed.finalScoreRead?.home ?? parsed.homeTeam?.totalScore;
+    const readAway = parsed.finalScoreRead?.away ?? parsed.awayTeam?.totalScore;
+    reconcileTeamFromCompactLog(parsed.homeTeam, parsed.homeLog, readHome);
+    reconcileTeamFromCompactLog(parsed.awayTeam, parsed.awayLog, readAway);
     delete parsed.homeLog;
     delete parsed.awayLog;
+    for (const t of [parsed.homeTeam, parsed.awayTeam]) {
+      for (const p of t?.players || []) p.points = Number(p.points) || 0;
+    }
 
-    // 3. Validation gate metadata
-    const hSum = (parsed.homeTeam?.players || []).reduce((s: number, p: DecodedPlayer) => s + (Number(p.points) || 0), 0);
-    const aSum = (parsed.awayTeam?.players || []).reduce((s: number, p: DecodedPlayer) => s + (Number(p.points) || 0), 0);
+    // 3. שער איכות בלתי תלוי: מה שנקרא מהטופס מול התוצאה הרשמית, חתימות של המצאה, סכומים
+    const review = assessDecodedSheet(parsed, ctx, modelUsed);
     const hExp = typeof ctx.homeScore === "number" ? ctx.homeScore : parsed.homeTeam?.totalScore;
     const aExp = typeof ctx.awayScore === "number" ? ctx.awayScore : parsed.awayTeam?.totalScore;
-    parsed.mathVerified = (typeof hExp === "number" ? hSum === hExp : true) && (typeof aExp === "number" ? aSum === aExp : true);
+    const sum = (t?: { players?: { points: number }[] }) => (t?.players || []).reduce((acc, p) => acc + (Number(p.points) || 0), 0);
+    parsed.mathVerified =
+      review.level !== "reject" &&
+      (typeof hExp === "number" ? sum(parsed.homeTeam) === hExp : true) &&
+      (typeof aExp === "number" ? sum(parsed.awayTeam) === aExp : true);
     parsed.modelUsed = modelUsed;
+    if (review.reasons.length) {
+      parsed.confidenceNote = [parsed.confidenceNote, ...review.reasons].filter(Boolean).join(" · ");
+    }
 
-    return NextResponse.json({ ok: true, data: parsed });
+    return NextResponse.json({ ok: true, data: parsed, review, attempts: attemptsLog });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "שגיאה לא צפויה בפענוח הטופס";
     return NextResponse.json({ error: msg }, { status: 500 });
