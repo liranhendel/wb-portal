@@ -1,5 +1,7 @@
 /** קריאות ל-Gemini API לפענוח טפסים (מופרד מהנתיב כדי שאפשר יהיה לבדוק אותו). */
 
+import { runAttempts, type Attempt, type AttemptResult } from "./decodeRunner";
+
 export type GeminiResult =
   | { ok: true; json: { candidates?: { content?: { parts?: { text?: string }[] } }[] }; ms: number }
   | { ok: false; status: number; text: string; ms: number };
@@ -60,46 +62,26 @@ export interface ModelPlan {
   fallback: string[];
 }
 
-/**
- * מריץ את תוכנית המודלים בתוך תקציב זמן:
- *  - מודל lite אחד רץ מיד במקביל, כגיבוי.
- *  - מודלים חזקים רצים בזה אחר זה: הראשון עד 42 שניות, הבאים עד 26 שניות ובתוך מה שנשאר מהתקציב.
- *  - ברגע שמודל חזק מצליח, הגיבוי מבוטל. אם כולם נכשלים, מחכים לגיבוי.
- */
-export async function runWithFallback(
-  plan: ModelPlan,
-  apiKey: string,
-  contents: unknown,
-  budgetMs = 54_000
-): Promise<{ used: { model: string; result: GeminiResult & { ok: true } } | null; lastFail: GeminiResult | null; attempts: string[] }> {
-  const attempts: string[] = [];
-  const note = (model: string, r: GeminiResult) => attempts.push(`${model}:${r.ok ? "ok" : r.status}:${Math.round(r.ms / 1000)}s`);
-  const startedAt = Date.now();
-  const hedgeModel = plan.fallback[0];
-  const hedgeCtl = new AbortController();
-  const hedgeP = hedgeModel ? callGemini(hedgeModel, apiKey, contents, Math.min(32_000, budgetMs), hedgeCtl.signal) : null;
+const geminiText = (r: GeminiResult & { ok: true }) =>
+  r.json?.candidates?.[0]?.content?.parts?.map(p => p?.text || "").join("") || "";
 
-  let used: { model: string; result: GeminiResult & { ok: true } } | null = null;
-  let lastFail: GeminiResult | null = null;
-  for (const [i, model] of plan.strong.entries()) {
-    const remaining = budgetMs - (Date.now() - startedAt);
-    if (remaining < 8_000) break;
-    const r = await callGemini(model, apiKey, contents, Math.min(remaining, i === 0 ? 42_000 : 26_000));
-    note(model, r);
-    if (r.ok) {
-      used = { model, result: r };
-      break;
+/** ניסיון פענוח במודל Gemini אחד, בצורה שמתאימה ל-runAttempts. */
+export function geminiAttempt(model: string, apiKey: string, contents: unknown): Attempt {
+  return {
+    provider: "gemini",
+    model,
+    run: async (timeoutMs, signal): Promise<AttemptResult> => {
+      const r = await callGemini(model, apiKey, contents, timeoutMs, signal);
+      return r.ok ? { ok: true, text: geminiText(r), ms: r.ms } : r;
     }
-    lastFail = r;
-    if (![400, 404, 429, 500, 503, 504].includes(r.status)) break;
-  }
-  if (used) {
-    hedgeCtl.abort();
-  } else if (hedgeP && hedgeModel) {
-    const r = await hedgeP;
-    note(hedgeModel, r);
-    if (r.ok) used = { model: hedgeModel, result: r };
-    else lastFail = r;
-  }
-  return { used, lastFail, attempts };
+  };
+}
+
+/** תוכנית של מודלי Gemini: חזקים בזה אחר זה ומודל lite אחד כגיבוי במקביל. */
+export function runWithFallback(plan: ModelPlan, apiKey: string, contents: unknown, budgetMs = 54_000) {
+  return runAttempts(
+    plan.strong.map(m => geminiAttempt(m, apiKey, contents)),
+    plan.fallback[0] ? geminiAttempt(plan.fallback[0], apiKey, contents) : null,
+    budgetMs
+  );
 }
