@@ -26,6 +26,8 @@ export interface LogParse {
   quarterEnds: number[];
   /** כמה אירועים נקראו (לפני בדיקה). */
   eventCount: number;
+  /** מספרי חולצה שתוקנו אחרי הקריאה (ראו repairUnknownJerseys). */
+  repairs?: JerseyRepair[];
 }
 
 interface RawEvent {
@@ -125,6 +127,55 @@ export function fillUnreadableJerseys(parse: LogParse, others: LogParse[]): LogP
     return `${e.num}:${diff}`;
   });
   return { ...parse, events, compact };
+}
+
+/** ספרות שבכתב יד קל לקרוא אחת במקום השנייה (1 מחובר נראה כמו 4 או 7, 3 כמו 8, 5 כמו 6, ועוד). */
+const LOOKALIKE_DIGITS: [string, string][] = [["1", "4"], ["1", "7"], ["4", "9"], ["3", "8"], ["5", "6"], ["6", "8"], ["0", "6"], ["0", "8"], ["3", "5"], ["2", "7"]];
+const lookalike = (a: string, b: string) => a === b || LOOKALIKE_DIGITS.some(([x, y]) => (a === x && b === y) || (a === y && b === x));
+
+export interface JerseyRepair {
+  from: string;
+  to: string;
+  /** בכמה אירועים הוחלף המספר. */
+  events: number;
+}
+
+/**
+ * מספר חולצה ברישום השוטף שלא קיים בטבלה, והוא שונה ממספר אחד בלבד בטבלה בספרה או ספרות שדומות בכתב יד
+ * (למשל 14 כשבטבלה 11 ואין עוד מספר דומה): מתוקן למספר הזה. אם יש כמה מועמדים, או אין אף אחד, לא משנים כלום.
+ * התיקון מדווח (repairs), כדי שהמשתמש יוכל לאמת אותו.
+ */
+export function repairUnknownJerseys(parse: LogParse, tableJerseys: string[]): LogParse {
+  if (!parse.ok || !parse.events || !parse.events.length) return parse;
+  const table = [...new Set(tableJerseys.map(j => String(j ?? "").trim().replace(/^#/, "")).filter(Boolean))];
+  if (!table.length) return parse;
+  const inTable = new Set(table);
+  const unknown = [...new Set(parse.events.map(e => e.num).filter(n => n !== "?" && !inTable.has(n)))];
+  if (!unknown.length) return parse;
+
+  const map = new Map<string, string>();
+  for (const u of unknown) {
+    const cands = table.filter(t => t.length === u.length && [...u].every((ch, i) => lookalike(ch, t[i])));
+    if (cands.length === 1) map.set(u, cands[0]);
+  }
+  if (!map.size) return parse;
+
+  const repairs: JerseyRepair[] = [];
+  const events = parse.events.map(e => {
+    const to = map.get(e.num);
+    if (!to) return e;
+    const r = repairs.find(x => x.from === e.num);
+    if (r) r.events++;
+    else repairs.push({ from: e.num, to, events: 1 });
+    return { num: to, total: e.total };
+  });
+  let prev = 0;
+  const compact = events.map(e => {
+    const diff = e.total - prev;
+    prev = e.total;
+    return `${e.num}:${diff}`;
+  });
+  return { ...parse, events, compact, repairs };
 }
 
 /** סכומי הרבעים המצטברים, למשל [19,15,11,13] -> [19,34,45,58]. */

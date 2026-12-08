@@ -13,7 +13,7 @@
 
 import { orderByHealth, runWithFallback, type GeminiResult, type ModelPlan } from "./gemini";
 import { buildLogPrompt, buildTablesPrompt, LOG_ROLE_LABELS, type LogFeedback, type PromptContext } from "./scoresheetPrompts";
-import { fillUnreadableJerseys, parseRunningEvents, type LogParse } from "./runningScore";
+import { fillUnreadableJerseys, parseRunningEvents, repairUnknownJerseys, type LogParse } from "./runningScore";
 import { checkTeamLog, type DecodedSheet, type DecodedTeam } from "./scoresheetValidation";
 
 export interface DecodeImagePart {
@@ -205,8 +205,14 @@ export async function runDecodePipeline(input: {
 
   const pools: Record<"home" | "away", Candidate[]> = { home: [homeC], away: [awayC] };
   // מספרי חולצה לא קריאים ("?") נמלאים מקריאות אחרות של אותה עמודה, לפי הסכום שאחרי הקליעה
-  const filled = (key: "home" | "away"): Candidate[] =>
-    pools[key].map((c, i) => ({ ...c, parse: fillUnreadableJerseys(c.parse, pools[key].filter((_, j) => j !== i).map(o => o.parse)) }));
+  // ומספר שלא בטבלה שדומה בכתב יד למספר אחד בלבד בטבלה (14 במקום 11) מתוקן אליו, ומדווח
+  const filled = (key: "home" | "away"): Candidate[] => {
+    const jerseys = (sideInfo(key).team?.players || []).map(p => String(p.number ?? ""));
+    return pools[key].map((c, i) => ({
+      ...c,
+      parse: repairUnknownJerseys(fillUnreadableJerseys(c.parse, pools[key].filter((_, j) => j !== i).map(o => o.parse)), jerseys)
+    }));
+  };
 
   // סבב 2
   if (left() >= 12_000) {
@@ -300,6 +306,12 @@ export async function runDecodePipeline(input: {
       valid: !!valid,
       quarterEnds: best.c.parse.quarterEnds
     };
+    if (valid && valid.c.parse.repairs && valid.c.parse.repairs.length) {
+      const label = key === "home" ? ctx.home || "קבוצת הבית" : ctx.away || "קבוצת החוץ";
+      for (const r of valid.c.parse.repairs) {
+        notes.push(`${label}: מספר החולצה ${r.from} ברישום השוטף (${r.events} ${r.events === 1 ? "אירוע" : "אירועים"}) לא בטבלה, ושויך ל-${r.to}, המספר הדומה היחיד בטבלה. כדאי לוודא.`);
+      }
+    }
   }
 
   return { ok: true, parsed, modelUsed, home: outcomes.home, away: outcomes.away, logNotes: notes, attempts, failStatus: 0, failText: "" };

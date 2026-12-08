@@ -74,38 +74,130 @@ export function nameMatchScore(read: string, rosterName: string): number {
     sum += best;
   }
   const token = allMatch ? (sum / rt.length) * (0.8 + 0.2 * (rt.length / bt.length)) : 0;
-  return Math.max(whole, token);
+  return Math.max(whole, token, partialTokens(rt, bt));
 }
 
-const ACCEPT = 0.72;
-const MARGIN = 0.08;
+/**
+ * התאמה חלקית: מילה אחת (שם פרטי או משפחה) זהה או כמעט זהה, והשנייה לא. מילים שדומות פחות מ-0.5 לא נספרות.
+ * "איתמר חפיף" מול "איתמר תפילין" נותן בערך 0.5: לא מספיק לבד, אבל מספיק יחד עם סיווג זהה.
+ */
+function partialTokens(rt: string[], bt: string[]): number {
+  const pairs: { i: number; j: number; s: number }[] = [];
+  rt.forEach((t, i) => bt.forEach((u, j) => pairs.push({ i, j, s: similarity(t, u) })));
+  pairs.sort((x, y) => y.s - x.s);
+  const usedR = new Set<number>();
+  const usedB = new Set<number>();
+  let sum = 0;
+  for (const pr of pairs) {
+    if (pr.s < 0.5) break;
+    if (usedR.has(pr.i) || usedB.has(pr.j)) continue;
+    usedR.add(pr.i);
+    usedB.add(pr.j);
+    sum += pr.s;
+  }
+  return sum / Math.max(rt.length, bt.length);
+}
+
+/** סיווג כמספר (2.0 / "2" / "2,5"), או null כשאין. */
+function classOf(v: unknown): number | null {
+  const n = parseFloat(String(v ?? "").replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+const sameClass = (a: number | null, b: number | null) => a !== null && b !== null && Math.abs(a - b) < 0.01;
+
+// שלב 1: דמיון שם גבוה, בלי קשר לסיווג
+const STRONG = 0.72;
+const STRONG_MARGIN = 0.08;
+// שלב 2: סיווג זהה (הסיווג נקרא מהטופס טוב יותר משמות) ודמיון שם סביר
+const CLASS_ASSISTED = 0.42;
+const CLASS_MARGIN = 0.08;
+// שלב 3: דמיון שם בינוני, בלי סיווג, אבל עם פער ברור מהשם הבא
+const MODERATE = 0.58;
+const MODERATE_MARGIN = 0.12;
+
+export interface WeakSnap {
+  from: string;
+  to: string;
+}
 
 /**
  * מחליף שם שנקרא באיות שבסגל כשההתאמה חד משמעית. כל שם בסגל מוצמד לשורה אחת לכל היותר (הדומה ביותר).
- * שחקנים ללא התאמה ברורה נשארים עם השם כפי שנקרא.
+ * שורות ללא התאמה ברורה נשארות עם השם כפי שנקרא, ואף פעם לא מוחלפות בשם אחר רק כי הוא "היחיד שנשאר".
+ * שלב 1: שם דומה מאוד. שלב 2: סיווג זהה ושם דומה סביר, מבין השחקנים שעדיין לא הותאמו. שלב 3: שם דומה בינוני עם פער ברור.
+ * התאמות של שלבים 2-3 מדווחות ב-weak, כדי שאפשר יהיה לבדוק אותן.
  */
-export function snapNamesToRoster(players: DecodedPlayer[] | undefined, roster?: RosterHint[]): DecodedPlayer[] {
-  if (!Array.isArray(players)) return [];
-  const names = [...new Set((roster || []).map(r => String(r?.name || "").trim()).filter(Boolean))];
-  if (!names.length) return players;
-
-  const picks: { idx: number; name: string; score: number }[] = [];
-  players.forEach((p, idx) => {
-    const read = String(p?.name || "").trim();
-    if (!read) return;
-    const scored = names.map(n => ({ n, s: nameMatchScore(read, n) })).sort((x, y) => y.s - x.s);
-    const best = scored[0];
-    const second = scored[1];
-    if (best && best.s >= ACCEPT && (!second || best.s - second.s >= MARGIN)) picks.push({ idx, name: best.n, score: best.s });
-  });
-
-  // שם סגל אחד לא מוצמד לשתי שורות: הדומה יותר מנצח, והשנייה נשארת כפי שנקראה
-  const winner = new Map<string, { idx: number; score: number }>();
-  for (const pk of picks) {
-    const cur = winner.get(pk.name);
-    if (!cur || pk.score > cur.score) winner.set(pk.name, { idx: pk.idx, score: pk.score });
+export function snapNamesToRosterDetailed(players: DecodedPlayer[] | undefined, roster?: RosterHint[]): { players: DecodedPlayer[]; weak: WeakSnap[] } {
+  if (!Array.isArray(players)) return { players: [], weak: [] };
+  const seen = new Set<string>();
+  const entries: { name: string; cls: number | null }[] = [];
+  for (const r of roster || []) {
+    const name = String(r?.name || "").trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    entries.push({ name, cls: classOf(r?.classification) });
   }
+  if (!entries.length) return { players, weak: [] };
+
+  const rows = players.map((p, idx) => ({ idx, read: String(p?.name || "").trim(), cls: classOf(p?.classification) })).filter(r => r.read);
+  const score = new Map<string, number>(); // `${idx}|${rosterName}`
+  for (const r of rows) for (const e of entries) score.set(`${r.idx}|${e.name}`, nameMatchScore(r.read, e.name));
+  const sc = (idx: number, name: string) => score.get(`${idx}|${name}`) || 0;
+
+  const claimed = new Set<string>(); // שמות סגל שכבר הוצמדו
   const snapped = new Map<number, string>();
-  for (const [name, w] of winner) snapped.set(w.idx, name);
-  return players.map((p, idx) => (snapped.has(idx) ? { ...p, name: snapped.get(idx)! } : p));
+  const weak: WeakSnap[] = [];
+
+  // בוחר לכל שורה את המועמד הטוב ביותר, ואם כמה שורות רוצות אותו שם סגל, הדומה ביותר מנצח
+  const runPhase = (opts: { min: number; margin: number; classOnly: boolean; isWeak: boolean }) => {
+    const picks: { idx: number; name: string; score: number }[] = [];
+    for (const r of rows) {
+      if (snapped.has(r.idx)) continue;
+      const cands = entries
+        .filter(e => !claimed.has(e.name) && (!opts.classOnly || sameClass(r.cls, e.cls)))
+        .map(e => ({ n: e.name, s: sc(r.idx, e.name) }))
+        .sort((a, b) => b.s - a.s);
+      const best = cands[0];
+      const second = cands[1];
+      if (best && best.s >= opts.min && (!second || best.s - second.s >= opts.margin)) picks.push({ idx: r.idx, name: best.n, score: best.s });
+    }
+    const winner = new Map<string, { idx: number; score: number }>();
+    for (const pk of picks) {
+      const cur = winner.get(pk.name);
+      if (!cur || pk.score > cur.score) winner.set(pk.name, { idx: pk.idx, score: pk.score });
+    }
+    for (const [name, w] of winner) {
+      snapped.set(w.idx, name);
+      claimed.add(name);
+      if (opts.isWeak) weak.push({ from: players[w.idx].name, to: name });
+    }
+  };
+
+  // שלב 1 מול כל הסגל (המרווח נמדד גם מול שמות שכבר הוצמדו, כמו קודם)
+  {
+    const picks: { idx: number; name: string; score: number }[] = [];
+    for (const r of rows) {
+      const cands = entries.map(e => ({ n: e.name, s: sc(r.idx, e.name) })).sort((a, b) => b.s - a.s);
+      const best = cands[0];
+      const second = cands[1];
+      if (best && best.s >= STRONG && (!second || best.s - second.s >= STRONG_MARGIN)) picks.push({ idx: r.idx, name: best.n, score: best.s });
+    }
+    const winner = new Map<string, { idx: number; score: number }>();
+    for (const pk of picks) {
+      const cur = winner.get(pk.name);
+      if (!cur || pk.score > cur.score) winner.set(pk.name, { idx: pk.idx, score: pk.score });
+    }
+    for (const [name, w] of winner) {
+      snapped.set(w.idx, name);
+      claimed.add(name);
+    }
+  }
+  runPhase({ min: CLASS_ASSISTED, margin: CLASS_MARGIN, classOnly: true, isWeak: true });
+  runPhase({ min: MODERATE, margin: MODERATE_MARGIN, classOnly: false, isWeak: true });
+
+  const out = players.map((p, idx) => (snapped.has(idx) && snapped.get(idx) !== String(p?.name || "").trim() ? { ...p, name: snapped.get(idx)! } : p));
+  return { players: out, weak: weak.filter(w => w.from.trim() !== w.to) };
+}
+
+export function snapNamesToRoster(players: DecodedPlayer[] | undefined, roster?: RosterHint[]): DecodedPlayer[] {
+  return snapNamesToRosterDetailed(players, roster).players;
 }
