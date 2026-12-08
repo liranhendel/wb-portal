@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { GEMINI_BASE, claudeModelsFromEnv, claudeOutcome, planProviders, summarizeAttempts } from "@/lib/gemini";
 import { runDecodePipeline, type DecodeImagePart } from "@/lib/decodePipeline";
-import { assignClosestRosterNames, snapNamesToRosterDetailed, type ClosestAssign, type OutsideRoster, type WeakSnap } from "@/lib/rosterMatch";
+import { assignClosestRosterNames, sharedPlayerNames, snapNamesToRosterDetailed, strongRosterNames, type ClosestAssign, type OutsideRoster, type WeakSnap } from "@/lib/rosterMatch";
 import {
   assessDecodedSheet,
   enforceTeamRosterBoundary,
@@ -167,18 +167,24 @@ export async function POST(req: NextRequest) {
     const weakSnaps: { label: string; list: WeakSnap[] }[] = [];
     const closest: { label: string; list: ClosestAssign[] }[] = [];
     const outsideRoster: { label: string; list: OutsideRoster[] }[] = [];
+    // שחקן יכול להיות רשום בכמה קבוצות, אבל במשחק אחד הוא משחק בצד אחד: שם שהצד השני מחזיק בביטחון לא מוצמד לשורה כאן
+    const heldHome = strongRosterNames(parsed.homeTeam?.players, ctx.homeRoster);
+    const heldAway = strongRosterNames(parsed.awayTeam?.players, ctx.awayRoster);
     for (const side of [
-      { team: parsed.homeTeam, roster: ctx.homeRoster, label: ctx.home || "קבוצת הבית" },
-      { team: parsed.awayTeam, roster: ctx.awayRoster, label: ctx.away || "קבוצת החוץ" }
+      { team: parsed.homeTeam, roster: ctx.homeRoster, label: ctx.home || "קבוצת הבית", blocked: heldAway },
+      { team: parsed.awayTeam, roster: ctx.awayRoster, label: ctx.away || "קבוצת החוץ", blocked: heldHome }
     ]) {
       if (!side.team) continue;
-      const r = snapNamesToRosterDetailed(side.team.players, side.roster);
-      const c = assignClosestRosterNames(r.players, side.roster);
+      const r = snapNamesToRosterDetailed(side.team.players, side.roster, side.blocked);
+      const c = assignClosestRosterNames(r.players, side.roster, side.blocked);
       side.team.players = stripNameLock(c.players);
       if (r.weak.length) weakSnaps.push({ label: side.label, list: r.weak });
       if (c.assigned.length) closest.push({ label: side.label, list: c.assigned });
       if (c.outside.length && (side.roster || []).length) outsideRoster.push({ label: side.label, list: c.outside });
     }
+
+    // אותו שם בשתי הטבלאות: מותר (שחקן רשום בכמה קבוצות), אבל במשחק אחד הוא משחק בצד אחד, ולכן מדווח לבדיקה
+    const sharedNames = sharedPlayerNames(parsed.homeTeam?.players, parsed.awayTeam?.players);
 
     // 1. גבול קשיח: שם של שחקן מהסגל של היריבה לא נכנס לקבוצה הזאת
     if (parsed.homeTeam) {
@@ -222,6 +228,9 @@ export async function POST(req: NextRequest) {
       ...result.logNotes,
       ...weakSnaps.map(w => `${w.label}: שמות שהותאמו לסגל לפי דמיון וסיווג, כדאי לוודא: ${w.list.map(x => `${x.from} ← ${x.to}`).join("; ")}`),
       ...closest.map(w => `${w.label}: שמות שהוחלפו לשם הקרוב ביותר בסגל (דמיון אותיות וסיווג), כדאי לוודא: ${w.list.map(x => `חולצה ${x.jersey}: ${x.from} ← ${x.to}`).join("; ")}`),
+      ...(sharedNames.length
+        ? [`אותו שחקן מופיע בשתי הקבוצות (שחקן יכול להיות רשום בכמה קבוצות, אבל במשחק אחד הוא משחק בצד אחד): ${sharedNames.map(x => `${x.name} (חולצה ${x.homeJersey || "?"} אצל ${ctx.home || "הבית"}, חולצה ${x.awayJersey || "?"} אצל ${ctx.away || "החוץ"})`).join("; ")}. כדאי לבדוק מול הטופס`]
+        : []),
       ...outsideRoster.map(
         w => `${w.label}: שחקנים שאינם בסגל, מחליפים או שם שלא נקרא בבירור. השם נשאר כפי שנקרא ולא הוחלף בשם אחר מהסגל (כדאי לבדוק מול הטופס): ${w.list.map(x => `חולצה ${x.jersey}: ${x.name}${x.nearest ? ` (הקרוב בסגל: ${x.nearest})` : ""}`).join("; ")}`
       )

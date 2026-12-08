@@ -55,7 +55,7 @@ const num = (v: unknown): number | null => {
  * אילו שורות לבדוק ומול אילו שמות: שורות שהתאמתן לסגל לא בטוחה (גבולית או בכלל לא), מול שמות הסגל שלא הוצמדו בביטחון לשורה אחרת.
  * null כשאין מה לבדוק (הכול הותאם, אין סגל, או אין מספרי חולצה ברורים).
  */
-export function planNameCheck(players: DecodedPlayer[] | undefined, roster?: RosterHint[]): NameCheckPlan | null {
+export function planNameCheck(players: DecodedPlayer[] | undefined, roster?: RosterHint[], blocked?: Iterable<string>): NameCheckPlan | null {
   if (!Array.isArray(players) || !players.length || !Array.isArray(roster) || !roster.length) return null;
   const { status, snapped } = rowMatchStatuses(players, roster);
   const strongNames = new Set<string>();
@@ -63,11 +63,13 @@ export function planNameCheck(players: DecodedPlayer[] | undefined, roster?: Ros
     if (s === "strong") strongNames.add(snapped[i]);
   });
 
+  // שמות שהצד השני של המשחק מחזיק בביטחון לא מוצעים: שחקן רשום בכמה קבוצות, אבל במשחק אחד הוא משחק בצד אחד
+  const blockedNames = new Set(Array.from(blocked || [], x => String(x).trim()));
   const seenNames = new Set<string>();
   const candidates: NameCandidate[] = [];
   for (const r of roster) {
     const name = String(r?.name || "").trim();
-    if (!name || seenNames.has(name) || strongNames.has(name)) continue;
+    if (!name || seenNames.has(name) || strongNames.has(name) || blockedNames.has(name)) continue;
     seenNames.add(name);
     candidates.push({ name, classification: r?.classification ? String(r.classification) : undefined });
   }
