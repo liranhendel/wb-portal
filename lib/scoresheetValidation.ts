@@ -216,7 +216,11 @@ export function countNumberAsPoints(team?: DecodedTeam): { matches: number; scor
   return { matches, scorers: scorers.length };
 }
 
-export function assessDecodedSheet(parsed: DecodedSheet, ctx: MatchContext, modelUsed?: string): ReviewResult {
+/**
+ * unassignedPoints: נקודות ברישום השוטף שאין להן מספר חולצה קריא (מדווחות בנפרד). כשהסכום של השחקנים ועוד הנקודות האלה
+ * שווה לתוצאה, אין טעם באזהרה שהסכום שונה מהתוצאה.
+ */
+export function assessDecodedSheet(parsed: DecodedSheet, ctx: MatchContext, modelUsed?: string, unassignedPoints?: { home?: number; away?: number }): ReviewResult {
   const reject: string[] = [];
   const review: string[] = [];
 
@@ -273,7 +277,8 @@ export function assessDecodedSheet(parsed: DecodedSheet, ctx: MatchContext, mode
     // 4. סכום נקודות השחקנים
     const total = sumPoints(team);
     const target = isNum(s.read) ? s.read : s.official;
-    if (isNum(target) && total !== target) {
+    const explained = (s.key === "homeTeam" ? unassignedPoints?.home : unassignedPoints?.away) || 0;
+    if (isNum(target) && total + explained !== target) {
       review.push(`סכום נקודות השחקנים אצל ${s.label} (${total}) שונה מהתוצאה (${target}).`);
     }
 

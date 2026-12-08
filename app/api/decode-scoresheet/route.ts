@@ -173,7 +173,7 @@ export async function POST(req: NextRequest) {
     const logAway = reconcileTeamFromLog(parsed.awayTeam, result.away.compact, readAway);
 
     // 3. שער איכות בלתי תלוי: מה שנקרא מהטופס מול התוצאה הרשמית, חתימות של המצאה, סכומים
-    const review = assessDecodedSheet(parsed, ctx, modelUsed);
+    const review = assessDecodedSheet(parsed, ctx, modelUsed, { home: logHome.unassignedPoints, away: logAway.unassignedPoints });
     const hExp = typeof ctx.homeScore === "number" ? ctx.homeScore : parsed.homeTeam?.totalScore;
     const aExp = typeof ctx.awayScore === "number" ? ctx.awayScore : parsed.awayTeam?.totalScore;
     const sum = (t?: { players?: { points: number }[] }) => (t?.players || []).reduce((acc, p) => acc + (Number(p.points) || 0), 0);
