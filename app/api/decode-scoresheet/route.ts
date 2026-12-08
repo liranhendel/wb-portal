@@ -5,7 +5,7 @@ import {
   assessDecodedSheet,
   enforceTeamRosterBoundary,
   planGeminiModels,
-  reconcileTeamFromCompactLog,
+  reconcileTeamFromLog,
   type DecodedSheet,
   type RosterHint
 } from "@/lib/scoresheetValidation";
@@ -220,8 +220,8 @@ Return strictly valid JSON:
     // 2. נקודות לשחקנים מהרישום השוטף, רק כשהרישום עקבי עם התוצאה שנקראה מהטופס עצמו
     const readHome = parsed.finalScoreRead?.home ?? parsed.homeTeam?.totalScore;
     const readAway = parsed.finalScoreRead?.away ?? parsed.awayTeam?.totalScore;
-    reconcileTeamFromCompactLog(parsed.homeTeam, parsed.homeLog, readHome);
-    reconcileTeamFromCompactLog(parsed.awayTeam, parsed.awayLog, readAway);
+    const logHome = reconcileTeamFromLog(parsed.homeTeam, parsed.homeLog, readHome);
+    const logAway = reconcileTeamFromLog(parsed.awayTeam, parsed.awayLog, readAway);
     delete parsed.homeLog;
     delete parsed.awayLog;
     for (const t of [parsed.homeTeam, parsed.awayTeam]) {
@@ -238,8 +238,17 @@ Return strictly valid JSON:
       (typeof hExp === "number" ? sum(parsed.homeTeam) === hExp : true) &&
       (typeof aExp === "number" ? sum(parsed.awayTeam) === aExp : true);
     parsed.modelUsed = modelUsed;
-    if (review.reasons.length) {
-      parsed.confidenceNote = [parsed.confidenceNote, ...review.reasons].filter(Boolean).join(" · ");
+    // למה הנקודות לא חושבו מהרישום השוטף: מופיע בהערה, כדי שלא יישאר "אפס" בלי הסבר
+    const logNotes = [
+      !logHome.applied && logHome.reason ? `${ctx.home || "קבוצת הבית"}: ${logHome.reason}` : "",
+      !logAway.applied && logAway.reason ? `${ctx.away || "קבוצת החוץ"}: ${logAway.reason}` : ""
+    ].filter(Boolean);
+    // ניסיונות הפענוח נשמרים עם הטופס: אם נכשל מודל חזק ונענה מודל קל, רואים למה (סטטוס ושניות)
+    parsed.decodeAttempts = attemptsLog;
+    const noteParts = [parsed.confidenceNote, ...review.reasons, ...logNotes];
+    if (/lite|nano|8b/i.test(modelUsed) && attemptsLog.length) noteParts.push(`ניסיונות פענוח: ${attemptsLog.join(", ")}`);
+    if (noteParts.some(Boolean) && (review.reasons.length || logNotes.length || /lite|nano|8b/i.test(modelUsed))) {
+      parsed.confidenceNote = noteParts.filter(Boolean).join(" · ");
     }
 
     return NextResponse.json({ ok: true, data: parsed, review, attempts: attemptsLog });
