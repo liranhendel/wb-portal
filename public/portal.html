@@ -4691,14 +4691,15 @@
         const aSum = (saved.awayTeam?.players || []).reduce((s, x) => s + (Number(x.points) || 0), 0);
         const hOk = hSum === g.homeScore;
         const aOk = aSum === g.awayScore;
+        // הערות הפענוח, אזהרת הנקודות והמודל שפענח מיועדים למנהל בלבד. גולש רגיל רואה רק את אימות הנקודות התקין
         const validationBanner = (hOk && aOk)
           ? `<div class="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">✓ אימות מתמטי מלא: סכום נקודות השחקנים תואם לתוצאת המשחק (${esc(g.homeScore)}–${esc(g.awayScore)})</div>`
-          : `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ נדרש תיקון נקודות: ${esc(!hOk ? `${g.home} (${hSum}/${g.homeScore}) ` : '')}${esc(!aOk ? `${g.away} (${aSum}/${g.awayScore})` : '')} · לחץ ✏️ בכל שורה לתיקון מהיר</div>`;
+          : !state.isAdmin ? '' : `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ נדרש תיקון נקודות: ${esc(!hOk ? `${g.home} (${hSum}/${g.homeScore}) ` : '')}${esc(!aOk ? `${g.away} (${aSum}/${g.awayScore})` : '')} · לחץ ✏️ בכל שורה לתיקון מהיר</div>`;
         decodedHtml = `
           <div class="bg-white/95 border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">✓ פוענח ע״י AI${esc(saved.modelUsed ? ` (${saved.modelUsed})` : '')}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">✓ פוענח ע״י AI${esc(state.isAdmin && saved.modelUsed ? ` (${saved.modelUsed})` : '')}</span>
                 ${saved.mvp ? `<span class="text-xs font-black text-amber-700">⭐ מצטיין: ${esc(saved.mvp)}</span>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-2">
@@ -4716,7 +4717,7 @@
               ${state.isAdmin ? `<span class="text-[#0038b8]">💡 ניתן ללחוץ על ✏️ בכל שורה לתיקון מהיר ולשמירה בסגל הקבוצה</span>` : ''}
             </div>
             ${validationBanner}
-            ${saved.confidenceNote ? `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ הערת פענוח: ${esc(saved.confidenceNote)}</div>` : ''}
+            ${state.isAdmin && saved.confidenceNote ? `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠ הערת פענוח: ${esc(saved.confidenceNote)}</div>` : ''}
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -4982,7 +4983,9 @@
         const jsonBtn = document.getElementById('exportSheetJsonBtn');
         if (jsonBtn) {
           jsonBtn.addEventListener('click', () => {
-            const blob = new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' });
+            // ייצוא של גולש רגיל בלי הערות הפענוח וניסיונות הפענוח (שמיועדים למנהל)
+            const exported = state.isAdmin ? saved : (({ confidenceNote, decodeAttempts, ...rest }) => rest)(saved);
+            const blob = new Blob([JSON.stringify(exported, null, 2)], { type: 'application/json' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
             a.download = `scoresheet-${g.id || 'match'}.json`;
