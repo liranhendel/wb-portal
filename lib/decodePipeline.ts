@@ -140,6 +140,8 @@ export async function runDecodePipeline(input: {
   parts: DecodeImagePart[];
   ctx: PromptContext;
   budgetMs?: number;
+  /** מודלים לבדיקת השמות בלבד (נוסו קודם, לפני שאר המודלים). למשל מודל חזק יותר לכתב יד. */
+  namesModels?: string[];
 }): Promise<PipelineResult> {
   const { apiKey, plan, parts, ctx } = input;
   const budget = input.budgetMs ?? 54_000;
@@ -227,7 +229,7 @@ export async function runDecodePipeline(input: {
   const nameChecks: Record<"home" | "away", Map<string, NameChoice> | null> = { home: null, away: null };
   const nameJobs: Promise<void>[] = [];
   if (st.tables && !st.tables.parsed.unreadable && left() >= 14_000) {
-    const models = healthyModels();
+    const models = [...new Set([...(input.namesModels || []), ...healthyModels()])];
     if (models.length) {
       for (const key of ["home", "away"] as const) {
         const plan = planNameCheck(sideInfo(key).team?.players, key === "home" ? ctx.homeRoster : ctx.awayRoster);
@@ -343,6 +345,12 @@ export async function runDecodePipeline(input: {
     if (applied.picks.length) {
       const label = key === "home" ? ctx.home || "קבוצת הבית" : ctx.away || "קבוצת החוץ";
       notes.push(`${label}: שמות שנבחרו מהסגל בבדיקה על חיתוך מוגדל של כתב היד, כדאי לוודא: ${applied.picks.map(x => `${x.from || "(ריק)"} ← ${x.to}`).join("; ")}`);
+    }
+    if (applied.suggestions.length) {
+      const label = key === "home" ? ctx.home || "קבוצת הבית" : ctx.away || "קבוצת החוץ";
+      notes.push(
+        `${label}: הצעות שלא הוחלו, כי הסיווג בטופס רחוק מהרשום בסגל והשם שנקרא לא דומה (כדאי לבדוק מול הטופס): ${applied.suggestions.map(x => `חולצה ${x.jersey}: ${x.from || "(ריק)"} ← ${x.to}`).join("; ")}`
+      );
     }
   }
   for (const key of ["home", "away"] as const) {

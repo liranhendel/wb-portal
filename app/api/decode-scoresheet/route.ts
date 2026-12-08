@@ -112,9 +112,14 @@ export async function POST(req: NextRequest) {
 
     // הקשר שנשלח למודל: שמות הקבוצות והסגלים (שמות בלבד, למילון איות). התוצאה הרשמית לא נשלחת: היא משמשת לאימות בדיעבד,
     // וכשהמודל ידע אותה הוא נטה להמציא רישום שמסתכם בדיוק בה.
+    // בדיקת השמות (קריאה קטנה על כתב יד) יכולה לרוץ על מודל חזק יותר: ANTHROPIC_NAMES_MODEL, כשיש מפתח Anthropic
+    const namesModels = anthropicKey
+      ? String(process.env.ANTHROPIC_NAMES_MODEL || "").split(",").map(x => x.trim()).filter(Boolean)
+      : [];
     const result = await runDecodePipeline({
       apiKey: { gemini: geminiKey, anthropic: anthropicKey },
       plan,
+      namesModels,
       parts,
       ctx: {
         home: ctx.home,
