@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
+import { GEMINI_BASE, runWithFallback } from "@/lib/gemini";
 import {
   assessDecodedSheet,
   enforceTeamRosterBoundary,
-  rankGeminiModels,
+  planGeminiModels,
   reconcileTeamFromCompactLog,
   type DecodedSheet,
   type RosterHint
@@ -157,83 +158,45 @@ Return strictly valid JSON:
       });
     }
 
-    // המודלים הזמינים במפתח הזה. מודלים קלים (lite) מדורגים אחרונים: בכתב יד הם נוטים להמציא.
-    let candidateModels = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash"];
+    // רשימת המודלים הזמינים במפתח הזה. מודלים חזקים (pro/flash) רצים אחד אחרי השני, ומודל lite אחד רץ במקביל
+    // כגיבוי, כדי שגם כשהחזקים נכשלים או נמשכים יותר מדי עדיין תתקבל תשובה, שעוברת את שער האיכות.
+    let availableModels: string[] = [];
     try {
-      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+      const listRes = await fetch(`${GEMINI_BASE}?key=${encodeURIComponent(apiKey)}`);
       if (listRes.ok) {
         const listJson = await listRes.json();
-        const avail: string[] = (listJson?.models || [])
+        availableModels = (listJson?.models || [])
           .filter((m: { name?: string; supportedGenerationMethods?: string[] }) =>
             m?.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent")
           )
           .map((m: { name: string }) => m.name.replace(/^models\//, ""));
-        const ranked = rankGeminiModels(avail);
-        if (ranked.length) candidateModels = ranked.slice(0, 5);
       }
     } catch {}
+    const plan = availableModels.length
+      ? planGeminiModels(availableModels, process.env.GEMINI_DECODE_MODEL)
+      : planGeminiModels(
+          ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.5-flash-lite"],
+          process.env.GEMINI_DECODE_MODEL
+        );
 
-    let geminiRes: Response | null = null;
-    let modelUsed = "";
-    let lastErrTxt = "";
-    let lastStatus = 502;
-    const attemptsLog: string[] = [];
+    const contents = [{ parts: contentParts }];
+    const { used, lastFail, attempts: attemptsLog } = await runWithFallback(plan, apiKey, contents);
 
-    const payloadBody = JSON.stringify({
-      contents: [{ parts: contentParts }],
-      generationConfig: {
-        temperature: 0,
-        responseMimeType: "application/json"
-      }
-    });
-
-    // קריאת כתב יד בתמונה לוקחת זמן. המודל הראשון (החזק ביותר) מקבל עד 40 שניות, וגיבויים מקבלים את מה שנשאר
-    // בתוך מגבלת הפונקציה (maxDuration). קודם היו 16 שניות לכל ניסיון, וזה גרם לנפילה שקטה למודל קל.
-    const BUDGET_MS = 54_000;
-    const startedAt = Date.now();
-    for (const [i, model] of candidateModels.entries()) {
-      const remaining = BUDGET_MS - (Date.now() - startedAt);
-      if (remaining < 8_000) break;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), Math.min(remaining, i === 0 ? 40_000 : 28_000));
-      try {
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const res = await fetch(geminiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: payloadBody,
-          signal: controller.signal
-        });
-        clearTimeout(timer);
-        if (res.ok) {
-          geminiRes = res;
-          modelUsed = model;
-          break;
-        }
-        lastStatus = res.status;
-        lastErrTxt = await res.text();
-        attemptsLog.push(`${model}:${res.status}`);
-        if (![400, 404, 429, 500, 503].includes(res.status)) break;
-      } catch (e: unknown) {
-        clearTimeout(timer);
-        lastStatus = 504;
-        lastErrTxt = e instanceof Error ? e.message : "Timeout";
-        attemptsLog.push(`${model}:timeout`);
-      }
-    }
-
-    if (!geminiRes) {
+    if (!used) {
+      const status = lastFail && !lastFail.ok ? lastFail.status : 502;
       const friendly =
-        lastStatus === 503 || lastStatus === 429
-          ? `עומס זמני בשרתי Google AI (${attemptsLog.join(", ")}). נסה שוב בעוד דקה או השתמש בייבוא JSON.`
-          : `שגיאה מ-Gemini API (${attemptsLog.join(", ")}): ${lastErrTxt.slice(0, 180)}`;
-      return NextResponse.json({ error: friendly }, { status: 502 });
+        status === 504
+          ? `הפענוח לקח יותר מדי זמן (${attemptsLog.join(", ")}). נסה שוב, או העלה תמונה קטנה וחדה יותר.`
+          : status === 503 || status === 429
+            ? `עומס או מכסה זמנית בשרתי Google AI (${attemptsLog.join(", ")}). נסה שוב בעוד דקה או השתמש בייבוא JSON.`
+            : `שגיאה מ-Gemini API (${attemptsLog.join(", ")}): ${(lastFail && !lastFail.ok ? lastFail.text : "").slice(0, 180)}`;
+      return NextResponse.json({ error: friendly, attempts: attemptsLog }, { status: 502 });
     }
+    const modelUsed = used.model;
 
-    const geminiJson = await geminiRes.json();
-    const rawText = geminiJson?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p?.text || "").join("") || "";
+    const rawText = used.result.json?.candidates?.[0]?.content?.parts?.map(p => p?.text || "").join("") || "";
     if (!rawText) {
-      return NextResponse.json({ error: "המודל לא החזיר פלט שניתן לפענח." }, { status: 502 });
+      return NextResponse.json({ error: "המודל לא החזיר פלט שניתן לפענח.", attempts: attemptsLog }, { status: 502 });
     }
 
     let parsed: DecodedSheet;

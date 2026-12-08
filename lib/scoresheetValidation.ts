@@ -271,20 +271,26 @@ export function assessDecodedSheet(parsed: DecodedSheet, ctx: MatchContext, mode
 }
 
 /**
- * סדר המודלים לפענוח: מודלים "קלים" (lite) רק בסוף, כי בכתב יד הם נוטים להמציא.
- * בין השאר מעדיפים גרסה חדשה יותר, ובאותה גרסה pro לפני flash.
+ * בחירת מודלים לפענוח.
+ *  - strong: מודלי pro/flash רגילים (לא lite), החדש ביותר קודם ובאותה גרסה pro לפני flash. עד שלושה.
+ *  - fallback: מודל lite אחד, שרץ במקביל כגיבוי ומשמש רק אם כל המודלים החזקים נכשלו.
+ * מודלים בשמות שאין לנו דרך לדרג (למשל gemini-4-argon) לא נבחרים אוטומטית: בפועל הם החזירו 404, 429 ו-503
+ * ובזבזו את זמן הבקשה. אפשר לקבע מודל ידנית עם משתנה הסביבה GEMINI_DECODE_MODEL (שמות מופרדים בפסיק).
  */
-export function rankGeminiModels(available: string[]): string[] {
-  const usable = available.filter(n => /^gemini-(\d+(?:\.\d+)?)/i.test(n) && !/embedding|tts|image|audio|live|thinking|robotics|computer|learnlm/i.test(n));
-  const score = (n: string) => {
-    const v = parseFloat(/^gemini-(\d+(?:\.\d+)?)/i.exec(n)![1]);
-    const tier = /lite|nano|8b/i.test(n) ? 0 : /pro/i.test(n) ? 3 : /flash/i.test(n) ? 2 : 1;
-    return { v, tier };
-  };
-  const strong = usable.filter(n => score(n).tier > 0).sort((a, b) => {
-    const A = score(a), B = score(b);
-    return B.v - A.v || B.tier - A.tier || a.localeCompare(b);
-  });
-  const weak = usable.filter(n => score(n).tier === 0).sort((a, b) => score(b).v - score(a).v);
-  return [...strong, ...weak];
+export function planGeminiModels(available: string[], override?: string): { strong: string[]; fallback: string[] } {
+  const usable = available.filter(
+    n => /^gemini-(\d+(?:\.\d+)?)/i.test(n) && !/embedding|tts|image|audio|live|thinking|robotics|computer|learnlm/i.test(n)
+  );
+  const version = (n: string) => parseFloat(/^gemini-(\d+(?:\.\d+)?)/i.exec(n)![1]);
+  const isLite = (n: string) => /lite|nano|8b/i.test(n);
+  const strong = usable
+    .filter(n => !isLite(n) && /pro|flash/i.test(n))
+    .sort((a, b) => version(b) - version(a) || Number(/pro/i.test(b)) - Number(/pro/i.test(a)) || a.localeCompare(b))
+    .slice(0, 3);
+  const fallback = usable.filter(isLite).sort((a, b) => version(b) - version(a)).slice(0, 1);
+  const pinned = String(override || "")
+    .split(",")
+    .map(x => x.trim().replace(/^models\//, ""))
+    .filter(Boolean);
+  return { strong: [...pinned, ...strong.filter(n => !pinned.includes(n))].slice(0, 4), fallback };
 }
