@@ -547,6 +547,118 @@ export async function fetchLogligStandings(leagueId: string, fresh = false): Pro
   }
 }
 
+/* ---------- Loglig: תוצאות רבעים מעמוד המשחק ----------
+   בלוח המשחקים של Loglig מופיעה רק התוצאה הסופית. הרבעים נמצאים בעמוד של כל משחק (הכפתור "למשחק",
+   כתובת /LeagueTable/GameSet/{id}), בטבלה table.quarter-scores: שורה לכל רבע, העמודה הראשונה היא הקבוצה
+   הראשונה בשורת המשחק (הבית) והשנייה האורחת. בהארכה יש שורת Q5, ובמשחק בלי פירוט (טכני או שלא הוזן)
+   יש שורה אחת שמכילה רק את התוצאה הסופית. */
+export interface LogligQuarters {
+  qHome: number[];
+  qAway: number[];
+}
+
+/**
+ * מפרש את טבלת הרבעים מעמוד משחק של Loglig. מחזיר null כשאין פירוט אמיתי (פחות מ-4 רבעים)
+ * או כשסכום הרבעים לא שווה לתוצאה הסופית, כדי שלא יוצגו לגולש רבעים שגויים.
+ * שורת Q5 ריקה (0:0) במשחק בלי הארכה נזרקת.
+ */
+export function parseLogligQuarters(html: string, homeScore: number, awayScore: number): LogligQuarters | null {
+  const $ = cheerio.load(html);
+  const qHome: number[] = [];
+  const qAway: number[] = [];
+  let bad = false;
+  $("table.quarter-scores tr").each((_, tr) => {
+    const cells = $(tr).find("td").map((__, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
+    if (cells.length < 4 || !/^Q\s*\d+$/i.test(cells[0])) return;
+    if (!/^\d{1,3}$/.test(cells[1]) || !/^\d{1,3}$/.test(cells[3])) { bad = true; return; }
+    qHome.push(parseInt(cells[1], 10));
+    qAway.push(parseInt(cells[3], 10));
+  });
+  if (bad) return null;
+  while (qHome.length > 4 && qHome[qHome.length - 1] === 0 && qAway[qAway.length - 1] === 0) {
+    qHome.pop();
+    qAway.pop();
+  }
+  if (qHome.length < 4 || qHome.length > 8) return null;
+  const sum = (a: number[]) => a.reduce((s, n) => s + n, 0);
+  if (sum(qHome) !== homeScore || sum(qAway) !== awayScore) return null;
+  return { qHome, qAway };
+}
+
+const LOGLIG_ORIGIN = "https://www.loglig.com:2053";
+const QUARTER_HIT_TTL_MS = 6 * 60 * 60 * 1000; // רבעים שנמצאו: משחק שנגמר כמעט לא משתנה
+const QUARTER_MISS_TTL_MS = 15 * 60 * 1000; // משחק בלי פירוט: בודקים שוב כל רבע שעה, אולי הפירוט הוזן בינתיים
+const QUARTER_BUDGET_MS = 12000; // תקרת זמן לכל הבקשות של ליגה אחת, כדי לא לחרוג מ-maxDuration של הראוט
+const QUARTER_TIMEOUT_MS = 6000;
+const QUARTER_CONCURRENCY = 6;
+
+const quarterCache = new Map<string, { hs: number; as: number; q: LogligQuarters | null; at: number }>();
+let quarterSlots = QUARTER_CONCURRENCY;
+const quarterWaiters: Array<() => void> = [];
+
+/** מגביל כמה עמודי משחק נמשכים במקביל מול Loglig, בכל הליגות יחד. */
+async function withQuarterSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (quarterSlots <= 0) await new Promise<void>(resolve => quarterWaiters.push(resolve));
+  else quarterSlots--;
+  try {
+    return await fn();
+  } finally {
+    const next = quarterWaiters.shift();
+    if (next) next();
+    else quarterSlots++;
+  }
+}
+
+/**
+ * ממלא qHome/qAway במשחקים שנגמרו, מתוך עמוד המשחק ב-Loglig. המשחקים החדשים ביותר נמשכים קודם,
+ * ותוצאות מאוחסנות בזיכרון, כך שרענון רגיל כמעט לא פונה ל-Loglig. כל כשל משאיר את המשחק בלי רבעים
+ * (הלקוח ממשיך להציג את מה שכבר ידוע לו) והבדיקה חוזרת בסנכרון הבא.
+ */
+async function attachLogligQuarters(
+  leagueId: string,
+  results: GameResult[],
+  pages: Array<{ idx: number; href: string }>,
+  fresh: boolean
+): Promise<void> {
+  const deadline = Date.now() + QUARTER_BUDGET_MS;
+  const dateKey = (d: string) => d.split("/").reverse().join("");
+  const todo = [...pages].sort((a, b) => dateKey(results[b.idx].date).localeCompare(dateKey(results[a.idx].date)));
+  if (quarterCache.size > 2000) quarterCache.clear();
+
+  await Promise.all(todo.map(p => withQuarterSlot(async () => {
+    if (Date.now() > deadline) return;
+    const g = results[p.idx];
+    const apply = (q: LogligQuarters | null) => {
+      if (!q) return;
+      g.qHome = [...q.qHome];
+      g.qAway = [...q.qAway];
+    };
+    try {
+      const url = new URL(p.href, LOGLIG_ORIGIN);
+      if (!/(^|\.)loglig\.com$/i.test(url.hostname)) return;
+      const gameId = url.pathname.match(/\/GameSet\/(\d+)/)?.[1];
+      if (!gameId) return;
+      const key = `${leagueId}:${gameId}`;
+      const hit = quarterCache.get(key);
+      if (!fresh && hit && hit.hs === g.homeScore && hit.as === g.awayScore && Date.now() - hit.at < (hit.q ? QUARTER_HIT_TTL_MS : QUARTER_MISS_TTL_MS)) {
+        apply(hit.q);
+        return;
+      }
+      const res = await fetchT(url.href, {
+        headers: FETCH_HEADERS,
+        ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: LOGLIG_REVALIDATE } }),
+        signal: AbortSignal.timeout(QUARTER_TIMEOUT_MS)
+      });
+      if (!res.ok) return;
+      const q = parseLogligQuarters(await res.text(), g.homeScore, g.awayScore);
+      quarterCache.set(key, { hs: g.homeScore, as: g.awayScore, q, at: Date.now() });
+      apply(q);
+    } catch {
+      // כשל נקודתי (זמן קצוב, רשת): המשחק נשאר בלי רבעים עד הסנכרון הבא
+    }
+  })));
+}
+
 export async function fetchLogligGames(leagueId: string, fresh = false): Promise<{ results: GameResult[]; upcoming: UpcomingGame[] } | null> {
   const urls = [
     `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=1795&union=31`,
@@ -560,6 +672,7 @@ export async function fetchLogligGames(leagueId: string, fresh = false): Promise
       const $ = cheerio.load(await res.text());
       const results: GameResult[] = [];
       const upcoming: UpcomingGame[] = [];
+      const gamePages: Array<{ idx: number; href: string }> = [];
       let currentRound = 1;
 
       $("table tr").each((_, tr) => {
@@ -631,12 +744,16 @@ export async function fetchLogligGames(leagueId: string, fresh = false): Promise
             qHome: null,
             qAway: null
           });
+          // הרבעים לא מופיעים בלוח המשחקים, רק בעמוד המשחק שמאחורי הכפתור "למשחק".
+          const gameHref = $(tr).find('a[href*="GameSet"]').first().attr("href");
+          if (isFinished && gameHref) gamePages.push({ idx: results.length - 1, href: gameHref });
         } else {
           upcoming.push({ round: currentRound, date, time, home, away, venue });
         }
       });
 
       if (results.length + upcoming.length >= 3) {
+        if (gamePages.length) await attachLogligQuarters(leagueId, results, gamePages, fresh);
         return { results, upcoming };
       }
     } catch {

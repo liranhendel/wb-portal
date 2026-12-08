@@ -154,7 +154,14 @@ export async function GET(req: NextRequest) {
       });
       const html = await r.text();
       const rows = html.match(/<tr[\s\S]*?<\/tr>/gi) || [];
-      debugSample = { status: r.status, totalTr: rows.length, sampleTr: rows.slice(0, 4) };
+      const quarterCoverage = (g: { results: { qHome: number[] | null }[] } | null) =>
+        g ? { results: g.results.length, withQuarters: g.results.filter(x => Array.isArray(x.qHome) && x.qHome.length >= 4).length } : null;
+      debugSample = {
+        status: r.status,
+        totalTr: rows.length,
+        sampleTr: rows.slice(0, 4),
+        quarterCoverage: { "15751": quarterCoverage(il15751G), "15752": quarterCoverage(il15752G), "15753": quarterCoverage(il15753G) }
+      };
     } catch (e) {
       debugSample = { error: String(e) };
     }
