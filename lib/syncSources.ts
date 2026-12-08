@@ -222,9 +222,25 @@ function teamMatchesTitle(teamName: string, normTitle: string): boolean {
   return words.length > 0 && words.some(w => normTitle.includes(w));
 }
 
+/** מיקום הקבוצה בכותרת מנורמלת (-1 אם לא מופיעה). משמש לזיהוי סדר "בית נגד חוץ" בכותרת. */
+function teamIndexInTitle(teamName: string, normTitle: string): number {
+  const normTeam = normalizeForMatch(teamName);
+  const aliases = TEAM_TOKENS[normTeam] ?? normTeam.split(" ").filter(w => w.length >= 4);
+  let best = -1;
+  for (const a of aliases) {
+    const i = normTitle.indexOf(a);
+    if (i >= 0 && (best < 0 || i < best)) best = i;
+  }
+  return best;
+}
+
 function isFullMatchVideoTitle(title: string): boolean {
   const t = normalizeForMatch(title);
-  const reject = ["highlight", "gala", "trailer", "90 sekunden", "pk:", "pressekonferenz", "interview", "anthem", "presentation"];
+  const reject = [
+    "highlight", "gala", "trailer", "90 sekunden", "pk:", "pressekonferenz", "interview", "anthem", "presentation",
+    // קליפים קצרים ותחרויות גביע אינם שידור של משחק הליגה
+    "playoftheday", "play of the day", "recap", "pokal", "coppa"
+  ];
   return !reject.some(r => t.includes(r));
 }
 
@@ -386,26 +402,6 @@ export async function discoverAutoVideos(): Promise<DiscoveredVideo[]> {
   return Array.from(dedup.values());
 }
 
-export function attachAutoVideosToResults(
-  results: GameResult[],
-  discovered: DiscoveredVideo[]
-): { results: GameResult[]; matchedByKey: Record<string, string> } {
-  const matchedByKey: Record<string, string> = {};
-  const updated = results.map(g => {
-    if (g.videoUrl) return g;
-    const match = discovered.find(v => {
-      const normTitle = normalizeForMatch(v.title);
-      return teamMatchesTitle(g.home, normTitle) && teamMatchesTitle(g.away, normTitle);
-    });
-    if (match) {
-      matchedByKey[`${g.home}|${g.away}|${g.date}`] = match.url;
-      return { ...g, videoUrl: match.url };
-    }
-    return g;
-  });
-  return { results: updated, matchedByKey };
-}
-
 const MS_DAY = 86_400_000;
 
 /** "21/11/2026" או "21.11.26" → תחילת היום ב-UTC. */
@@ -422,21 +418,109 @@ function parseGameDay(d: string): number | null {
  * מפרידים עם "/" או "." בלבד, כדי שתוצאה כמו 12-10 לא תיקרא כתאריך.
  */
 function titleDateRelation(rawTitle: string, gameDate: string): "match" | "other" | "none" {
-  const g = (gameDate || "").match(/^(\d{1,2})[/.](\d{1,2})[/.]\d{2,4}$/);
+  const g = (gameDate || "").match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$/);
   if (!g) return "none";
   const day = Number(g[1]);
   const mon = Number(g[2]);
+  const year = g[3].length === 2 ? 2000 + Number(g[3]) : Number(g[3]);
   let seen = false;
-  const re = /(?<!\d)(\d{1,2})[/.](\d{1,2})(?:[/.]\d{2,4})?(?!\d)/g;
+  const re = /(?<!\d)(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?(?!\d)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(rawTitle)) !== null) {
     const d = Number(m[1]);
     const mo = Number(m[2]);
     if (d < 1 || d > 31 || mo < 1 || mo > 12) continue;
     seen = true;
-    if (d === day && mo === mon) return "match";
+    // תאריך עם שנה אחרת (למשל 21.11.2025 לעומת משחק ב-2026) הוא של עונה אחרת ולא התאמה
+    const ty = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : year;
+    if (d === day && mo === mon && ty === year) return "match";
   }
   return seen ? "other" : "none";
+}
+
+const pairKeyOf = (a: string, b: string) => [a, b].sort().join("|");
+
+function countPairs(games: { home: string; away: string }[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const f of games) counts.set(pairKeyOf(f.home, f.away), (counts.get(pairKeyOf(f.home, f.away)) ?? 0) + 1);
+  return counts;
+}
+
+/** בכותרת "בית נגד חוץ" הפוכה מהמשחק (אצל קבוצות שנפגשות פעמיים בעונה זה הסימן להבדיל בין שני המפגשים). */
+function titleOrderReversed(g: { home: string; away: string }, normTitle: string): boolean {
+  const ih = teamIndexInTitle(g.home, normTitle);
+  const ia = teamIndexInTitle(g.away, normTitle);
+  return ih >= 0 && ia >= 0 && ih > ia;
+}
+
+/** שידור חוזר או הקלטה יכולים לעלות עד 21 ימים אחרי המשחק (למשל משחק שנדחה), אבל לא לפניו. */
+const RESULT_VIDEO_MAX_LAG_DAYS = 21;
+
+/**
+ * מחבר קישור שידור למשחקים שנגמרו. הקישור חייב להתאים לפי כל הכללים:
+ *  - שמות שתי הקבוצות בכותרת, והכותרת אינה קליפ, גביע או תקציר.
+ *  - תאריך: תאריך בכותרת חייב להיות תאריך המשחק (כולל שנה). בלי תאריך בכותרת, תאריך הפרסום ביוטיוב חייב
+ *    להיות מיום לפני המשחק ועד 21 ימים אחריו. שידור בלי שום תאריך מתקבל רק לזוג שנפגש פעם אחת בלבד.
+ *    כך שידורים מהעונה הקודמת ושידורים שנקבעו מראש למשחק עתידי לא מתחברים למשחק שכבר שוחק.
+ *  - שתי קבוצות שנפגשות פעמיים בעונה: סדר "בית נגד חוץ" בכותרת חייב להתאים למשחק.
+ *  - קישור אחד משמש משחק אחד, והקרוב ביותר לתאריך המשחק מקבל קדימות.
+ * `opts.fixtures` הם כל משחקי הליגה (שוחקו וקרובים), ובעזרתם ספרים כמה פעמים כל זוג נפגש.
+ */
+export function attachAutoVideosToResults(
+  results: GameResult[],
+  discovered: DiscoveredVideo[],
+  opts: { fixtures?: { home: string; away: string }[] } = {}
+): { results: GameResult[]; matchedByKey: Record<string, string> } {
+  const matchedByKey: Record<string, string> = {};
+  const pairCounts = countPairs(opts.fixtures ?? results);
+  const used = new Set(results.filter(g => g.videoUrl).map(g => g.videoUrl as string));
+  const normTitles = discovered.map(v => normalizeForMatch(v.title));
+  const cands: { gi: number; vi: number; score: number }[] = [];
+
+  results.forEach((g, gi) => {
+    if (g.videoUrl) return;
+    const gameDay = parseGameDay(g.date);
+    if (gameDay === null) return;
+    const twice = (pairCounts.get(pairKeyOf(g.home, g.away)) ?? 1) > 1;
+    discovered.forEach((v, vi) => {
+      const nt = normTitles[vi];
+      if (!teamMatchesTitle(g.home, nt) || !teamMatchesTitle(g.away, nt)) return;
+      if (!isFullMatchVideoTitle(v.title)) return;
+      if (twice && titleOrderReversed(g, nt)) return;
+      const rel = titleDateRelation(v.title, g.date);
+      if (rel === "other") return;
+      let score: number;
+      if (rel === "match") {
+        score = 1000;
+      } else if (v.publishedAt) {
+        const pub = Date.parse(v.publishedAt);
+        if (Number.isNaN(pub)) return;
+        const lag = (Math.floor(pub / MS_DAY) * MS_DAY - gameDay) / MS_DAY;
+        if (lag < -1 || lag > RESULT_VIDEO_MAX_LAG_DAYS) return;
+        score = 500 - Math.abs(lag);
+      } else {
+        if (twice) return;
+        score = 1;
+      }
+      cands.push({ gi, vi, score });
+    });
+  });
+
+  cands.sort((a, b) => b.score - a.score || a.vi - b.vi || a.gi - b.gi);
+  const chosen = new Map<number, string>();
+  for (const c of cands) {
+    const url = discovered[c.vi].url;
+    if (chosen.has(c.gi) || used.has(url)) continue;
+    chosen.set(c.gi, url);
+    used.add(url);
+  }
+  const updated = results.map((g, gi) => {
+    const url = chosen.get(gi);
+    if (!url) return g;
+    matchedByKey[`${g.home}|${g.away}|${g.date}`] = url;
+    return { ...g, videoUrl: url };
+  });
+  return { results: updated, matchedByKey };
 }
 
 /**
@@ -461,8 +545,9 @@ export function attachAutoVideosToUpcoming(
   const matchedByKey: Record<string, string> = {};
   const used = new Set(taken);
   const nowDay = Math.floor(now.getTime() / MS_DAY) * MS_DAY;
-  const pairKey = (a: string, b: string) => [a, b].sort().join("|");
+  const pairKey = pairKeyOf;
   const played = new Set(results.map(r => pairKey(r.home, r.away)));
+  const pairCounts = countPairs([...results, ...upcoming]);
 
   const out = upcoming.map(g => {
     if (g.videoUrl) {
@@ -478,6 +563,8 @@ export function attachAutoVideosToUpcoming(
       if (used.has(v.url)) continue;
       const normTitle = normalizeForMatch(v.title);
       if (!teamMatchesTitle(g.home, normTitle) || !teamMatchesTitle(g.away, normTitle)) continue;
+      if (!isFullMatchVideoTitle(v.title)) continue;
+      if ((pairCounts.get(pairKey(g.home, g.away)) ?? 1) > 1 && titleOrderReversed(g, normTitle)) continue;
 
       const rel = titleDateRelation(v.title, g.date);
       if (rel === "other") continue;

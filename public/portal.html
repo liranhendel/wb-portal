@@ -5979,17 +5979,8 @@
             };
             // שורת FIPIC של משחק שטרם שוחק מסומנת "- : -" (ובדרך כלל DIRETTA TV); זה קישור למשחק קרוב ולא שידור חוזר.
             const isPendingRow = t => /(^|\s)-\s:\s-(\s|$)/.test(String(t || ''));
-            Object.values(LEAGUES).forEach(lg => {
-              (lg.results || []).forEach(g => {
-                if (g.videoUrl) return;
-                const hit = payload.discoveredFeed.find(v => {
-                  if (isPendingRow(v.title)) return false;
-                  const nt = norm(v.title);
-                  return hasTeam(g.home, nt) && hasTeam(g.away, nt);
-                });
-                if (hit && hit.url) g.videoUrl = hit.url;
-              });
-            });
+            // משחקים שנגמרו: אין כאן התאמה לפי שמות קבוצות בלבד. שתי קבוצות נפגשות פעמיים בעונה, ובפיד יש גם עונה קודמת,
+            // גביע וקליפים, ולכן ההתאמה נעשית רק בשרת (תאריך, סדר בית-חוץ, סרטון אחד למשחק) וחוזרת ב-videosByMatchKey.
 
             // משחקים קרובים בליגות אירופה: מחברים קישור שידור מהפיד גם כשהמשחק מגיע מהנתונים המובנים בדף.
             // הכללים זהים לשרת: שתי קבוצות נפגשות פעמיים בעונה, ולכן לא מדביקים שידור חוזר של המפגש הקודם.
@@ -6001,18 +5992,31 @@
               return m ? Date.UTC(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
             };
             const dateRel = (title, gameDate) => {
-              const g = /^(\d{1,2})[/.](\d{1,2})[/.]\d{2,4}$/.exec(String(gameDate || ''));
+              const g = /^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$/.exec(String(gameDate || ''));
               if (!g) return 'none';
+              const gy = g[3].length === 2 ? 2000 + Number(g[3]) : Number(g[3]);
               let seen = false;
-              const re = /(?<!\d)(\d{1,2})[/.](\d{1,2})(?:[/.]\d{2,4})?(?!\d)/g;
+              const re = /(?<!\d)(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?(?!\d)/g;
               let m;
               while ((m = re.exec(String(title || ''))) !== null) {
                 const d = Number(m[1]), mo = Number(m[2]);
                 if (d < 1 || d > 31 || mo < 1 || mo > 12) continue;
                 seen = true;
-                if (d === Number(g[1]) && mo === Number(g[2])) return 'match';
+                // תאריך עם שנה אחרת (21.11.2025 מול משחק ב-2026) הוא של עונה אחרת
+                const ty = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : gy;
+                if (d === Number(g[1]) && mo === Number(g[2]) && ty === gy) return 'match';
               }
               return seen ? 'other' : 'none';
+            };
+            // קליפים, תקצירים וגביע אינם שידור של משחק הליגה (אותה רשימה כמו בשרת)
+            const isFullMatchTitle = t => !['highlight', 'gala', 'trailer', '90 sekunden', 'pk:', 'pressekonferenz', 'interview', 'anthem', 'presentation',
+              'playoftheday', 'play of the day', 'recap', 'pokal', 'coppa'].some(r => String(t || '').toLowerCase().includes(r));
+            // המיקום של הקבוצה בכותרת: בכותרת "בית נגד חוץ" הפוכה מהמשחק מדובר במפגש השני של אותן קבוצות
+            const teamIdx = (team, nt) => {
+              const a = ALIASES[norm(team)];
+              if (!a) return -1;
+              const idx = a.map(x => nt.indexOf(x)).filter(i => i >= 0);
+              return idx.length ? Math.min(...idx) : -1;
             };
             const isReplayTitle = t => /RIVEDI/i.test(String(t || '')) || /(^|\s)\d{1,3}\s:\s\d{1,3}(\s|$)/.test(String(t || ''));
             const takenUrls = new Set();
@@ -6022,6 +6026,8 @@
               if (!lg) return;
               const pairKey = (a, b) => [norm(a), norm(b)].sort().join('|');
               const played = new Set((lg.results || []).map(r => pairKey(r.home, r.away)));
+              const pairCount = new Map();
+              [...(lg.results || []), ...(lg.upcoming || [])].forEach(r => pairCount.set(pairKey(r.home, r.away), (pairCount.get(pairKey(r.home, r.away)) || 0) + 1));
               (lg.upcoming || []).forEach(g => {
                 if (g.videoUrl) { takenUrls.add(g.videoUrl); return; }
                 const gd = dayOf(g.date);
@@ -6032,6 +6038,11 @@
                   if (!v || !v.url || takenUrls.has(v.url) || isReplayTitle(v.title)) continue;
                   const nt = norm(v.title);
                   if (!hasTeam(g.home, nt) || !hasTeam(g.away, nt)) continue;
+                  if (!isFullMatchTitle(v.title)) continue;
+                  if ((pairCount.get(pairKey(g.home, g.away)) || 1) > 1) {
+                    const ih = teamIdx(g.home, nt), ia = teamIdx(g.away, nt);
+                    if (ih >= 0 && ia >= 0 && ih > ia) continue;
+                  }
                   const rel = dateRel(v.title, g.date);
                   if (rel === 'other') continue;
                   let score = 0;
