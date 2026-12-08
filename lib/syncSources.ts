@@ -1048,46 +1048,172 @@ function parseGeniusDate(raw: string): { date: string; time: string } {
   return { date: `${day}/${mon}/${m[3]}`, time: `${String(hr).padStart(2, "0")}:${m[5]}` };
 }
 
-export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
+/**
+ * rollstuhlbasketball.de מציג את הלוח והטבלה דרך ווידג'ט של Genius Sports שנטען בצד הלקוח, ולכן קריאת דף האתר עצמו לא מחזירה כלום.
+ * הווידג'ט שואב את הנתונים מכתובת JSON ציבורית (בלי טוקן ובלי התחברות) שמחזירה את אותו HTML מוכן, ואותה אנחנו קוראים.
+ * ההגדרה ("WHBA") היא של הפדרציה הגרמנית, והעונה הנוכחית היא ברירת המחדל של הווידג'ט, כך שאין מזהה עונה שצריך לעדכן ידנית.
+ */
+const GENIUS_RBBL_EMBED = "https://hosted.dcd.shared.geniussports.com/embednf/WHBA/en/";
+const GENIUS_RBBL_QS =
+  "?&iurl=" + encodeURIComponent("https://rollstuhlbasketball.de/ergebnisse/") + "&_cc=1&_lc=1&_nv=1&_mf=1";
+
+/** האתר לא מפרסם אולם, אז משתמשים בעיר הבית של הקבוצה (כמו בנתוני הגיבוי). */
+const GERMANY_CITY_BY_TEAM: Record<string, string> = {
+  "Spinto Münsterland": "Warendorf",
+  "RSV Lahn-Dill": "Wetzlar",
+  "RSB Thuringia Bulls": "Elxleben",
+  "Rhine River Rhinos": "Wiesbaden",
+  "RBB München Iguanas": "München",
+  "Doneck Dolphins Trier": "Trier",
+  "RBC Köln 99ers": "Köln",
+  "Hannover United": "Hannover",
+  "RB Zwickau e.V.": "Zwickau"
+};
+
+async function fetchGeniusEmbedHtml(page: "schedule" | "standings"): Promise<string | null> {
   try {
-    const res = await fetchT("https://rollstuhlbasketball.de/ergebnisse/", {
-      next: { revalidate: DAILY_REVALIDATE },
-      headers: FETCH_HEADERS
+    const res = await fetchT(GENIUS_RBBL_EMBED + page + GENIUS_RBBL_QS, {
+      ...videoScanCache(),
+      headers: { ...FETCH_HEADERS, Accept: "application/json" }
     });
     if (!res.ok) return null;
-    const $ = cheerio.load(await res.text());
-    const results: GameResult[] = [];
-    const upcoming: UpcomingGame[] = [];
+    const body = (await res.json()) as { html?: unknown };
+    return typeof body.html === "string" ? body.html : null;
+  } catch {
+    return null;
+  }
+}
 
-    $(".match-wrap, .fixture-item, .wh-match").each((idx, el) => {
-      const dateTxt = $(el).find(".match-time, .fixture-date, .date").text().trim();
-      const { date, time } = parseGeniusDate(dateTxt);
-      const teams = $(el).find(".team-name, .team-name-full").map((_, t) => $(t).text().trim()).get();
-      const scores = $(el).find(".score, .team-score").map((_, s) => parseInt($(s).text().trim(), 10)).get();
-      if (teams.length < 2 || !date) return;
-      if (scores.length >= 2 && !Number.isNaN(scores[0]) && !Number.isNaN(scores[1])) {
-        results.push({
-          id: slugId("de", teams[0], teams[1], date),
-          round: Math.max(1, Math.ceil((idx + 1) / 4)),
-          date,
-          time,
-          home: teams[0],
-          away: teams[1],
-          homeScore: scores[0],
-          awayScore: scores[1],
-          venue: "RBBL1",
-          source: "RBBL Germany",
-          qHome: null,
-          qAway: null
-        });
-      } else {
-        upcoming.push({ round: 8, date, time, home: teams[0], away: teams[1], venue: "RBBL1" });
-      }
+function dmyToDay(dmy: string): number {
+  const [d, m, y] = dmy.split("/").map(Number);
+  return Math.floor(Date.UTC(y, (m || 1) - 1, d || 1) / 86400000);
+}
+
+function parseGeniusStandings(html: string): { name: string; gp: number; w: number; l: number; pts: number; diff: number }[] {
+  const $ = cheerio.load(html);
+  const out: { name: string; gp: number; w: number; l: number; pts: number; diff: number }[] = [];
+  $("table.standings tr").each((_, tr) => {
+    const row = $(tr);
+    const name = row.find(".team-name-full").first().text().trim();
+    const num = (sel: string) => parseInt(row.find(sel).first().text().trim(), 10);
+    const gp = num(".STANDINGS_played");
+    const w = num(".STANDINGS_won");
+    const l = num(".STANDINGS_lost");
+    const pts = num(".STANDINGS_standingPoints");
+    const diff = num(".STANDINGS_pointsDiff");
+    if (!name || [gp, w, l, pts].some(n => !Number.isFinite(n))) return;
+    out.push({ name, gp, w, l, pts, diff: Number.isFinite(diff) ? diff : 0 });
+  });
+  return out;
+}
+
+export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
+  try {
+    const [scheduleHtml, standingsHtml] = await Promise.all([
+      fetchGeniusEmbedHtml("schedule"),
+      fetchGeniusEmbedHtml("standings")
+    ]);
+    if (!scheduleHtml) return null;
+
+    const $ = cheerio.load(scheduleHtml);
+    type Row = { id: string; date: string; time: string; home: string; away: string; homeScore: number; awayScore: number; done: boolean };
+    const rows: Row[] = [];
+    $(".match-wrap").each((_, el) => {
+      const wrap = $(el);
+      const cls = wrap.attr("class") || "";
+      const done = /\bSTATUS_COMPLETE\b/.test(cls);
+      // משחק שרץ כרגע (או סטטוס לא מוכר) לא מוצג עד שמסתיים, כדי שלא יופיע כ"קרוב" וגם לא כתוצאה חלקית.
+      if (!done && !/\bSTATUS_SCHEDULED\b/.test(cls)) return;
+      const { date, time } = parseGeniusDate(wrap.find(".match-time span").first().text().trim());
+      const home = wrap.find(".home-team .team-name-full").first().text().trim();
+      const away = wrap.find(".away-team .team-name-full").first().text().trim();
+      if (!date || !home || !away) return;
+      const homeScore = parseInt(wrap.find(".homescore .fake-cell").first().text().trim(), 10);
+      const awayScore = parseInt(wrap.find(".awayscore .fake-cell").first().text().trim(), 10);
+      if (done && (!Number.isFinite(homeScore) || !Number.isFinite(awayScore))) return;
+      rows.push({
+        id: (wrap.attr("id") || "").replace(/^extfix_/, ""),
+        date,
+        time,
+        home,
+        away,
+        homeScore: done ? homeScore : 0,
+        awayScore: done ? awayScore : 0,
+        done
+      });
     });
 
-    if (results.length < 15) return null;
-    const standings = computeStandingsFromResults("de", results, 2, 0);
-    return { standings, results, upcoming };
+    // דף שנראה לא כמו לוח משחקים (שינוי מבנה, עונה אחרת בברירת המחדל) לא מחליף את הנתונים הקיימים.
+    if (rows.length < 10) return null;
+
+    // לאתר אין מספרי מחזור. משחקים בטווח של עד 3 ימים זה מזה (סוף שבוע, כולל משחק באמצע השבוע של אותו מחזור) נחשבים מחזור אחד.
+    const days = Array.from(new Set(rows.map(r => dmyToDay(r.date)))).sort((a, b) => a - b);
+    const roundByDay = new Map<number, number>();
+    let round = 0;
+    let prevDay = -1000;
+    for (const d of days) {
+      if (d - prevDay > 3) round += 1;
+      roundByDay.set(d, round);
+      prevDay = d;
+    }
+    const roundOf = (date: string) => roundByDay.get(dmyToDay(date)) ?? 1;
+    const whenKey = (r: Row) => {
+      const [hh, mm] = r.time.split(":").map(Number);
+      return dmyToDay(r.date) * 1440 + (hh || 0) * 60 + (mm || 0);
+    };
+    const venueOf = (home: string) => GERMANY_CITY_BY_TEAM[home] || "RBBL1";
+
+    const results: GameResult[] = rows
+      .filter(r => r.done)
+      .sort((a, b) => whenKey(b) - whenKey(a))
+      .map(r => ({
+        id: r.id ? `de_${r.id}` : slugId("de", r.home, r.away, r.date),
+        round: roundOf(r.date),
+        date: r.date,
+        time: r.time,
+        home: r.home,
+        away: r.away,
+        homeScore: r.homeScore,
+        awayScore: r.awayScore,
+        venue: venueOf(r.home),
+        source: `RBBL1 · מחזור ${roundOf(r.date)}`,
+        qHome: null,
+        qAway: null
+      }));
+    const upcoming: UpcomingGame[] = rows
+      .filter(r => !r.done)
+      .sort((a, b) => whenKey(a) - whenKey(b))
+      .map(r => ({ round: roundOf(r.date), date: r.date, time: r.time, home: r.home, away: r.away, venue: venueOf(r.home) }));
+
+    // הטבלה הרשמית קובעת סדר (שוברי שוויון) ונקודות. נקודות זכות/חובה מחושבות מהתוצאות, כי הווידג'ט לא מפרסם אותן.
+    const computed = results.length ? computeStandingsFromResults("de", results, 2, 0) : [];
+    const official = standingsHtml ? parseGeniusStandings(standingsHtml) : [];
+    let standings: StandingRow[] | undefined;
+    if (official.length >= 2) {
+      const byName = new Map(computed.map(s => [s.name, s]));
+      standings = official.map(o => {
+        const c = byName.get(o.name);
+        return {
+          id: `de_${o.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`,
+          name: o.name,
+          gp: o.gp,
+          w: o.w,
+          l: o.l,
+          pf: c ? c.pf : 0,
+          pa: c ? c.pa : 0,
+          diff: o.diff,
+          pts: o.pts
+        };
+      });
+    } else if (computed.length) {
+      standings = computed;
+    }
+
+    return {
+      standings,
+      results: results.length ? results : undefined,
+      upcoming: upcoming.length ? upcoming : undefined
+    };
   } catch {
     return null;
   }
