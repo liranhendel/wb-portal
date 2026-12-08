@@ -1207,7 +1207,7 @@
       sortCol: 'pts',
       sortDir: 'desc',
       standingsMode: 'table',
-      playerSortCol: 'ppg',
+      playerSortCol: 'totalPts',
       playerSortDir: 'desc',
       playerFilterTeam: 'ALL',
       playerSearch: '',
@@ -3985,6 +3985,20 @@
     function normPlayerName(s) {
       return String(s || '').replace(/["״׳']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
     }
+    // מספר גופיה כמספר, או null כשאין ("0" ו-"00" הם מספרים תקינים)
+    function jerseyNum(v) {
+      const n = parseInt(String(v ?? '').replace(/\D/g, ''), 10);
+      return Number.isFinite(n) ? n : null;
+    }
+    // רשימות סגל: לפי מספר גופיה מהנמוך לגבוה. שחקנים בלי מספר אחרי המסומנים, לפי נקודות ואז שם
+    function compareByJersey(a, b) {
+      const x = jerseyNum(a.number), y = jerseyNum(b.number);
+      const byName = String(a.name || '').localeCompare(String(b.name || ''), 'he');
+      if (x !== null && y !== null) return x - y || byName;
+      if (x !== null) return -1;
+      if (y !== null) return 1;
+      return (Number(b.totalPts) || 0) - (Number(a.totalPts) || 0) || byName;
+    }
     function mergeRosterLists(...lists) {
       const map = new Map();
       lists.flat().forEach(p => {
@@ -4110,7 +4124,7 @@
       // נקודת ההתחלה היא הסגל הרשמי הנוכחי (ההתחלתי + האתר, או הסגל שנערך), בלי שמות שנשמרו מפענוחים
       const rows = getOfficialRoster(teamName, lid)
         .map(p => ({ name: p.name || '', number: p.number || '', classification: p.classification || '', approved: p.approved }))
-        .sort((a, b) => (Number(a.number) || 999) - (Number(b.number) || 999) || a.name.localeCompare(b.name, 'he'));
+        .sort(compareByJersey);
       rosterEdit = { team: teamName, leagueId: lid, rows, hadOverride };
       document.getElementById('rosterModalTeamLabel').textContent = `${teamName}${hadOverride ? ' · סגל שנערך' : ''}`;
       document.getElementById('rosterResetBtn').classList.toggle('hidden', !hadOverride);
@@ -4434,7 +4448,7 @@
       const hasShooting = players.some(p => p.fg2Made != null || p.fg3Made != null || p.ftMade != null);
       const teamTitle = teamObj?.name || fallbackName;
       const col = getTeamColor(fallbackName);
-      const rosterOpts = getTeamRoster(fallbackName, state.activeMatchLeagueId || state.leagueId);
+      const rosterOpts = getTeamRoster(fallbackName, state.activeMatchLeagueId || state.leagueId).sort(compareByJersey);
       const dlId = `roster-dl-${sideKey}`;
 
       return `
@@ -5299,7 +5313,7 @@
             });
           }
         });
-        const mergedRoster = Array.from(playedMap.values()).sort((a, b) => b.totalPts - a.totalPts || (Number(a.number) || 99) - (Number(b.number) || 99));
+        const mergedRoster = Array.from(playedMap.values()).sort(compareByJersey);
         // עמודות שכולן ריקות לא מוצגות: בלי נתוני משחק מפוענחים נשארים רק שם (וסיווג/מספר אם קיימים)
         const hasStats = mergedRoster.some(p => p.gp > 0);
         const hasNums = mergedRoster.some(p => p.number);
