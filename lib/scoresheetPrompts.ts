@@ -96,6 +96,8 @@ function feedbackBlock(fb: LogFeedback, side: "home" | "away"): string {
     issue = `Between total ${p.from} and total ${p.to} no event was listed, but a basket is at most 3 points. Look again at the printed numbers ${p.from + 1} to ${p.to} in the ${col} column, and list every mark there with its handwritten jersey number.`;
   else if (p.kind === "order" && p.from != null && p.to != null)
     issue = `Total ${p.to} was listed after total ${p.from}, but totals must keep rising. Re-read that part of the column in order.`;
+  else if (p.kind === "unknownJersey" && (p.jerseys || []).includes("?"))
+    issue = `Several scorer jersey numbers were written as "?". Look at each handwritten number again and give your best reading of its digits; use "?" only when you cannot tell at all.`;
   else if (p.kind === "unknownJersey")
     issue = `Some jersey numbers could not be matched to a player on the team table (${(p.jerseys || []).join(", ")}). Re-read those handwritten numbers carefully, they may be misread.`;
   return `\nA PREVIOUS READING of this column had a problem. Its events were: ${JSON.stringify(fb.previous.slice(0, 60))}.\nProblem: ${issue}\nRead the whole column again from the beginning, looking at the images rather than at the previous list, and return the complete corrected list. Do not copy the previous list.\n`;
@@ -125,7 +127,7 @@ HOW THE RUNNING SCORE IS LAID OUT:
 OUTPUT, in order from the first basket of the game to the last:
 - "events": strings "<jersey>@<total>", where total is the highest printed number covered by the mark. Example: "23@2" = player 23 scored and the team now has 2 points; "15@4" = player 15 scored next, now 4 points; "9@5" = player 9 made a free throw, now 5. Continue through the later groups (41-80, ...) in the same way.
 - Check as you go: every total is higher than the previous one, and the step between two consecutive totals is 1, 2 or 3. The first total is 1, 2 or 3. A step bigger than 3 means you skipped an event: look again at the numbers in between. A total never repeats.
-- If a jersey number is unreadable write "?" for it, never a guess.
+- If you cannot tell a jersey number at all write "?" for it. If it is only partly legible, give your best reading of the digits you see (look at both digits). Use "?" rarely.
 - "quarterEnds": the totals right above each thick horizontal quarter-end line, in order (for example [12, 27, 41, 55]).
 - "lastTotal": the highest marked number of the team.
 - "notes": short Hebrew remark if something was hard to read, else null.
