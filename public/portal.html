@@ -3986,6 +3986,18 @@
       );
     }
 
+    // סגל לפענוח הטופס: הסגל ההתחלתי והסגל מאתר הליגה בלבד. שמות ששמורים מפענוחים קודמים לא נכנסים אליו:
+    // שם שנקרא לא נכון ונשמר הופך ל"שם מוכר", מתאים בדיוק לפענוח הבא ודוחף החוצה את השם הנכון.
+    function getOfficialRoster(teamName, leagueId) {
+      if (!teamName) return [];
+      const lid = leagueId || state.leagueId;
+      const scopedKey = `${lid}::${teamName}`;
+      return mergeRosterLists(
+        SEEDED_ROSTERS[scopedKey] || SEEDED_ROSTERS[teamName] || [],
+        LIVE_TEAM_ROSTERS[scopedKey] || LIVE_TEAM_ROSTERS[teamName] || []
+      );
+    }
+
     function aggregateLeaguePlayerStats(league) {
       const allSheets = loadSavedScoresheets();
       const playerMap = new Map();
@@ -4444,8 +4456,8 @@
       if (!container) return;
       const mKey = `${g.home}|${g.away}|${g.date}`;
       const saved = loadSavedScoresheets()[mKey] || null;
-      const homeRoster = getTeamRoster(g.home, l.id);
-      const awayRoster = getTeamRoster(g.away, l.id);
+      const homeRoster = getOfficialRoster(g.home, l.id);
+      const awayRoster = getOfficialRoster(g.away, l.id);
 
       if (saved?.quarterScores?.home && saved?.quarterScores?.away && !g.qHome) {
         g.qHome = saved.quarterScores.home;
