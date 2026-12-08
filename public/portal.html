@@ -315,7 +315,8 @@
             <span id="mobileFilterCount" class="hidden min-w-[18px] h-[18px] px-1 rounded-full theme-bg text-white text-[10px] font-black items-center justify-center tabular-nums">0</span>
           </button>
           <button id="mobileVideoChip" type="button" class="inline-flex items-center gap-1 px-3 min-h-[40px] rounded-xl border text-xs font-extrabold">▶ שידור</button>
-          <span id="mobileMatchCount" class="mr-auto text-xs font-black text-[#0038b8] tabular-nums"></span>
+          <button type="button" data-jump-today class="inline-flex items-center px-2.5 min-h-[40px] rounded-xl border border-blue-200 bg-blue-50 active:bg-blue-100 text-xs font-extrabold text-[#0038b8] whitespace-nowrap">להיום ↓</button>
+          <span id="mobileMatchCount" class="mr-auto text-xs font-black text-[#0038b8] tabular-nums whitespace-nowrap"></span>
         </div>
 
         <div class="max-sm:hidden grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2.5 border-t border-slate-100 items-center">
@@ -336,7 +337,10 @@
                 <span>▶ עם שידור בלבד</span>
               </label>
             </div>
-            <span id="matchCounterBadge" class="text-xs font-black text-[#0038b8] bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full tabular-nums shrink-0">0</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-jump-today class="text-xs font-extrabold text-[#0038b8] bg-white hover:bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full transition">📅 קפוץ להיום</button>
+              <span id="matchCounterBadge" class="text-xs font-black text-[#0038b8] bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full tabular-nums shrink-0">0</span>
+            </div>
           </div>
         </div>
         <div id="activeFiltersBar" class="hidden flex flex-wrap items-center gap-1.5 pt-1 text-xs"></div>
@@ -1357,6 +1361,20 @@
       const done = document.getElementById('sheetFilterDone');
       if (done) done.textContent = count === 1 ? 'הצג משחק אחד' : `הצג ${count} משחקים`;
     }
+    // גולל ללוח המשחקים של היום, ואם אין משחקים היום – לתאריך הקרוב הבא (ואם הכול כבר עבר – לאחרון)
+    function jumpToToday() {
+      const groups = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-date]')].map(el => ({ el, n: dayNum(el.dataset.calDate) })).filter(g => Number.isFinite(g.n));
+      if (!groups.length) return;
+      const today = dayNum(israelTodayStr());
+      const upcoming = groups.filter(g => g.n >= today).sort((a, b) => a.n - b.n)[0];
+      const target = (upcoming || groups.sort((a, b) => b.n - a.n)[0]).el;
+      const hdr = document.querySelector('header');
+      const top = target.getBoundingClientRect().top + window.scrollY - ((hdr ? hdr.getBoundingClientRect().height : 0) + 10);
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      const pill = target.firstElementChild;
+      if (pill && pill.animate) pill.animate([{ boxShadow: '0 0 0 0 rgba(0,56,184,.55)' }, { boxShadow: '0 0 0 10px rgba(0,56,184,0)' }], { duration: 900, delay: 250 });
+    }
+    document.getElementById('view-calendario').addEventListener('click', e => { if (e.target.closest('[data-jump-today]')) jumpToToday(); });
     function renderCalendario() {
       const l = getLeague();
       const all = getAllMatchesForLeague(l);
@@ -1430,7 +1448,7 @@
       const groups = {};
       filtered.forEach(m => { if (!groups[m.date]) groups[m.date] = []; groups[m.date].push(m); });
       container.innerHTML = Object.entries(groups).map(([date, list]) => `
-        <div class="space-y-2.5">
+        <div class="space-y-2.5" data-cal-date="${esc(date)}">
           <div class="flex items-center gap-2 text-xs font-black text-slate-900 bg-white/85 backdrop-blur-sm px-3 py-1 rounded-full w-fit shadow-sm">
             <span class="w-2.5 h-2.5 rounded-full bg-[#0038b8] ring-4 ring-blue-100"></span>
             <span>${esc(formatHebrewDate(date))}</span>
@@ -5015,37 +5033,41 @@
           }
         });
         const mergedRoster = Array.from(playedMap.values()).sort((a, b) => b.totalPts - a.totalPts || (Number(a.number) || 99) - (Number(b.number) || 99));
+        // עמודות שכולן ריקות לא מוצגות: בלי נתוני משחק מפוענחים נשארים רק שם (וסיווג/מספר אם קיימים)
+        const hasStats = mergedRoster.some(p => p.gp > 0);
+        const hasNums = mergedRoster.some(p => p.number);
+        const hasCls = mergedRoster.some(p => p.classification);
         rosterCard.innerHTML = mergedRoster.length ? `
           <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <h3 class="font-black text-sm text-slate-900">סגל וסטטיסטיקת שחקנים (${esc(mergedRoster.length)})</h3>
-              <span class="text-[11px] font-bold text-slate-500">מתעדכן אוטומטית מפענוח טפסי משחק</span>
+              <h3 class="font-black text-sm text-slate-900">${hasStats ? 'סגל וסטטיסטיקת שחקנים' : 'סגל'} (${esc(mergedRoster.length)})</h3>
+              <span class="text-[11px] font-bold text-slate-500">${hasStats ? 'מתעדכן אוטומטית מפענוח טפסי משחק' : 'הסטטיסטיקה תופיע אחרי פענוח טפסי משחק'}</span>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-xs text-right border-collapse">
                 <thead>
                   <tr class="bg-slate-50/70 border-b border-slate-200 text-[10px] font-extrabold text-slate-500">
-                    <th class="py-2 px-2 text-center w-9">#</th>
+                    ${hasNums ? '<th class="py-2 px-2 text-center w-9">#</th>' : ''}
                     <th class="py-2 px-2">שחקן</th>
-                    <th class="py-2 px-2 text-center">סיווג</th>
-                    <th class="py-2 px-2 text-center">מש׳</th>
+                    ${hasCls ? '<th class="py-2 px-2 text-center">סיווג</th>' : ''}
+                    ${hasStats ? `<th class="py-2 px-2 text-center">מש׳</th>
                     <th class="py-2 px-2 text-center">נק׳</th>
                     <th class="py-2 px-2 text-center">ממוצע</th>
                     <th class="py-2 px-2 text-center">שיא</th>
-                    <th class="py-2 px-2 text-center">עב׳</th>
+                    <th class="py-2 px-2 text-center">עב׳</th>` : ''}
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                   ${mergedRoster.map(p => `
                     <tr class="hover:bg-slate-50/60">
-                      <td class="py-2 px-2 text-center font-black tabular-nums text-slate-500">${esc(p.number || '—')}</td>
+                      ${hasNums ? `<td class="py-2 px-2 text-center font-black tabular-nums text-slate-500">${esc(p.number || '—')}</td>` : ''}
                       <td class="py-2 px-2 font-bold text-slate-900">${esc(p.name)}</td>
-                      <td class="py-2 px-2 text-center tabular-nums text-slate-500">${esc(p.classification || '—')}</td>
-                      <td class="py-2 px-2 text-center tabular-nums text-slate-700">${esc(p.gp || '—')}</td>
+                      ${hasCls ? `<td class="py-2 px-2 text-center tabular-nums text-slate-500">${esc(p.classification || '—')}</td>` : ''}
+                      ${hasStats ? `<td class="py-2 px-2 text-center tabular-nums text-slate-700">${esc(p.gp || '—')}</td>
                       <td class="py-2 px-2 text-center tabular-nums font-bold text-slate-900">${esc(p.gp ? p.totalPts : '—')}</td>
                       <td class="py-2 px-2 text-center tabular-nums font-black text-[#0038b8]">${esc(p.gp ? p.ppg.toFixed(1) : '—')}</td>
                       <td class="py-2 px-2 text-center tabular-nums text-emerald-700 font-bold">${esc(p.gp ? p.highPts : '—')}</td>
-                      <td class="py-2 px-2 text-center tabular-nums text-slate-600">${esc(p.gp ? p.totalFouls : '—')}</td>
+                      <td class="py-2 px-2 text-center tabular-nums text-slate-600">${esc(p.gp ? p.totalFouls : '—')}</td>` : ''}
                     </tr>
                   `).join('')}
                 </tbody>
