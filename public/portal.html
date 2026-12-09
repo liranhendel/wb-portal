@@ -893,7 +893,7 @@
 
 
     const COUNTRIES = {
-      IL: { code: 'IL', flag: '🇮🇱', name: 'ישראל', title: 'כדורסל בכיסאות גלגלים - ישראל', sub: 'ליגת העל · לאומית א׳ · לאומית ב׳ · גביע המדינה', leagues: ['15751', '15752', '15753'], defaultLeague: '15751', hasCup: true, sourceLabel: 'Loglig · איגוד 31' },
+      IL: { code: 'IL', flag: '🇮🇱', name: 'ישראל', title: 'כדורסל בכיסאות גלגלים - ישראל', sub: 'ליגת העל · לאומית א׳ · לאומית ב׳ · גביע המדינה', leagues: ['15751', '15752', '15753'], defaultLeague: '15751', hasCup: true, playoffSplit: 5, sourceLabel: 'Loglig · איגוד 31' },
       ES: { code: 'ES', flag: '🇪🇸', name: 'ספרד', title: 'SuperLiga BSR — ספרד', sub: 'הליגה הספרדית הראשונה (בית A) · נתונים מ-BSR España', leagues: ['ES_SL'], defaultLeague: 'ES_SL', hasCup: false, sourceLabel: 'bsrespana.es' },
       IT: { code: 'IT', flag: '🇮🇹', name: 'איטליה', title: 'Serie A FIPIC — איטליה', sub: 'הליגה האיטלקית הראשונה · מאור לסרי, שי ברביבאי ונתן בוז׳נה', leagues: ['IT_SA'], defaultLeague: 'IT_SA', hasCup: false, sourceLabel: 'federipic.it' },
       DE: { code: 'DE', flag: '🇩🇪', name: 'גרמניה', title: 'RBBL1 Bundesliga — גרמניה', sub: 'הבונדסליגה הגרמנית הראשונה · עמית ויגודה (Hannover United)', leagues: ['DE_RBBL1'], defaultLeague: 'DE_RBBL1', hasCup: false, sourceLabel: 'rollstuhlbasketball.de' }
@@ -1568,6 +1568,24 @@
     }
 
     // ===================== VIEW B: CLASIFICACIÓN =====================
+    // קו מפריד בטבלת הדירוג אחרי הקבוצה ה-N (ישראל: 5): מעל הקו פלייאוף עליון, מתחתיו פלייאוף תחתון.
+    // מוצג רק בדירוג הרגיל (לפי נקודות, מהגבוה לנמוך), כי במיון אחר המקומות בטבלה לא משקפים דירוג.
+    function playoffSplitFor(countryCode, sortCol, sortDir, teamCount) {
+      const n = COUNTRIES[countryCode] && COUNTRIES[countryCode].playoffSplit;
+      if (!Number.isInteger(n) || n < 1 || n >= teamCount) return 0;
+      return (sortCol === 'pts' && sortDir === 'desc') ? n : 0;
+    }
+    const PLAYOFF_DIVIDER_HTML = `
+          <tr class="playoff-divider" aria-label="הפרדה בין פלייאוף עליון לפלייאוף תחתון">
+            <td colspan="14" class="p-0">
+              <div class="flex items-center gap-2 px-2.5 py-1 bg-amber-50 border-y-2 border-dashed border-amber-400 text-[10px] sm:text-[11px] font-black text-amber-800 select-none">
+                <span class="whitespace-nowrap">▲ פלייאוף עליון</span>
+                <span class="flex-1"></span>
+                <span class="whitespace-nowrap">פלייאוף תחתון ▼</span>
+              </div>
+            </td>
+          </tr>`;
+
     function renderClasificacion() {
       const l = getLeague();
       const { decodedGamesCount } = aggregateLeaguePlayerStats(l);
@@ -1622,10 +1640,11 @@
       });
 
       const tbody = document.getElementById('standingsTbody');
+      const playoffSplit = playoffSplitFor(state.country, state.sortCol, state.sortDir, enriched.length);
       tbody.innerHTML = enriched.map((s, idx) => {
         const col = getTeamColor(s.name);
         const rankPill = idx === 0 ? 'bg-amber-100 text-amber-800 border border-amber-300' : idx < 3 ? 'bg-blue-50 text-[#0038b8]' : 'text-slate-600';
-        return `
+        const rowHtml = `
           <tr data-row-team="${esc(s.name)}" class="cursor-pointer hover:bg-blue-50/70 transition" style="border-right: 4px solid ${esc(col)};">
             <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center"><span class="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[11px] sm:text-xs font-black tabular-nums ${esc(rankPill)}">${esc(idx + 1)}</span></td>
             <td class="py-2.5 sm:py-3 px-1.5 sm:px-2">
@@ -1650,6 +1669,7 @@
             </td>
           </tr>
         `;
+        return rowHtml + (playoffSplit && idx === playoffSplit - 1 ? PLAYOFF_DIVIDER_HTML : '');
       }).join('');
       tbody.querySelectorAll('[data-row-team]').forEach(tr => tr.addEventListener('click', () => openTeamProfile(tr.dataset.rowTeam, state.leagueId)));
     }
