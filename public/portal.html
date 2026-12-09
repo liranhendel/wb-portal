@@ -1568,7 +1568,7 @@
     }
 
     // ===================== VIEW B: CLASIFICACIÓN =====================
-    // קו מפריד בטבלת הדירוג אחרי הקבוצה ה-N (ישראל: 5): מעל הקו פלייאוף עליון, מתחתיו פלייאוף תחתון.
+    // קו מקווקו בטבלת הדירוג אחרי הקבוצה ה-N (ישראל: 5): מעל הקו פלייאוף עליון, מתחתיו פלייאוף תחתון (בלי כיתוב).
     // מוצג רק בדירוג הרגיל (לפי נקודות, מהגבוה לנמוך), כי במיון אחר המקומות בטבלה לא משקפים דירוג.
     function playoffSplitFor(countryCode, sortCol, sortDir, teamCount) {
       const n = COUNTRIES[countryCode] && COUNTRIES[countryCode].playoffSplit;
@@ -1576,14 +1576,8 @@
       return (sortCol === 'pts' && sortDir === 'desc') ? n : 0;
     }
     const PLAYOFF_DIVIDER_HTML = `
-          <tr class="playoff-divider" aria-label="הפרדה בין פלייאוף עליון לפלייאוף תחתון">
-            <td colspan="14" class="p-0">
-              <div class="flex items-center gap-2 px-2.5 py-1 bg-amber-50 border-y-2 border-dashed border-amber-400 text-[10px] sm:text-[11px] font-black text-amber-800 select-none">
-                <span class="whitespace-nowrap">▲ פלייאוף עליון</span>
-                <span class="flex-1"></span>
-                <span class="whitespace-nowrap">פלייאוף תחתון ▼</span>
-              </div>
-            </td>
+          <tr class="playoff-divider" aria-hidden="true">
+            <td colspan="14" class="p-0"><div class="border-t-2 border-dashed border-amber-400"></div></td>
           </tr>`;
 
     function renderClasificacion() {
