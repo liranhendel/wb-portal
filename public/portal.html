@@ -380,10 +380,10 @@
               <tr class="bg-slate-50 border-b border-slate-200 text-[10px] sm:text-[11px] font-extrabold text-slate-600 select-none">
                 <th class="py-2.5 sm:py-3 px-1 sm:px-2 text-center">#</th>
                 <th class="py-2.5 sm:py-3 px-1.5 sm:px-2 sm:min-w-[145px]">קבוצה</th>
-                <th data-sort="pts" class="sort-th cursor-pointer hover:text-[#0038b8] py-2.5 sm:py-3 px-1 sm:px-2 text-center">נק׳</th>
                 <th data-sort="gp" class="sort-th cursor-pointer hover:text-[#0038b8] py-2.5 sm:py-3 px-1 sm:px-2 text-center">מש׳</th>
                 <th data-sort="w" class="sort-th cursor-pointer hover:text-[#0038b8] py-2.5 sm:py-3 px-1 sm:px-2 text-center">נצ׳</th>
                 <th data-sort="l" class="sort-th cursor-pointer hover:text-[#0038b8] py-2.5 sm:py-3 px-1 sm:px-2 text-center">הפ׳</th>
+                <th data-sort="pts" class="sort-th cursor-pointer hover:text-[#0038b8] py-2.5 sm:py-3 px-1 sm:px-2 text-center">נק׳</th>
                 <th data-sort="winPct" class="sort-th hidden sm:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">נצ׳%</th>
                 <th data-sort="tech" class="sort-th hidden md:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">טכני</th>
                 <th data-sort="pf" class="sort-th hidden sm:table-cell cursor-pointer hover:text-[#0038b8] py-3 px-2 text-center">זכות</th>
@@ -1634,10 +1634,10 @@
                 <span class="font-extrabold text-slate-900 text-[11px] sm:text-sm leading-tight">${esc(s.name)}</span>
               </div>
             </td>
-            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center font-black tabular-nums text-[#0038b8] text-xs sm:text-sm">${esc(s.pts)}</td>
             <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums text-slate-700">${esc(s.gp)}</td>
             <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums font-bold text-emerald-700">${esc(s.w)}</td>
             <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums font-bold text-rose-700">${esc(s.l)}</td>
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center font-black tabular-nums text-[#0038b8] text-xs sm:text-sm">${esc(s.pts)}</td>
             <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-600">${esc(s.winPct.toFixed(0))}%</td>
             <td class="hidden md:table-cell py-3 px-2 text-center tabular-nums ${esc(s.tech > 0 ? 'font-bold text-amber-700' : 'text-slate-400')}">${esc(s.tech)}</td>
             <td class="hidden sm:table-cell py-3 px-2 text-center tabular-nums text-slate-700">${esc(s.hasPF ? s.pf : '—')}</td>
