@@ -440,14 +440,9 @@
 
       <div id="matchSubTabsBar" class="flex flex-wrap items-center justify-between gap-2">
         <div class="inline-flex items-center gap-1 bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-1 shadow-sm">
-          <button data-match-sub="resumen" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">סיכום</button>
           <button data-match-sub="video" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">▶ שידור / צפייה</button>
           <button data-match-sub="estadisticas" class="match-sub-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition">📊 סטטיסטיקת שחקנים</button>
         </div>
-      </div>
-
-      <div id="matchSubResumen" class="space-y-4">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="matchKeysGrid"></div>
       </div>
 
       <div id="matchSubVideo" class="hidden bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4"></div>
@@ -5164,10 +5159,9 @@
       const isILMatch = /^1575/.test(String(l.id));
       const hasVideo = !!getMatchVideoUrl(g);
       const hasSheet = !!loadSavedScoresheets()[`${g.home}|${g.away}|${g.date}`];
-      // מציגים רק לשוניות שיש בהן תוכן: סיכום (כשיש רבעים), שידור (כשיש קישור, או למנהל),
+      // מציגים רק לשוניות שיש בהן תוכן: שידור (כשיש קישור, או למנהל),
       // סטטיסטיקת שחקנים (כשפוענח טופס, או למנהל שמעלה אותו). עם לשונית אחת אין סרגל לשוניות בכלל.
       const subTabs = [];
-      if (hasQ) subTabs.push('resumen');
       if (hasVideo || state.isAdmin) subTabs.push('video');
       if (isILMatch && (hasSheet || state.isAdmin)) subTabs.push('estadisticas');
       if (!subTabs.includes(state.matchSubTab)) state.matchSubTab = subTabs[0] || 'resumen';
@@ -5179,7 +5173,6 @@
         b.classList.toggle('scored-tab-active', act);
         b.classList.toggle('text-slate-600', !act);
       });
-      document.getElementById('matchSubResumen').classList.toggle('hidden', activeSub !== 'resumen');
       document.getElementById('matchSubVideo').classList.toggle('hidden', activeSub !== 'video');
       const estPanelEl = document.getElementById('matchSubEstadisticas');
       estPanelEl.classList.toggle('hidden', activeSub !== 'estadisticas');
@@ -5221,37 +5214,6 @@
           </div>
         `;
         document.getElementById('mcAddVideoBtn')?.addEventListener('click', () => openVideoModal(g.id, `${g.home} — ${g.away} (${g.date})`, ''));
-      }
-      const keysEl = document.getElementById('matchKeysGrid');
-      if (hasQ) {
-        const diffs = g.qHome.map((v, i) => v - g.qAway[i]);
-        let cum = 0, maxHomeLead = 0, maxAwayLead = 0, bestQIdx = 0;
-        diffs.forEach((d, i) => {
-          cum += d;
-          if (cum > maxHomeLead) maxHomeLead = cum;
-          if (-cum > maxAwayLead) maxAwayLead = -cum;
-          if (Math.abs(d) > Math.abs(diffs[bestQIdx])) bestQIdx = i;
-        });
-        keysEl.innerHTML = `
-          <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
-            <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${esc(g.home)})</div>
-            <div class="text-2xl font-black text-[#0038b8] tabular-nums mt-0.5"><span dir="ltr">+${esc(maxHomeLead)}</span></div>
-          </div>
-          <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
-            <div class="text-[11px] font-bold text-slate-500">יתרון שיא (${esc(g.away)})</div>
-            <div class="text-2xl font-black text-rose-600 tabular-nums mt-0.5"><span dir="ltr">+${esc(maxAwayLead)}</span></div>
-          </div>
-          <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
-            <div class="text-[11px] font-bold text-slate-500">הרבע המכריע</div>
-            <div class="text-xl font-black text-slate-900 mt-0.5">${esc(bestQIdx < 4 ? `Q${bestQIdx + 1}` : 'Q5')}</div>
-          </div>
-          <div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-xl p-3.5 shadow-sm">
-            <div class="text-[11px] font-bold text-slate-500">פער ברבע המכריע</div>
-            <div class="text-xl font-black text-emerald-700 tabular-nums mt-0.5">${esc(`${g.qHome[bestQIdx]}-${g.qAway[bestQIdx]}`)}</div>
-          </div>
-        `;
-      } else {
-        keysEl.innerHTML = '';
       }
     }
 
