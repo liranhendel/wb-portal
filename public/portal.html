@@ -200,6 +200,13 @@
       footer { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)) !important; }
       html { overscroll-behavior-y: contain; }   /* הרענון בגרירה הוא שלנו, לא של הדפדפן */
     }
+    /* פס ההתקנה (טלפון, מעל הניווט התחתון) */
+    @keyframes installBarIn { from { transform: translateY(140%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    #installBar:not(.hidden) { animation: installBarIn .32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @media (max-width: 639px) {
+      html.install-bar-on footer { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom) + 5rem) !important; }
+    }
+    @media (display-mode: standalone) { #installBar { display: none !important; } }
     @media (display-mode: standalone) and (min-width: 640px) {
       .top-bar-safe { padding-top: max(0.75rem, env(safe-area-inset-top)) !important; }
     }
@@ -524,6 +531,19 @@
   <nav id="mobileNav" aria-label="ניווט ראשי" class="sm:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-6px_20px_-12px_rgba(10,20,47,0.35)]" style="padding-bottom: env(safe-area-inset-bottom);">
     <div id="mobileNavInner" class="grid grid-cols-5"></div>
   </nav>
+
+  <!-- פס התקנה על מסך הבית: טלפון בלבד, רק למי שעוד לא התקין -->
+  <div id="installBar" role="region" aria-label="התקנת האפליקציה" class="hidden sm:hidden fixed inset-x-0 z-[39] px-2.5 pointer-events-none" style="bottom: 64px;">
+    <div class="pointer-events-auto theme-bg text-white rounded-2xl shadow-xl ring-1 ring-white/25 flex items-center gap-2.5 p-2.5">
+      <img src="/icons/icon-192.png" alt="" width="44" height="44" class="w-11 h-11 rounded-xl bg-white shrink-0" />
+      <button type="button" id="installBarOpen" class="flex-1 min-w-0 text-right min-h-[44px]">
+        <span class="block font-black text-[15px] leading-tight">התקינו את האפליקציה</span>
+        <span class="block text-xs font-bold text-white/85 leading-snug truncate">פתיחה מהירה ממסך הבית, כמו אפליקציה</span>
+      </button>
+      <button type="button" id="installBarGo" class="shrink-0 min-h-[44px] px-4 rounded-xl bg-white theme-text font-black text-sm active:opacity-80">התקנה</button>
+      <button type="button" id="installBarClose" aria-label="סגירה" class="shrink-0 w-9 min-h-[44px] text-white/85 text-lg font-bold">✕</button>
+    </div>
+  </div>
 
   <!-- Mobile bottom sheet (country picker / more) -->
   <div id="mobileSheetRoot" class="hidden fixed inset-0 z-[60] sm:hidden">
@@ -5872,21 +5892,47 @@
       openSheet('עוד', `<div class="space-y-0.5">${rows}</div>`);
     }
     // ---- התקנה על מסך הבית (PWA) ----
+    // פס קבוע מעל הניווט התחתון + חלון קופץ אחרי כמה שניות, רק בטלפון ורק למי שעוד לא התקין.
+    // אנדרואיד/כרום: beforeinstallprompt נשמר ומופעל בלחיצה. אייפון: אין אירוע כזה, מציגים הוראות (שיתוף ← הוסף למסך הבית).
+    const INSTALL_KEY = 'wbp_install_v1';
+    const INSTALL_BAR_SNOOZE_DAYS = 3;       // אחרי ✕ או ביטול – הפס חוזר כעבור 3 ימים
+    const INSTALL_POPUP_SNOOZE_DAYS = 14;    // החלון הקופץ מופיע לכל היותר פעם בשבועיים
+    const INSTALL_POPUP_DELAY_MS = 7000;
+    const installUi = { popupShown: false, barClosed: false, popupTimer: null, tries: 0 };
     let deferredInstall = null;
-    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
-    window.addEventListener('appinstalled', () => { deferredInstall = null; });
+    function readInstallState() {
+      try { const v = JSON.parse(localStorage.getItem(INSTALL_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+    }
+    function writeInstallState(patch) {
+      try { localStorage.setItem(INSTALL_KEY, JSON.stringify(Object.assign(readInstallState(), patch))); } catch (e) {}
+    }
+    function installSnoozed(kind) {
+      const s = readInstallState();
+      return s.done === true || Number(s[kind]) > Date.now();
+    }
+    function snoozeInstall(kind, days) { writeInstallState({ [kind]: Date.now() + days * 864e5 }); }
     function isStandalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
     function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
-    function canOfferInstall() { return !isStandalone() && (!!deferredInstall || isIOS()); }
-    function startInstall() {
-      if (deferredInstall) {
-        const ev = deferredInstall;
-        deferredInstall = null;
-        ev.prompt();
-        return;
-      }
+    // דפדפנים מובנים באפליקציות (פייסבוק, אינסטגרם, וואטסאפ...) לא יכולים להוסיף למסך הבית
+    function isInAppBrowser() { return /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|WhatsApp|GSA\//i.test(navigator.userAgent); }
+    function canOfferInstall() { return !isStandalone() && (!!deferredInstall || (isIOS() && !isInAppBrowser())); }
+    function installBarWanted() { return isMobile() && !installUi.barClosed && canOfferInstall() && !installSnoozed('bar'); }
+    function positionInstallBar() {
+      const bar = document.getElementById('installBar');
+      const nav = document.getElementById('mobileNav');
+      if (bar) bar.style.bottom = ((nav ? nav.offsetHeight : 56) + 8) + 'px';
+    }
+    function refreshInstallUi() {
+      const bar = document.getElementById('installBar');
+      if (!bar) return;
+      const show = installBarWanted();
+      if (show) positionInstallBar();
+      bar.classList.toggle('hidden', !show);
+      document.documentElement.classList.toggle('install-bar-on', show);
+    }
+    function installStepsHtml() {
       const step = (n, t) => `<li class="flex items-start gap-3"><span class="shrink-0 w-7 h-7 rounded-full theme-bg text-white text-sm font-black inline-flex items-center justify-center">${n}</span><span class="pt-0.5">${t}</span></li>`;
-      openSheet('התקנה על מסך הבית', `
+      return `
         <div class="px-2 pt-1 pb-2 space-y-3.5 text-[15px] font-bold text-slate-800">
           <p class="text-sm font-semibold text-slate-500">באייפון ההתקנה נעשית דרך ספארי:</p>
           <ol class="space-y-3.5">
@@ -5894,8 +5940,77 @@
             ${step(2, 'גוללים ובוחרים <b>״הוסף למסך הבית״</b>')}
             ${step(3, 'לוחצים <b>״הוסף״</b> – והאתר נפתח כמו אפליקציה')}
           </ol>
+        </div>`;
+    }
+    function startInstall() {
+      if (deferredInstall) {
+        const ev = deferredInstall;
+        deferredInstall = null;
+        try { ev.prompt(); } catch (e) {}
+        Promise.resolve(ev.userChoice).then(r => {
+          if (r && r.outcome === 'accepted') writeInstallState({ done: true });
+          else snoozeInstall('bar', INSTALL_BAR_SNOOZE_DAYS);
+        }).catch(() => {}).then(refreshInstallUi);
+        refreshInstallUi();
+        return;
+      }
+      snoozeInstall('bar', 7);   // ראו את ההוראות – לא צריך להמשיך להציק
+      refreshInstallUi();
+      openSheet('התקנה על מסך הבית', installStepsHtml());
+    }
+    function showInstallPopup() {
+      installUi.popupShown = true;
+      snoozeInstall('popup', INSTALL_POPUP_SNOOZE_DAYS);
+      openSheet('התקנת האפליקציה', `
+        <div data-install-popup class="px-2 pb-2 text-center">
+          <img src="/icons/icon-192.png" alt="" width="80" height="80" class="w-20 h-20 rounded-[22px] mx-auto shadow-lg ring-1 ring-slate-200" />
+          <p class="mt-3 font-black text-lg text-slate-900">כדורסל בכיסאות על מסך הבית</p>
+          <ul class="mt-3 space-y-1.5 text-sm font-bold text-slate-600 text-right inline-block">
+            <li>✓ פתיחה בלחיצה אחת, כמו אפליקציה</li>
+            <li>✓ מסך מלא, בלי סרגל דפדפן</li>
+            <li>✓ נטען מהר יותר, גם ברשת איטית</li>
+          </ul>
+          <button type="button" data-install-go class="mt-4 w-full min-h-[52px] rounded-2xl theme-bg text-white font-black text-base active:opacity-90">התקנה</button>
+          <button type="button" data-install-later class="w-full min-h-[48px] mt-1 text-slate-500 font-extrabold text-sm">לא עכשיו</button>
         </div>`);
     }
+    function tryInstallPopup() {
+      installUi.popupTimer = null;
+      if (installUi.popupShown || !isMobile() || !canOfferInstall() || installSnoozed('popup')) return;
+      const ae = document.activeElement;
+      const busy = sheetIsOpen || !msEl.root.classList.contains('hidden') ||
+        (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) || document.visibilityState !== 'visible';
+      if (busy) {   // המשתמש באמצע משהו: מנסים שוב בעוד רגע (עד 3 פעמים)
+        if (++installUi.tries <= 3) installUi.popupTimer = setTimeout(tryInstallPopup, 15000);
+        return;
+      }
+      showInstallPopup();
+    }
+    function queueInstallPopup() {
+      if (installUi.popupTimer || installUi.popupShown) return;
+      installUi.popupTimer = setTimeout(tryInstallPopup, Math.max(1500, INSTALL_POPUP_DELAY_MS - performance.now()));
+    }
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstall = e;
+      if (readInstallState().done) writeInstallState({ done: false });   // האירוע מגיע רק כשהאפליקציה לא מותקנת
+      refreshInstallUi();
+      queueInstallPopup();
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstall = null;
+      writeInstallState({ done: true });
+      if (sheetIsOpen && sheetEl.body.querySelector('[data-install-popup]')) closeSheet();
+      refreshInstallUi();
+    });
+    document.getElementById('installBarGo').addEventListener('click', startInstall);
+    document.getElementById('installBarOpen').addEventListener('click', startInstall);
+    document.getElementById('installBarClose').addEventListener('click', () => {
+      installUi.barClosed = true;
+      snoozeInstall('bar', INSTALL_BAR_SNOOZE_DAYS);
+      refreshInstallUi();
+    });
+    window.addEventListener('resize', () => { if (!document.getElementById('installBar').classList.contains('hidden')) positionInstallBar(); });
     function handleMore(id) {
       if (id === 'install') { startInstall(); return; }
       if (id === 'search') { openSearchOverlay(); return; }
@@ -5929,6 +6044,16 @@
       if (c) { closeSheet(); selectCountry(c.dataset.sheetCountry); return; }
       const m = e.target.closest('[data-more]');
       if (m) { closeSheet(); handleMore(m.dataset.more); return; }
+      if (e.target.closest('[data-install-later]')) { closeSheet(); return; }
+      if (e.target.closest('[data-install-go]')) {
+        if (deferredInstall) { closeSheet(); startInstall(); return; }
+        // אייפון: מחליפים את החלון להוראות, בלי לסגור ולפתוח מחדש
+        snoozeInstall('bar', 7);
+        refreshInstallUi();
+        sheetEl.title.textContent = 'התקנה על מסך הבית';
+        sheetEl.body.innerHTML = installStepsHtml();
+        return;
+      }
       if (e.target.closest('a')) closeSheet();
     });
     sheetEl.backdrop.addEventListener('click', closeSheet);
@@ -6038,9 +6163,11 @@
         });
       }, { passive: true });
 
-      mqMobile.addEventListener('change', () => { closeSheet(); closeSearchOverlay(); renderAll(); });
+      mqMobile.addEventListener('change', () => { closeSheet(); closeSearchOverlay(); renderAll(); refreshInstallUi(); });
     }
     initMobileShell();
+    refreshInstallUi();
+    queueInstallPopup();
 
     // Global Quick Search
     const gSearch = document.getElementById('globalQuickSearch');
