@@ -3921,6 +3921,7 @@
     function syncLocalToCentralIfAdmin() {
       if (!state.isAdmin || CENTRAL_STORE_CONFIGURED !== true || _didSyncLocalToCentral) return;
       _didSyncLocalToCentral = true;
+      setTimeout(() => cleanupLegacyDecodedRosters(), 0);
       try {
         const localSheets = JSON.parse(localStorage.getItem(SCORESHEET_STORAGE_KEY) || '{}');
         Object.entries(localSheets).forEach(([k, v]) => {
@@ -3933,7 +3934,7 @@
       try {
         const localRosters = JSON.parse(localStorage.getItem(ROSTERS_STORAGE_KEY) || '{}');
         Object.entries(localRosters).forEach(([k, v]) => {
-          if (Array.isArray(v) && v.length && !CENTRAL_ROSTERS[k]) {
+          if (Array.isArray(v) && v.length && !CENTRAL_ROSTERS[k] && !isLegacyDecodedRosterKey(k)) {
             CENTRAL_ROSTERS[k] = v;
             pushCentralPortalItem('roster', k, v);
           }
@@ -4045,7 +4046,7 @@
       return mergeRosterLists(
         SEEDED_ROSTERS[scopedKey] || SEEDED_ROSTERS[teamName] || [],
         LIVE_TEAM_ROSTERS[scopedKey] || LIVE_TEAM_ROSTERS[teamName] || [],
-        saved[scopedKey] || saved[teamName] || []
+        saved[scopedKey] || []   // סגל שיובא מ-JSON מאומת. סגלים ישנים בשם קבוצה בלבד (משמות מפענוח) לא נכללים
       );
     }
 
@@ -4202,6 +4203,33 @@
       updateAdminUiBadge();
       closeRosterEditor();
       renderAll();
+    }
+
+    // ===== ניקוי סגלים שנשמרו מפענוחים (מנהל, חד-פעמי) =====
+    // עד עכשיו כל פענוח שעבר את הבדיקות שמר את השחקנים שנקראו בטופס לסגל השמור של הקבוצה, במפתח בשם הקבוצה בלבד, כולל שמות שנקראו לא נכון.
+    // השמירה הזאת בוטלה והסגלים האלה כבר לא מוצגים. כשמנהל פותח את האתר הם נמחקים מהמאגר המרכזי.
+    // נשארים: סגלים שיובאו מ-JSON מאומת (<ליגה>::<קבוצה>) וסגלים רשמיים שנערכו (official::<ליגה>::<קבוצה>).
+    function isLegacyDecodedRosterKey(k) { return typeof k === 'string' && k !== '' && !k.includes('::'); }
+    let _legacyRosterCleanupRunning = false;
+    async function cleanupLegacyDecodedRosters() {
+      if (!state.isAdmin || CENTRAL_STORE_CONFIGURED !== true || _legacyRosterCleanupRunning) return;
+      const keys = Object.keys(CENTRAL_ROSTERS).filter(isLegacyDecodedRosterKey);
+      if (!keys.length) return;
+      _legacyRosterCleanupRunning = true;
+      const removed = [];
+      try {
+        for (const k of keys) {
+          const res = await postRosterItem(k, null);
+          if (!res.ok || res.localOnly) break;   // למשל התחברות שפגה: ננסה שוב בפעם הבאה
+          delete CENTRAL_ROSTERS[k];
+          setLocalRosterItem(k, null);
+          removed.push(k);
+        }
+      } finally { _legacyRosterCleanupRunning = false; }
+      if (removed.length) {
+        renderAll();
+        alert('נוקו ' + removed.length + ' סגלים ישנים שנשמרו מפענוחים (' + removed.join(', ') + '). הסגלים הרשמיים והמיובאים לא נגעו.');
+      }
     }
 
     function aggregateLeaguePlayerStats(league) {
@@ -4852,11 +4880,7 @@
             const review = json.review || { level: 'ok', reasons: [] };
             const commitDecoded = (trusted) => {
               saveDecodedScoresheet(mKey, json.data);
-              // הסגלים מתעדכנים רק מפענוח שעבר את כל הבדיקות, כדי שפענוח שגוי לא יזהם אותם
-              if (trusted) {
-                if (json.data?.homeTeam?.players) saveTeamRoster(g.home, json.data.homeTeam.players);
-                if (json.data?.awayTeam?.players) saveTeamRoster(g.away, json.data.awayTeam.players);
-              }
+              // שמות מהפענוח לא נשמרים לסגל: שם שנקרא לא נכון היה נכנס לסגל וחוזר בכל פענוח הבא. הסגל הוא הסגל הרשמי בלבד.
               if (json.data?.quarterScores?.home && json.data?.quarterScores?.away && !g.qHome) {
                 g.qHome = json.data.quarterScores.home;
                 g.qAway = json.data.quarterScores.away;
@@ -4954,7 +4978,6 @@
               if (nFg3 !== undefined) p.fg3Made = nFg3 === '' ? null : parseInt(nFg3, 10);
               if (nFt !== undefined) p.ftMade = nFt === '' ? null : parseInt(nFt, 10);
               saveDecodedScoresheet(mKey, saved);
-              saveTeamRoster(teamName, [p]);
             }
             editingPlayerRowKey = null;
             renderMatchScoresheetPanel(g, l);
@@ -6634,6 +6657,7 @@
           updateAdminUiBadge();
           renderAll();
           if (state.activeMatchId) openMatchCenter(state.activeMatchId, state.activeMatchLeagueId);
+          cleanupLegacyDecodedRosters();
         } catch {
           alert('אימות מנהל זמין רק באתר המפורסם ב-Vercel.');
         }
