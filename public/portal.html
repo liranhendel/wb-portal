@@ -572,6 +572,7 @@
 
   <footer class="border-t border-slate-200 bg-white py-4 px-4 text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
     <span id="portalFooterText">פורטל תחרויות כדורסל בכיסאות גלגלים ישראל · נתוני אמת מ-Loglig (עונת 2026/27 · ליגת העל, לאומית א׳ ולאומית ב׳)</span>
+    <button id="footerInstallBtn" type="button" class="hidden sm:hidden text-[11px] font-bold theme-text cursor-pointer">📲 התקנה על מסך הבית</button>
     <button id="footerAdminBtn" type="button" class="text-[11px] font-bold text-slate-400 hover:text-[#0038b8] transition cursor-pointer">🔐 כניסת מנהל</button>
   </footer>
 
@@ -5755,7 +5756,6 @@
       calendar: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
       table: '<path d="M5 21V11M12 21V4M19 21v-7"/>',
       users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.2c2.7.2 4.5 2 4.5 5"/>',
-      more: '<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
       search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
       chevron: '<path d="m6 9 6 6 6-6"/>',
       trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
@@ -5799,15 +5799,14 @@
       { id: 'calendario', label: 'לוח', icon: 'calendar' },
       { id: 'clasificacion', label: 'טבלה', icon: 'table' },
       { id: 'equipos', label: 'קבוצות', icon: 'users' },
-      { id: 'more', label: 'עוד', icon: 'more' }
+      { id: 'copa', label: 'גביע', icon: 'trophy' }   // רק במדינה עם גביע (ישראל)
     ];
     function mobileActiveNav() {
       if (state.detailView) return null;
       if (state.mobileHome) return 'home';
-      return ['calendario', 'clasificacion', 'equipos'].includes(state.mainTab) ? state.mainTab : 'more';
+      return MNAV.some(i => i.id === state.mainTab) ? state.mainTab : null;
     }
     function goMobileTab(id) {
-      if (id === 'more') { openMoreSheet(); return; }
       const same = mobileActiveNav() === id;
       state.detailView = null;
       if (id === 'home') state.mobileHome = true;
@@ -5890,30 +5889,6 @@
         </div>`);
       renderMobileFilterRow(lastCalendarCount);
     }
-    function openMoreSheet() {
-      const c = COUNTRIES[state.country];
-      const items = [];
-      if (c.hasCup) items.push({ id: 'copa', icon: 'trophy', label: 'גביע המדינה' });
-      items.push({ id: 'search', icon: 'search', label: 'חיפוש קבוצה' });
-      if (canOfferInstall()) items.push({ id: 'install', icon: 'install', label: 'התקנה על מסך הבית' });
-      const rowCls = 'w-full flex items-center gap-3.5 px-3 rounded-2xl text-right min-h-[56px] text-[15px] font-extrabold text-slate-900 active:bg-slate-100';
-      let rows = items.map(i => `
-        <button type="button" data-more="${esc(i.id)}" class="${rowCls}">
-          <span class="theme-text">${mIcon(i.icon)}</span>
-          <span class="flex-1">${esc(i.label)}</span>
-          ${mIcon('chevron', 'rotate-90 w-5 h-5 text-slate-300')}
-        </button>`).join('');
-      const src = safeUrl(getLeague().tableUrl);
-      if (src) {
-        rows += `
-        <a href="${esc(src)}" target="_blank" rel="noopener noreferrer" class="${rowCls}">
-          <span class="theme-text">${mIcon('link')}</span>
-          <span class="flex-1">${esc(state.country === 'IL' ? 'הטבלה באתר ההתאחדות (Loglig)' : 'אתר המקור של הליגה')}</span>
-          ${mIcon('chevron', 'rotate-90 w-5 h-5 text-slate-300')}
-        </a>`;
-      }
-      openSheet('עוד', `<div class="space-y-0.5">${rows}</div>`);
-    }
     // ---- התקנה על מסך הבית (PWA) ----
     // פס קבוע מעל הניווט התחתון + חלון קופץ אחרי כמה שניות, רק בטלפון ורק למי שעוד לא התקין.
     // אנדרואיד/כרום: beforeinstallprompt נשמר ומופעל בלחיצה. אייפון: אין אירוע כזה, מציגים הוראות (שיתוף ← הוסף למסך הבית).
@@ -5952,6 +5927,9 @@
       if (show) positionInstallBar();
       bar.classList.toggle('hidden', !show);
       document.documentElement.classList.toggle('install-bar-on', show);
+      // קישור קבוע בתחתית העמוד: דרך להתקין גם אחרי שסגרו את הפס
+      const fb = document.getElementById('footerInstallBtn');
+      if (fb) fb.classList.toggle('hidden', !(isMobile() && canOfferInstall()));
     }
     function installStepsHtml() {
       const step = (n, t) => `<li class="flex items-start gap-3"><span class="shrink-0 w-7 h-7 rounded-full theme-bg text-white text-sm font-black inline-flex items-center justify-center">${n}</span><span class="pt-0.5">${t}</span></li>`;
@@ -6027,6 +6005,7 @@
       refreshInstallUi();
     });
     document.getElementById('installBarGo').addEventListener('click', startInstall);
+    document.getElementById('footerInstallBtn').addEventListener('click', startInstall);
     document.getElementById('installBarOpen').addEventListener('click', startInstall);
     document.getElementById('installBarClose').addEventListener('click', () => {
       installUi.barClosed = true;
@@ -6034,15 +6013,6 @@
       refreshInstallUi();
     });
     window.addEventListener('resize', () => { if (!document.getElementById('installBar').classList.contains('hidden')) positionInstallBar(); });
-    function handleMore(id) {
-      if (id === 'install') { startInstall(); return; }
-      if (id === 'search') { openSearchOverlay(); return; }
-      state.detailView = null;
-      state.mobileHome = false;
-      state.mainTab = id;
-      renderAll();
-      window.scrollTo({ top: 0 });
-    }
     sheetEl.body.addEventListener('change', e => {
       const id = e.target.id;
       if (id === 'sheetFilterTeam') state.filterTeam = e.target.value;
@@ -6065,8 +6035,6 @@
       }
       const c = e.target.closest('[data-sheet-country]');
       if (c) { closeSheet(); selectCountry(c.dataset.sheetCountry); return; }
-      const m = e.target.closest('[data-more]');
-      if (m) { closeSheet(); handleMore(m.dataset.more); return; }
       if (e.target.closest('[data-install-later]')) { closeSheet(); return; }
       if (e.target.closest('[data-install-go]')) {
         if (deferredInstall) { closeSheet(); startInstall(); return; }
@@ -6139,6 +6107,11 @@
       });
 
       const c = COUNTRIES[state.country];
+      const navInner = document.getElementById('mobileNavInner');
+      navInner.classList.toggle('grid-cols-5', !!c.hasCup);
+      navInner.classList.toggle('grid-cols-4', !c.hasCup);
+      const cupNavBtn = navInner.querySelector('[data-mnav="copa"]');
+      if (cupNavBtn) cupNavBtn.classList.toggle('hidden', !c.hasCup);
       document.getElementById('mobileCountryBtn').innerHTML = `${flagSvg(c.code)}<span>${esc(c.name)}</span>${mIcon('chevron', 'w-4 h-4 opacity-80')}`;
       document.getElementById('mobileSearchBtn').innerHTML = mIcon('search', 'w-5 h-5');
 
