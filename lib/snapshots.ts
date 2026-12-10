@@ -1,0 +1,182 @@
+import crypto from "crypto";
+import { hashToMap, isCentralStoreConfigured, redisCommand, redisPipeline } from "@/lib/centralStore";
+import { SEASON } from "@/lib/season";
+import type { LeagueSyncPayload } from "@/lib/syncSources";
+
+/**
+ * עותק אחרון תקין לכל ליגה.
+ * כל משיכה מוצלחת מהמקור נשמרת (רק כשהנתונים השתנו), וכשמקור לא עונה, מחזיר נתונים חסרים
+ * או מספר משחקים שירד פתאום, השרת מגיש את העותק האחרון ומסמן אותו כישן (stale) עם מועד העדכון שלו.
+ * המפתחות כוללים את תווית העונה, כך שעונה חדשה לא נופלת לעותק של העונה הקודמת.
+ */
+const KEY_SUFFIX = SEASON.label.replace(/\W+/g, "_");
+const DATA_KEY = `wb_portal:league_snap_data:${KEY_SUFFIX}`;
+const META_KEY = `wb_portal:league_snap_meta:${KEY_SUFFIX}`;
+
+/** כל כמה זמן לכל היותר מעדכנים את "נבדק לאחרונה" במטא-דאטה כשהנתונים לא השתנו (כדי לא לכתוב בכל בקשה). */
+const META_TOUCH_MS = 60 * 60 * 1000;
+
+export type LeagueBody = Omit<LeagueSyncPayload, "lastSync">;
+
+export interface LeagueMeta {
+  /** מתי הנתונים של הליגה השתנו לאחרונה */
+  changedAt: string;
+  /** מתי המקור החזיר לאחרונה נתונים תקינים */
+  lastOkAt: string;
+  hash: string;
+  standings: number;
+  results: number;
+  upcoming: number;
+  lastFailAt?: string;
+  lastFailReason?: string;
+}
+
+export type LeagueState = "live" | "stale" | "missing";
+
+export interface LeagueStatus {
+  id: string;
+  state: LeagueState;
+  /** מתי הנתונים שמוגשים נמשכו מהמקור */
+  updatedAt: string | null;
+  reason?: string;
+  standings: number;
+  results: number;
+  upcoming: number;
+}
+
+/** הנתונים עצמם בלבד, בלי שדות תצוגה, כדי שה-hash ישתנה רק כשמשהו בליגה באמת השתנה. */
+export function leagueBody(lg: Partial<LeagueSyncPayload> & Record<string, unknown>): LeagueBody {
+  const out: LeagueBody = {};
+  if (lg.standings) out.standings = lg.standings;
+  if (lg.results) out.results = lg.results;
+  if (lg.upcoming) out.upcoming = lg.upcoming;
+  if (lg.teamLogos) out.teamLogos = lg.teamLogos;
+  return out;
+}
+
+export function bodyHash(body: LeagueBody): string {
+  return crypto.createHash("sha1").update(JSON.stringify(body)).digest("hex").slice(0, 16);
+}
+
+/**
+ * למה אי אפשר לסמוך על הנתונים שהגיעו עכשיו מהמקור, או null אם הם תקינים.
+ * ירידה חדה במספר התוצאות או הקבוצות לעומת העותק האחרון מעידה בדרך כלל על שינוי במבנה העמוד של המקור.
+ */
+export function freshProblem(fresh: LeagueBody | undefined, meta: LeagueMeta | undefined): string | null {
+  if (!fresh) return "המקור לא החזיר נתונים";
+  if (!fresh.standings || fresh.standings.length === 0) return "אין טבלה";
+  if (!fresh.results) return "אין לוח תוצאות";
+  if (meta) {
+    if (meta.results >= 5 && fresh.results.length < Math.floor(meta.results * 0.6)) {
+      return `ירידה חשודה במספר התוצאות (${fresh.results.length} במקום ${meta.results})`;
+    }
+    if (fresh.standings.length < meta.standings - 1) {
+      return `ירידה חשודה במספר הקבוצות (${fresh.standings.length} במקום ${meta.standings})`;
+    }
+  }
+  return null;
+}
+
+export async function readSnapshotMeta(): Promise<Record<string, LeagueMeta>> {
+  if (!isCentralStoreConfigured()) return {};
+  try {
+    return hashToMap<LeagueMeta>(await redisCommand(["HGETALL", META_KEY]));
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * מחיל את מנגנון העותק האחרון על הליגות שנבנו עכשיו. משנה את `leagues` במקום:
+ * ליגה תקינה נשארת ומקבלת updatedAt של עכשיו; ליגה שנכשלה מוחלפת בעותק האחרון (stale: true),
+ * ואם אין עותק היא מוסרת, והדפדפן נשאר עם הנתונים המובנים בדף.
+ * `trustFresh` (מנהל שמבקש רענון טרי): מקבלים נתונים חדשים גם כשהמספרים ירדו, למשל בתחילת עונה.
+ */
+export async function applySnapshots(
+  leagues: Record<string, LeagueSyncPayload & Record<string, unknown>>,
+  expectedIds: string[],
+  opts: { trustFresh?: boolean; now?: Date } = {}
+): Promise<LeagueStatus[]> {
+  const now = opts.now ?? new Date();
+  const nowIso = now.toISOString();
+  const configured = isCentralStoreConfigured();
+  const meta = configured ? await readSnapshotMeta() : {};
+
+  const statuses: LeagueStatus[] = [];
+  const dataWrites: string[] = [];
+  const metaWrites: string[] = [];
+  const needSnapshot: { id: string; reason: string }[] = [];
+
+  for (const id of expectedIds) {
+    const current = leagues[id];
+    const fresh = current ? leagueBody(current) : undefined;
+    const m = meta[id];
+    const problem = opts.trustFresh && fresh?.standings?.length && fresh.results ? null : freshProblem(fresh, m);
+
+    if (!problem && fresh) {
+      const hash = bodyHash(fresh);
+      const changed = !m || m.hash !== hash;
+      const next: LeagueMeta = {
+        changedAt: changed ? nowIso : m.changedAt,
+        lastOkAt: nowIso,
+        hash,
+        standings: fresh.standings?.length ?? 0,
+        results: fresh.results?.length ?? 0,
+        upcoming: fresh.upcoming?.length ?? 0,
+        ...(m?.lastFailAt ? { lastFailAt: m.lastFailAt, lastFailReason: m.lastFailReason } : {})
+      };
+      if (changed) dataWrites.push(id, JSON.stringify(fresh));
+      if (changed || !m || now.getTime() - Date.parse(m.lastOkAt) > META_TOUCH_MS) metaWrites.push(id, JSON.stringify(next));
+      leagues[id] = { ...current, updatedAt: nowIso } as LeagueSyncPayload & Record<string, unknown>;
+      statuses.push({ id, state: "live", updatedAt: nowIso, standings: next.standings, results: next.results, upcoming: next.upcoming });
+    } else {
+      const reason = problem || "לא ידוע";
+      needSnapshot.push({ id, reason });
+      if (m && (m.lastFailReason !== reason || !m.lastFailAt || now.getTime() - Date.parse(m.lastFailAt) > META_TOUCH_MS)) {
+        metaWrites.push(id, JSON.stringify({ ...m, lastFailAt: nowIso, lastFailReason: reason }));
+      }
+    }
+  }
+
+  if (needSnapshot.length) {
+    let snaps: (string | null)[] = [];
+    if (configured) {
+      try {
+        snaps = (await redisCommand<(string | null)[]>(["HMGET", DATA_KEY, ...needSnapshot.map(x => x.id)])) || [];
+      } catch {
+        snaps = [];
+      }
+    }
+    needSnapshot.forEach(({ id, reason }, i) => {
+      let body: LeagueBody | null = null;
+      try {
+        body = snaps[i] ? (JSON.parse(snaps[i] as string) as LeagueBody) : null;
+      } catch {
+        body = null;
+      }
+      const m = meta[id];
+      if (body && body.standings?.length) {
+        const updatedAt = m?.lastOkAt || m?.changedAt || null;
+        leagues[id] = { ...body, lastSync: leagues[id]?.lastSync ?? "", stale: true, staleReason: reason, updatedAt } as LeagueSyncPayload & Record<string, unknown>;
+        statuses.push({ id, state: "stale", updatedAt, reason, standings: body.standings?.length ?? 0, results: body.results?.length ?? 0, upcoming: body.upcoming?.length ?? 0 });
+      } else {
+        delete leagues[id];
+        statuses.push({ id, state: "missing", updatedAt: null, reason, standings: 0, results: 0, upcoming: 0 });
+      }
+    });
+  }
+
+  if (configured && (dataWrites.length || metaWrites.length)) {
+    const cmds: (string | number)[][] = [];
+    if (dataWrites.length) cmds.push(["HSET", DATA_KEY, ...dataWrites]);
+    if (metaWrites.length) cmds.push(["HSET", META_KEY, ...metaWrites]);
+    try {
+      await redisPipeline(cmds);
+    } catch {
+      // שמירה נכשלה: הבקשה הבאה תנסה שוב. לא מפילים בגלל זה את התשובה לגולש.
+    }
+  }
+
+  statuses.sort((a, b) => expectedIds.indexOf(a.id) - expectedIds.indexOf(b.id));
+  return statuses;
+}

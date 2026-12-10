@@ -251,7 +251,7 @@
             <div id="globalSearchDropdown" class="hidden absolute top-10 right-0 w-72 bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-200 overflow-hidden z-50"></div>
           </div>
           <button id="refreshLiveSyncBtn" type="button" title="סנכרון חי מלוגליג (מנהל בלבד)" class="hidden text-[11px] sm:text-xs font-extrabold bg-emerald-400 hover:bg-emerald-300 text-slate-950 border border-emerald-200 px-2.5 sm:px-3 py-1.5 rounded-full transition shadow-sm cursor-pointer shrink-0">🔄 רענן נתונים</button>
-          <a id="headerLogligLink" href="https://loglig.com:2053/LeagueTable/Index?id=15751&seasonId=1795&union=31" target="_blank" rel="noopener noreferrer" class="max-sm:hidden text-[11px] sm:text-xs font-bold bg-white/15 hover:bg-white/25 border border-white/30 px-3 py-1.5 rounded-full transition">Loglig ↗</a>
+          <a id="headerLogligLink" href="https://loglig.com:2053/" target="_blank" rel="noopener noreferrer" class="max-sm:hidden text-[11px] sm:text-xs font-bold bg-white/15 hover:bg-white/25 border border-white/30 px-3 py-1.5 rounded-full transition">Loglig ↗</a>
         </div>
       </div>
     </div>
@@ -353,6 +353,7 @@
         <div id="activeFiltersBar" class="hidden flex flex-wrap items-center gap-1.5 pt-1 text-xs"></div>
       </div>
 
+      <p id="calendarFreshness" class="text-[11px] px-1 empty:hidden"></p>
       <div id="calendarMatchesContainer" class="space-y-5"></div>
     </section>
 
@@ -370,6 +371,7 @@
         <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-l from-slate-50 to-white">
           <div>
             <h2 class="font-black text-base text-slate-900" id="standingsTitle">טבלת דירוג</h2>
+            <p id="standingsFreshness" class="text-[11px] empty:hidden"></p>
             <p class="max-sm:hidden text-[11px] text-slate-500">לחץ על כותרת עמודה למיון דינמי, או על שורת קבוצה לפתיחת עמוד הקבוצה המלא</p>
           </div>
           <a id="standingsLogligBtn" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-extrabold text-[#0038b8] bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-full transition">טבלה ב-Loglig ↗</a>
@@ -566,10 +568,22 @@
   </div>
 
   <footer class="border-t border-slate-200 bg-white py-4 px-4 text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-    <span id="portalFooterText">פורטל תחרויות כדורסל בכיסאות גלגלים ישראל · נתוני אמת מ-Loglig (עונת 2026/27 · ליגת העל, לאומית א׳ ולאומית ב׳)</span>
+    <span id="portalFooterText">פורטל תחרויות כדורסל בכיסאות גלגלים ישראל · נתוני אמת מ-Loglig</span>
     <button id="footerInstallBtn" type="button" class="hidden sm:hidden text-[11px] font-bold theme-text cursor-pointer">📲 התקנה על מסך הבית</button>
+    <button id="footerSourcesBtn" type="button" class="hidden text-[11px] font-bold text-slate-500 hover:text-[#0038b8] transition cursor-pointer">📡 מצב מקורות</button>
     <button id="footerAdminBtn" type="button" class="text-[11px] font-bold text-slate-400 hover:text-[#0038b8] transition cursor-pointer">🔐 כניסת מנהל</button>
   </footer>
+
+  <!-- מצב המקורות (מנהל): מתי כל ליגה נמשכה לאחרונה בהצלחה, והכשל האחרון -->
+  <div id="sourcesModal" class="hidden fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="sourcesModalTitle">
+    <div class="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[88dvh] flex flex-col">
+      <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200">
+        <h3 id="sourcesModalTitle" class="font-black text-base text-slate-900">מצב מקורות הנתונים</h3>
+        <button type="button" data-close-sources class="w-9 h-9 rounded-full hover:bg-slate-100 text-slate-500 font-black" aria-label="סגירה">✕</button>
+      </div>
+      <div id="sourcesModalBody" class="p-4 overflow-y-auto text-sm"></div>
+    </div>
+  </div>
 
   <script>
     // ---- הגנת XSS: כל נתון חיצוני שנכנס ל-innerHTML עובר דרך esc(), וכל כתובת דרך safeUrl() ----
@@ -598,16 +612,21 @@
       return /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(s) ? s : '';
     }
 
+    // ===================== העונה: מקום אחד בצד הדפדפן =====================
+    // במעבר עונה מעדכנים כאן ובקובץ lib/season.ts בשרת. הנתונים המובנים למטה (LEAGUES, CUP_DATA) הם של העונה הזו.
+    const SEASON = { label: '2026/27', logligSeasonId: '1795', logligUnion: '31' };
+    const LOGLIG_Q = `seasonId=${SEASON.logligSeasonId}&union=${SEASON.logligUnion}`;
+
     const LEAGUES = {
       '15751': {
         id: '15751',
         name: 'ליגת העל',
-        seasonId: '1795',
+        seasonId: SEASON.logligSeasonId,
         synced: true,
         partialStandings: false,
         lastSync: '03/12/2026',
-        tableUrl: 'https://loglig.com:2053/LeagueTable/Index?id=15751&seasonId=1795&union=31',
-        scheduleUrl: 'https://loglig.com:2053/LeagueTable/Schedules/15751?seasonId=1795',
+        tableUrl: `https://loglig.com:2053/LeagueTable/Index?id=15751&${LOGLIG_Q}`,
+        scheduleUrl: `https://loglig.com:2053/LeagueTable/Schedules/15751?${LOGLIG_Q}`,
         standings: [
           { id: 's_ilan', name: 'אילן ספיבק רמת גן', gp: 4, w: 4, l: 0, tech: 0, pf: 269, pa: 105, pts: 8 },
           { id: 's_tlv', name: 'בית הלוחם תל-אביב', gp: 4, w: 4, l: 0, tech: 0, pf: 291, pa: 200, pts: 8 },
@@ -651,12 +670,12 @@
       '15752': {
         id: '15752',
         name: 'ליגה לאומית א׳',
-        seasonId: '1795',
+        seasonId: SEASON.logligSeasonId,
         synced: true,
         partialStandings: false,
         lastSync: '30/11/2026',
-        tableUrl: 'https://www.loglig.com:2053/LeagueTable/Index?id=15752&seasonid=1795&union=31',
-        scheduleUrl: 'https://www.loglig.com:2053/LeagueTable/Schedules/15752?seasonId=1795',
+        tableUrl: `https://www.loglig.com:2053/LeagueTable/Index?id=15752&${LOGLIG_Q}`,
+        scheduleUrl: `https://www.loglig.com:2053/LeagueTable/Schedules/15752?${LOGLIG_Q}`,
         standings: [
           { id: 'u23', name: '(עתודה) אלון ספיבק ר״ג', gp: 5, w: 5, l: 0, pf: 275, pa: 216, pts: 10 },
           { id: 'ihf', name: 'אילן חיפה', gp: 5, w: 3, l: 2, pf: 239, pa: 242, pts: 8 },
@@ -675,12 +694,12 @@
       '15753': {
         id: '15753',
         name: 'ליגה לאומית ב׳',
-        seasonId: '1795',
+        seasonId: SEASON.logligSeasonId,
         synced: true,
         partialStandings: false,
         lastSync: '30/11/2026',
-        tableUrl: 'https://loglig.com:2053/LeagueTable/Index?id=15753&seasonId=1795&union=31',
-        scheduleUrl: 'https://loglig.com:2053/LeagueTable/Schedules/15753?seasonId=1795',
+        tableUrl: `https://loglig.com:2053/LeagueTable/Index?id=15753&${LOGLIG_Q}`,
+        scheduleUrl: `https://loglig.com:2053/LeagueTable/Schedules/15753?${LOGLIG_Q}`,
         standings: [
           { id: 'b_golan', name: 'הגולן- ביה״ל חיפה', gp: 4, w: 4, l: 0, pf: 241, pa: 130, pts: 8 },
           { id: 'b_shl', name: 'שלום ראשל״צ', gp: 4, w: 4, l: 0, pf: 203, pa: 141, pts: 8 },
@@ -705,7 +724,7 @@
       id: 'ES_SL',
       country: 'ES',
       name: 'SuperLiga BSR — בית A',
-      seasonId: '2026/27',
+      seasonId: SEASON.label,
       synced: true,
       lastSync: '03/12/2026',
       sourceName: 'BBK Bilbao BSR',
@@ -759,7 +778,7 @@
       id: 'IT_SA',
       country: 'IT',
       name: 'Serie A FIPIC — איטליה',
-      seasonId: '2026/27',
+      seasonId: SEASON.label,
       synced: true,
       lastSync: '03/12/2026',
       sourceName: 'FIPIC',
@@ -821,7 +840,7 @@
       id: 'DE_RBBL1',
       country: 'DE',
       name: 'RBBL1 Bundesliga — גרמניה',
-      seasonId: '2026/27',
+      seasonId: SEASON.label,
       synced: true,
       lastSync: '08/12/2026',
       sourceName: 'RBBL Germany',
@@ -933,10 +952,47 @@
       return g && g.ended === false ? 'שעה טרם פורסמה' : '';
     }
 
+    // ===================== עדכניות הנתונים =====================
+    // לכל ליגה: live (הגיעה מהשרת), updatedAt (מתי נמשכה מהמקור), stale (השרת הגיש עותק אחרון כי המקור לא זמין).
+    // ליגה שלא הגיעה מהשרת מוצגת מהנתונים המובנים בדף, וזה מסומן לגולש רק אחרי שניסיון הטעינה הסתיים.
+    let hydrateSettled = false;
+    function relativeTimeHe(iso, now = Date.now()) {
+      const t = Date.parse(iso);
+      if (!Number.isFinite(t)) return '';
+      const min = Math.max(0, Math.round((now - t) / 60000));
+      if (min < 1) return 'עכשיו';
+      if (min < 60) return `לפני ${min} דק׳`;
+      const h = Math.round(min / 60);
+      if (h < 24) return h === 1 ? 'לפני שעה' : `לפני ${h} שעות`;
+      const d = new Date(t);
+      return `ב-${d.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric' })}`;
+    }
+    function dateTimeHe(iso) {
+      const t = Date.parse(iso);
+      if (!Number.isFinite(t)) return '';
+      return new Date(t).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+    function leagueFreshnessHtml(l, now = Date.now()) {
+      if (!l || !hydrateSettled) return '';
+      const warn = txt => `<span class="inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">⚠️ ${esc(txt)}</span>`;
+      if (l.live && l.stale) return warn(`המקור לא זמין כרגע. מוצגים הנתונים האחרונים${l.updatedAt ? ` מ-${dateTimeHe(l.updatedAt)}` : ''}`);
+      if (l.live && l.updatedAt) return `<span class="text-slate-500">עודכן ${esc(relativeTimeHe(l.updatedAt, now))}</span>`;
+      if (!l.live) return warn(`אין חיבור למקור כרגע. מוצגים נתונים שמורים${l.lastSync ? ` מ-${l.lastSync}` : ''}`);
+      return '';
+    }
+    function renderFreshness() {
+      const html = leagueFreshnessHtml(getLeague());
+      ['standingsFreshness', 'calendarFreshness'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.innerHTML !== html) el.innerHTML = html;
+      });
+    }
+    setInterval(renderFreshness, 60 * 1000);
+
     // ===================== OFFICIAL STATE CUP DRAWS (From uploaded PDFs) =====================
     const CUP_DATA = {
       '15751': {
-        title: 'גביע המדינה — ליגת העל (2026/27)',
+        title: `גביע המדינה — ליגת העל (${SEASON.label})`,
         formatNote: 'מוקדמות: משחק אחד · רבע וחצי גמר: הטוב מ-2 משחקים (גומלין) · גמר: משחק אחד.',
         prelims: [
           { num: 1, teamA: 'מג׳ד אל כרום', teamB: 'אריות חיפה', dates: ['03/01/2027 · 20:30'] }
@@ -949,7 +1005,7 @@
         ]
       },
       '15752': {
-        title: 'גביע המדינה — ליגה לאומית א׳ (2026/27)',
+        title: `גביע המדינה — ליגה לאומית א׳ (${SEASON.label})`,
         formatNote: 'שני משחקי מוקדמות ומשחק נוק-אאוט אחד בכל שלב.',
         prelims: [
           { num: 1, teamA: 'בית הלוחם ירושלים', teamB: '(עתודה) אלון ספיבק ר״ג', dates: ['03/01/2027 · 20:15'] },
@@ -963,7 +1019,7 @@
         ]
       },
       '15753': {
-        title: 'גביע המדינה — ליגה לאומית ב׳ (2026/27)',
+        title: `גביע המדינה — ליגה לאומית ב׳ (${SEASON.label})`,
         formatNote: 'שני משחקי מוקדמות ומשחק נוק-אאוט אחד בכל שלב.',
         prelims: [
           { num: 1, teamA: 'כרמיאל', teamB: 'עדי נגב - נחלת ערן', dates: ['04/01/2027 · 19:30'] },
@@ -1068,7 +1124,7 @@
             <div class="rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-amber-50 to-white p-5 shadow-sm">
               <div class="text-4xl mb-2">🏆</div>
               <div class="text-xs font-black text-amber-900">מחזיקת גביע המדינה</div>
-              <div class="text-[11px] text-amber-700 mt-0.5">2026/27</div>
+              <div class="text-[11px] text-amber-700 mt-0.5">${esc(SEASON.label)}</div>
             </div>
           </div>
         </div>
@@ -1129,7 +1185,7 @@
           mHtml = `
             <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border-2 border-amber-300 p-5 shadow-sm text-center space-y-3">
               <div class="text-4xl">🏆</div>
-              <div class="font-black text-base text-amber-900">גמר גביע המדינה 2026/27</div>
+              <div class="font-black text-base text-amber-900">גמר גביע המדינה ${esc(SEASON.label)}</div>
               <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-extrabold text-slate-800 space-y-2">
                 <div>מנצחת חצי גמר 1</div>
                 <div class="text-amber-600 text-[11px]">נגד</div>
@@ -1343,8 +1399,8 @@
       const ftEl = document.getElementById('portalFooterText');
       if (ftEl) {
         ftEl.textContent = state.country === 'IL'
-          ? 'פורטל תחרויות כדורסל בכיסאות גלגלים ישראל · נתוני אמת מ-Loglig (עונת 2026/27 · ליגת העל, לאומית א׳ ולאומית ב׳)'
-          : `פורטל כדורסל בכיסאות גלגלים · ${c.title} (עונת 2026/27 · ${c.sourceLabel})`;
+          ? `פורטל תחרויות כדורסל בכיסאות גלגלים ישראל · נתוני אמת מ-Loglig (עונת ${SEASON.label} · ליגת העל, לאומית א׳ ולאומית ב׳)`
+          : `פורטל כדורסל בכיסאות גלגלים · ${c.title} (עונת ${SEASON.label} · ${c.sourceLabel})`;
       }
       document.getElementById('countrySourceBadge').textContent = `${c.code === 'ES' ? 'מקור' : 'מקור רשמי'}: ${c.sourceLabel}`;
 
@@ -1391,7 +1447,7 @@
           <div class="fed-header-bg text-white rounded-2xl p-5 sm:p-6 shadow-xl border border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div class="inline-flex items-center gap-1.5 text-[11px] font-black bg-white/15 border border-white/25 px-3 py-0.5 rounded-full mb-2">
-                <span class="inline-flex items-center">${flagSvg(c.code)}</span><span>ליגה ראשונה · עונת 2026/27</span>
+                <span class="inline-flex items-center">${flagSvg(c.code)}</span><span>ליגה ראשונה · עונת ${esc(SEASON.label)}</span>
               </div>
               <h2 class="text-2xl sm:text-3xl font-black tracking-tight">${esc(l.name)}</h2>
               <p class="text-xs sm:text-sm text-white/85 mt-1">מוליכת הטבלה: <strong class="text-amber-300">${esc(leader.name)} (${esc(leader.w)}-${esc(leader.l)})</strong> · ${esc(l.standings.length)} קבוצות · ${esc(l.results.length)} תוצאות אחרונות</p>
@@ -1458,6 +1514,7 @@
     }
     document.getElementById('view-calendario').addEventListener('click', e => { if (e.target.closest('[data-jump-today]')) jumpToToday(); });
     function renderCalendario() {
+      renderFreshness();
       const l = getLeague();
       const all = getAllMatchesForLeague(l);
       const rounds = [...new Set(all.map(m => m.roundNum).filter(r => r > 0))].sort((a, b) => a - b);
@@ -1617,6 +1674,7 @@
 
     function renderClasificacion() {
       const l = getLeague();
+      renderFreshness();
       const { decodedGamesCount } = aggregateLeaguePlayerStats(l);
       const badgeEl = document.getElementById('standingsDecodedBadge');
       if (badgeEl) badgeEl.textContent = decodedGamesCount ? `${decodedGamesCount} משחקים עם נתוני שחקנים` : 'העלה טופס משחק לחישוב מובילים';
@@ -4521,6 +4579,7 @@
       return false;
     }
     function updateAdminUiBadge() {
+      document.getElementById('footerSourcesBtn')?.classList.toggle('hidden', !state.isAdmin);
       const btn = document.getElementById('footerAdminBtn');
       if (btn) {
         const storeNote = (state.isAdmin && CENTRAL_STORE_CONFIGURED === false) ? ' (מקומי בלבד · חבר Upstash Redis)' : '';
@@ -5611,6 +5670,7 @@
       }
       renderMobileChrome();
       syncHistory();
+      renderFreshness();
     }
 
     // ===================== HISTORY / BACK BUTTON (כפתור "חזרה" + קישורים ישירים) =====================
@@ -6375,6 +6435,9 @@
                 }
               }
               if (liveLg.lastSync) LEAGUES[id].lastSync = liveLg.lastSync;
+              LEAGUES[id].live = true;
+              LEAGUES[id].updatedAt = liveLg.updatedAt || payload.syncedAt || null;
+              LEAGUES[id].stale = !!liveLg.stale;
             });
           }
           if (payload.teamRosters && typeof payload.teamRosters === 'object') {
@@ -6525,12 +6588,55 @@
         })
         .catch(() => {})
         .finally(() => {
+          if (!hydrateSettled) { hydrateSettled = true; renderFreshness(); }
           const btn = document.getElementById('refreshLiveSyncBtn');
           if (btn) { btn.disabled = false; btn.textContent = '🔄 רענן נתונים'; }
         });
       }
       hydrateFromApi(false);
       document.getElementById('refreshLiveSyncBtn')?.addEventListener('click', () => hydrateFromApi(true));
+
+      // ---- מצב מקורות (מנהל) ----
+      function sourcesTableHtml(h) {
+        if (!h || !Array.isArray(h.leagues)) return '<p class="text-slate-500">לא ניתן לטעון את מצב המקורות.</p>';
+        const rows = h.leagues.map(l => {
+          const badge = !l.lastOkAt
+            ? '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-extrabold text-[11px]">אין נתונים עדיין</span>'
+            : l.ok && !l.failingNow
+              ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[11px]">תקין</span>'
+              : l.ok
+                ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[11px]">נכשל עכשיו, מוצג עותק אחרון</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-extrabold text-[11px]">לא מתעדכן</span>';
+          const counts = l.counts ? `${l.counts.standings} קבוצות · ${l.counts.results} תוצאות · ${l.counts.upcoming} קרובים` : '';
+          const fail = l.lastFailAt ? `<div class="text-[11px] text-rose-700 mt-0.5">כשל אחרון ${esc(dateTimeHe(l.lastFailAt))}: ${esc(l.lastFailReason || '')}</div>` : '';
+          return `<div class="py-2.5 border-b border-slate-100 last:border-b-0">
+            <div class="flex items-center justify-between gap-2"><span class="font-black text-slate-900">${esc(l.name)}</span>${badge}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${l.lastOkAt ? `נמשך בהצלחה ${esc(relativeTimeHe(l.lastOkAt))}` : ''}${l.changedAt ? ` · השתנה לאחרונה ${esc(dateTimeHe(l.changedAt))}` : ''}</div>
+            ${counts ? `<div class="text-[11px] text-slate-500 tabular-nums">${esc(counts)}</div>` : ''}
+            ${fail}
+          </div>`;
+        }).join('');
+        const head = h.configured === false
+          ? '<p class="text-[12px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 mb-2">השמירה המרכזית (Upstash Redis) לא מחוברת, ולכן אין עותק אחרון ואין היסטוריה.</p>'
+          : `<p class="text-[12px] text-slate-500 mb-2">עונה ${esc(h.season || '')} · מקור שלא נמשך בהצלחה ${esc(h.maxAgeHours || 30)} שעות מסומן "לא מתעדכן", והבדיקה היומית שולחת עליו מייל.</p>`;
+        return head + rows;
+      }
+      async function openSourcesModal() {
+        const modal = document.getElementById('sourcesModal');
+        const body = document.getElementById('sourcesModalBody');
+        body.innerHTML = '<p class="text-slate-500">טוען…</p>';
+        modal.classList.remove('hidden');
+        try {
+          const r = await fetch('/api/health', { cache: 'no-store' });
+          body.innerHTML = sourcesTableHtml(r.ok ? await r.json() : null);
+        } catch (e) {
+          body.innerHTML = sourcesTableHtml(null);
+        }
+      }
+      document.getElementById('footerSourcesBtn')?.addEventListener('click', openSourcesModal);
+      document.getElementById('sourcesModal')?.addEventListener('click', e => {
+        if (e.target.id === 'sourcesModal' || e.target.closest('[data-close-sources]')) document.getElementById('sourcesModal').classList.add('hidden');
+      });
 
       // חזרה לאפליקציה אחרי זמן (מסך הבית / החלפת אפליקציה): מרעננים את הנתונים
       const RESUME_REFRESH_MS = 60 * 1000;

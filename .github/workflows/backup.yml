@@ -1,0 +1,40 @@
+# גיבוי שבועי של הנתונים שהוזנו ידנית (טפסי משחק מפוענחים, קישורי שידור, סגלים) לענף backups.
+# הנתונים נקראים מ-/api/portal-data, אותו מקור שהאתר עצמו טוען.
+name: גיבוי שבועי
+on:
+  schedule:
+    - cron: "41 2 * * 0" # ראשון 04:41 בישראל בחורף
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: הורדת הנתונים
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 https://wheelchair-basketball.vercel.app/api/portal-data -o /tmp/portal-data.json
+          jq -e '.configured == true and (.scoresheets | type) == "object"' /tmp/portal-data.json > /dev/null
+          jq '{scoresheets: (.scoresheets | length), videos: (.videos | length), rosters: (.rosters | length)}' /tmp/portal-data.json
+      - name: שמירה בענף backups
+        run: |
+          git config user.name "wb-portal backup"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin backups > /dev/null; then
+            git switch backups
+          else
+            git switch --orphan backups
+          fi
+          mkdir -p data-backups
+          day=$(date -u +%Y-%m-%d)
+          cp /tmp/portal-data.json "data-backups/portal-data-$day.json"
+          cp /tmp/portal-data.json data-backups/latest.json
+          git add data-backups
+          if git diff --cached --quiet; then echo "אין שינוי מאז הגיבוי הקודם"; exit 0; fi
+          git commit -q -m "גיבוי נתונים ידניים $day"
+          git push -q origin backups

@@ -66,7 +66,7 @@ export async function redisCommand<T = unknown>(args: (string | number)[]): Prom
 
 type PipelineItem = { result?: unknown; error?: string };
 
-async function redisPipeline(cmds: (string | number)[][]): Promise<PipelineItem[] | null> {
+export async function redisPipeline(cmds: (string | number)[][]): Promise<PipelineItem[] | null> {
   const creds = getRedisCreds();
   if (!creds) return null;
   const res = await fetch(`${creds.url}/pipeline`, {
@@ -101,7 +101,7 @@ function parseJsonMap<T>(raw: unknown): Record<string, T> {
 }
 
 /** תוצאת HGETALL (מערך שטוח field,value,... או אובייקט) -> מפה. כל ערך שמור כ-JSON. */
-function hashToMap<T>(raw: unknown): Record<string, T> {
+export function hashToMap<T>(raw: unknown): Record<string, T> {
   const out: Record<string, T> = {};
   const put = (field: unknown, val: unknown) => {
     if (typeof field !== "string" || DANGEROUS_KEYS.has(field) || typeof val !== "string") return;
