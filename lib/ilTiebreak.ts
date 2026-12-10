@@ -1,7 +1,10 @@
 /* סדר הטבלה בליגות ישראל לפי תקנון ההתאחדות (סעיף "קביעת הדירוג"):
    - קודם לפי נקודות.
    - שתי קבוצות בשוויון: מי שניצחה יותר במפגשים ביניהן. אם מספר הניצחונות שווה, הפרש הסלים במפגשים ביניהן.
-   - שלוש קבוצות ומעלה בשוויון: הנקודות שצברו במשחקים ביניהן, ואם גם הן שוות, הפרש הסלים במשחקים ביניהן.
+   - שלוש קבוצות ומעלה בשוויון: הניצחונות במשחקים ביניהן, ואם גם הם שווים, הפרש הסלים במשחקים ביניהן.
+     התקנון מדבר על "נקודות" במשחקים ביניהן, אבל באמצע העונה הקבוצות לא שיחקו אותו מספר משחקים זו מול זו,
+     והפסד שווה נקודה, כך שמי ששיחקה יותר צוברת יותר. לכן, בהחלטת לירן (דצמבר 2026), סופרים ניצחונות.
+     בסוף העונה, כשכולן שיחקו אותו מספר משחקים, שתי השיטות נותנות אותה תוצאה.
    - מה שנשאר שווה גם אחרי זה הוכרע בתקנון במשחק נוסף. עד שזה קורה הקבוצות חולקות מקום (shared),
      ונשארות בסדר שבו המקור הציג אותן.
    כשבתוך קבוצת שוויון של שלוש ומעלה נשארת תת-קבוצה קטנה יותר שעדיין שווה, הכללים מופעלים עליה מחדש,
@@ -21,33 +24,23 @@ export interface TiebreakGame {
   qHome?: number[] | null;
 }
 
-/** תוצאה טכנית היא 20:0. המפסידה בטכני מקבלת 0 נקודות במקום 1. */
-function isTechnical(g: TiebreakGame): boolean {
-  if (g.qHome && g.qHome.length) return false;
-  return (g.homeScore === 20 && g.awayScore === 0) || (g.homeScore === 0 && g.awayScore === 20);
-}
-
 interface Mini {
   wins: number;
-  pts: number;
   diff: number;
 }
 
 function miniTable(names: string[], games: TiebreakGame[]): Map<string, Mini> {
   const set = new Set(names);
-  const table = new Map<string, Mini>(names.map(n => [n, { wins: 0, pts: 0, diff: 0 }]));
+  const table = new Map<string, Mini>(names.map(n => [n, { wins: 0, diff: 0 }]));
   for (const g of games) {
     if (!set.has(g.home) || !set.has(g.away) || g.home === g.away) continue;
     if (g.homeScore === g.awayScore) continue;
-    const tech = isTechnical(g);
     const homeWon = g.homeScore > g.awayScore;
     const winner = table.get(homeWon ? g.home : g.away)!;
     const loser = table.get(homeWon ? g.away : g.home)!;
     const margin = Math.abs(g.homeScore - g.awayScore);
     winner.wins += 1;
-    winner.pts += 2;
     winner.diff += margin;
-    loser.pts += tech ? 0 : 1;
     loser.diff -= margin;
   }
   return table;
@@ -62,8 +55,8 @@ function rankTied(names: string[], games: TiebreakGame[]): string[][] {
   const mt = miniTable(names, games);
   const key = (n: string): [number, number] => {
     const m = mt.get(n)!;
-    // שתי קבוצות: לפי מספר הניצחונות במפגשים ביניהן. שלוש ומעלה: לפי הנקודות במשחקים ביניהן.
-    return [names.length === 2 ? m.wins : m.pts, m.diff];
+    // לפי מספר הניצחונות במשחקים ביניהן, ואז הפרש הסלים ביניהן (גם לשתיים וגם לשלוש ומעלה)
+    return [m.wins, m.diff];
   };
   const sorted = names
     .map((n, i) => ({ n, i, k: key(n) }))

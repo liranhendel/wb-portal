@@ -134,11 +134,18 @@ t("unresolved tie keeps source order and is marked shared", () => {
   assert.equal(st[2].shared, true, "input rows are not mutated");
 });
 
-t("three tied teams: points among them, then their point difference (real 15753 case)", () => {
-  // כרמיאל ניצחה את ב״ש והפסידה לצעירים ב: כרמיאל 3 נק׳, צעירים 2, ב״ש 1
+t("three tied teams: wins among them, then their point difference (real 15753 case)", () => {
+  // כרמיאל ניצחה את ב״ש והפסידה לצעירים ב: לכרמיאל ולצעירים ניצחון אחד, והפרש: צעירים +2, כרמיאל 0
   const st = [{ name: "ב״ש", pts: 10 }, { name: "צעירים", pts: 10 }, { name: "כרמיאל", pts: 10 }];
   const res = [g("ב״ש", 47, 49, "כרמיאל"), g("כרמיאל", 46, 48, "צעירים")];
-  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "כרמיאל,צעירים,ב״ש");
+  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "צעירים,כרמיאל,ב״ש");
+});
+
+t("wins, not points, so playing more games among the tied teams is no advantage (real 15752 case)", () => {
+  const st = [{ name: "עדי", pts: 8 }, { name: "אילן", pts: 8 }, { name: "ב״ה חיפה", pts: 8 }, { name: "ירושלים", pts: 8 }];
+  const res = [g("אילן", 52, 48, "ב״ה חיפה"), g("עדי", 48, 35, "ירושלים"), g("ב״ה חיפה", 43, 57, "עדי"), g("ירושלים", 42, 48, "ב״ה חיפה")];
+  // ניצחונות: עדי 2, אילן 1, ב״ה חיפה 1, ירושלים 0. אילן לפני ב״ה חיפה בהפרש (+4 מול -12)
+  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "עדי,אילן,ב״ה חיפה,ירושלים");
 });
 
 t("three tied teams in a cycle: decided by point difference among them (real 15751 case)", () => {
@@ -153,8 +160,8 @@ t("a subgroup still tied inside a bigger tie is re-ranked on its own games", () 
   // ובין A ל-B: B ניצחה. לכן B לפני A, ו-C חולקת מקום רק אם אין הכרעה.
   const st = [{ name: "A", pts: 8 }, { name: "B", pts: 8 }, { name: "D", pts: 8 }];
   const res = [g("A", 60, 50, "D"), g("B", 60, 50, "D"), g("B", 55, 50, "A"), g("A", 55, 50, "D")];
-  // A: 2+2+1=5, הפרש +10+5-5=+10 ; B: 2+2=4 ; D: 1+1=2... A מוביל בנקודות
-  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "A,B,D");
+  // A ו-B שני ניצחונות כל אחת; הפרש A +10, B +15
+  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "B,A,D");
   const res2 = [g("A", 60, 50, "D"), g("B", 60, 50, "D"), g("B", 55, 50, "A"), g("A", 55, 50, "B")];
   // A ו-B: 4 נק׳ והפרש +10 כל אחת, D 2. בין A ל-B ניצחון לכל אחת והפרש 0: חולקות מקום
   assert.equal(order(T.applyIsraeliTiebreak(st, res2)), "A,=B,D");
@@ -166,24 +173,12 @@ t("a subgroup still tied inside a bigger tie is re-ranked on its own games", () 
   // תת-קבוצה: A ו-B שוות בנקודות במיני-טבלה של שלוש, ומוכרעות במפגש הישיר
   const st5 = [{ name: "A", pts: 8 }, { name: "B", pts: 8 }, { name: "C", pts: 8 }];
   const res5 = [g("A", 70, 50, "C"), g("C", 60, 50, "B"), g("B", 60, 50, "A"), g("B", 60, 50, "C")];
-  // A: 2+1=3 הפרש +10 ; B: 1+2+2=5 ; C: 1+2+1=4 → B, C, A
-  assert.equal(order(T.applyIsraeliTiebreak(st5, res5)), "B,C,A");
+  // ניצחונות: B 2, A 1, C 1; הפרש A +10, C -20 → B, A, C
+  assert.equal(order(T.applyIsraeliTiebreak(st5, res5)), "B,A,C");
   // ארבע קבוצות: A ו-B שוות במיני-טבלה (5 נק׳, הפרש +10), ומוכרעות במפגש הישיר ביניהן (A ניצחה)
   const st7 = [{ name: "B", pts: 8 }, { name: "A", pts: 8 }, { name: "C", pts: 8 }, { name: "D", pts: 8 }];
   const res7 = [g("A", 52, 50, "B"), g("A", 60, 50, "C"), g("D", 52, 50, "A"), g("B", 56, 50, "C"), g("B", 56, 50, "D")];
   assert.equal(order(T.applyIsraeliTiebreak(st7, res7)), "A,B,D,C");
-});
-
-t("technical loss gives 0 points in the head-to-head table", () => {
-  const st = [{ name: "A", pts: 6 }, { name: "B", pts: 6 }, { name: "C", pts: 6 }];
-  // A ניצחה את B בטכני (B 0 נק׳), B ניצחה את C (C 1), C ניצחה את A (A 1):
-  // A 3, C 3, B 2 (בלי הכלל: B 3). הפרש: A +15, C -5
-  const res = [g("A", 20, 0, "B"), g("B", 60, 50, "C"), g("C", 55, 50, "A")];
-  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "A,C,B");
-  // בלי הכלל (או כשיש פירוט רבעים, כלומר לא טכני) B מקבלת נקודה, וכל השלוש שוות ב-3 נק׳: אז קובע ההפרש
-  const res2 = [g("B", 0, 20, "A", { qHome: [0, 0, 0, 0] }), g("B", 60, 50, "C"), g("C", 55, 50, "A")];
-  const st2 = [{ name: "B", pts: 6 }, { name: "C", pts: 6 }, { name: "A", pts: 6 }];
-  assert.equal(order(T.applyIsraeliTiebreak(st2, res2)), "A,C,B");
 });
 
 console.log(`${n} tests passed`);
