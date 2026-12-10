@@ -2,10 +2,11 @@
  * מטרות: הפעלה מהירה גם ברשת איטית, ופתיחה (עם הנתון האחרון) גם בלי חיבור.
  *  - הדף הראשי ("/"): רשת קודם (כדי שעדכון באתר יופיע מיד), ואם הרשת איטית או נפלה – העותק האחרון.
  *  - ספריות מה-CDN וגופנים: מהמטמון, ומתעדכנות ברקע.
+ *  - העיצוב והסקריפט של הדף (/css, /js עם ?v=<hash>), לוגואים (/_next/image), אייקונים ורקעים: מהמטמון, ומתעדכנים ברקע.
  *  - GET של /api/leagues ו-/api/portal-data: רשת קודם, ובלי חיבור – הנתון האחרון.
  *  - כל השאר (כולל POST, כניסת מנהל, סנכרון, פענוח טפסים): לא נוגעים.
  * כשמשנים את הקוד כאן – להעלות את VERSION. */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL_CACHE = 'wbp-shell-' + VERSION;
 const RUNTIME_CACHE = 'wbp-runtime-' + VERSION;
 const DATA_CACHE = 'wbp-data-' + VERSION;
@@ -84,7 +85,7 @@ self.addEventListener('fetch', event => {
     return;
   }
   // קבצים סטטיים של האתר
-  if (url.origin === self.location.origin && (url.pathname.startsWith('/icons/') || url.pathname.startsWith('/backgrounds/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/apple-touch-icon.png' || url.pathname === '/og-1200x630.jpg')) {
+  if (url.origin === self.location.origin && (url.pathname.startsWith('/icons/') || url.pathname.startsWith('/backgrounds/') || url.pathname.startsWith('/css/') || url.pathname.startsWith('/js/') || url.pathname === '/_next/image' || url.pathname === '/manifest.webmanifest' || url.pathname === '/apple-touch-icon.png' || url.pathname === '/og-1200x630.jpg')) {
     event.respondWith(staleWhileRevalidate(event, req));
   }
 });

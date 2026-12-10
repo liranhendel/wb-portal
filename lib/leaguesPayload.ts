@@ -18,6 +18,9 @@ import { logligQuery } from "@/lib/season";
 import { applySnapshots, type LeagueStatus } from "@/lib/snapshots";
 
 /** כל הליגות שהאתר מציג, בסדר התצוגה. ליגה שחסרה כאן לא נבדקת בעותק האחרון ולא במצב המקורות. */
+/** כמה זמן אחורה נשלחים סרטונים מתוארכים לדפדפן (discoveredFeed) */
+const FEED_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+
 export const ALL_LEAGUE_IDS = ["15751", "15752", "15753", "ES_SL", "IT_SA", "DE_RBBL1"];
 
 /** תאריך dd/mm/yyyy בשעון ישראל, אותו פורמט כמו בנתונים המובנים בדף. */
@@ -186,7 +189,11 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
       videosByMatchKey,
       teamLogos,
       teamRosters,
-      discoveredFeed: discoveredVideos.slice(0, 600),
+      // הדפדפן משתמש בפיד רק כדי לחבר שידור למשחקים קרובים באירופה, ולכן נשלחים רק סרטונים בלי תאריך
+      // (שידורים מתוזמנים וחיים) ומהשבועיים האחרונים. ההתאמה למשחקים שנגמרו נעשית כאן בשרת.
+      discoveredFeed: discoveredVideos
+        .filter(v => !v.publishedAt || Date.parse(v.publishedAt) >= Date.now() - FEED_MAX_AGE_MS)
+        .slice(0, 300),
       ...(debug ? { debugSample } : {})
     }
   };

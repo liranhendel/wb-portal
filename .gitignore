@@ -8,3 +8,6 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# נבנה בזמן הבנייה (npm run build:css)
+public/css/tw.css
