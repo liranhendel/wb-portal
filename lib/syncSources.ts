@@ -600,7 +600,205 @@ export function attachAutoVideosToUpcoming(
 /* ===========================
    1. ISRAEL — LOGLIG (FULL)
    =========================== */
+
+/* ---------- Loglig: העמודים החדשים (TeamSports) ----------
+   בעמוד /TeamSports/Games/{leagueId} כל נתוני הליגה (קבוצות, משחקים, טבלה) מוטמעים כ-JSON בתוך
+   <script id="tsp-data">. עמוד משחק /TeamSports/Game/{id} מחזיר JSON עם הרבעים (periods).
+   אלה המקור הראשי. העמודים הישנים (LeagueTable) נשארים גיבוי. */
+export interface TeamSportsGame {
+  id: number;
+  start?: string;
+  venue?: string | null;
+  status?: string;
+  round?: number | string | null;
+  homeId?: number;
+  awayId?: number;
+  homeLabel?: string | null;
+  awayLabel?: string | null;
+  homeScore?: number | null;
+  awayScore?: number | null;
+  broadcastLink?: string | null;
+}
+
+export interface TeamSportsPage {
+  teams?: Record<string, { id: number; name: string }>;
+  games?: TeamSportsGame[];
+  standings?: Array<{ title?: string; columns?: string[]; rows?: Array<{ teamId?: number; values?: string[] }> }>;
+}
+
+/** מוציא את ה-JSON מתוך <script id="tsp-data">. מחזיר null כשהוא חסר או לא תקין. */
+export function parseTeamSportsHtml(html: string): TeamSportsPage | null {
+  const m = html.match(/<script[^>]*\bid=["']tsp-data["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!m) return null;
+  try {
+    const data = JSON.parse(m[1]);
+    const page = data && typeof data === "object" ? (data.page ?? data) : null;
+    return page && Array.isArray(page.games) ? (page as TeamSportsPage) : null;
+  } catch {
+    return null;
+  }
+}
+
+const LOGLIG_TS_ORIGIN = "https://loglig.com:2053";
+const teamSportsCache = new Map<string, { at: number; p: Promise<TeamSportsPage | null> }>();
+const TEAM_SPORTS_MEMO_MS = 30_000;
+
+/** טבלה ומשחקים נלקחים מאותו עמוד, ולכן הוא נמשך פעם אחת לכל סנכרון. */
+export function fetchLogligTeamSports(leagueId: string, fresh = false): Promise<TeamSportsPage | null> {
+  const key = `${leagueId}:${fresh ? 1 : 0}`;
+  const hit = teamSportsCache.get(key);
+  if (hit && Date.now() - hit.at < TEAM_SPORTS_MEMO_MS) return hit.p;
+  const p = (async () => {
+    try {
+      const url = `${LOGLIG_TS_ORIGIN}/TeamSports/Games/${leagueId}?seasonId=${SEASON.logligSeasonId}`;
+      const res = await fetchT(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
+      if (!res.ok) return null;
+      return parseTeamSportsHtml(await res.text());
+    } catch {
+      return null;
+    }
+  })();
+  teamSportsCache.set(key, { at: Date.now(), p });
+  return p;
+}
+
+function tsTeamName(page: TeamSportsPage, label: string | null | undefined, id: number | undefined): string {
+  const raw = (label && label.trim()) || (id != null ? page.teams?.[String(id)]?.name : "") || "";
+  return normalizeIlTeam(raw);
+}
+
+function safeHttpsUrl(href: string | null | undefined): string | undefined {
+  if (!href) return undefined;
+  try {
+    const u = new URL(href.trim());
+    return u.protocol === "https:" ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * ממיר את משחקי העמוד החדש למבנה הקיים. המזהים (slugId משמות מנורמלים ותאריך dd/mm/yyyy) זהים
+ * לאלה שהעמוד הישן נתן, כך שסרטונים וטפסי משחק ששמורים לפי מזהה ממשיכים להתאים.
+ */
+export function mapTeamSportsGames(page: TeamSportsPage, leagueId: string): {
+  results: GameResult[];
+  upcoming: UpcomingGame[];
+  gamePages: Array<{ idx: number; href: string }>;
+} | null {
+  const results: GameResult[] = [];
+  const upcoming: UpcomingGame[] = [];
+  const gamePages: Array<{ idx: number; href: string }> = [];
+  for (const g of page.games || []) {
+    const sm = String(g.start || "").match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?/);
+    if (!sm) continue;
+    const date = `${sm[3]}/${sm[2]}/${sm[1]}`;
+    const time = sm[4] || "";
+    const home = tsTeamName(page, g.homeLabel, g.homeId);
+    const away = tsTeamName(page, g.awayLabel, g.awayId);
+    if (!home || !away || home === away) continue;
+    const round = parseInt(String(g.round ?? ""), 10) || 1;
+    const venue = (g.venue || "").replace(/\s+/g, " ").trim();
+    const videoUrl = safeHttpsUrl(g.broadcastLink);
+    const hs = typeof g.homeScore === "number" ? g.homeScore : NaN;
+    const as = typeof g.awayScore === "number" ? g.awayScore : NaN;
+    const ended = g.status === "ended" && Number.isFinite(hs) && Number.isFinite(as) && (hs > 0 || as > 0);
+    if (ended) {
+      results.push({
+        id: slugId(`il${leagueId}`, home, away, date),
+        round, date, time, home, away,
+        homeScore: hs,
+        awayScore: as,
+        venue,
+        source: `Loglig · מחזור ${round}`,
+        qHome: null,
+        qAway: null,
+        ...(videoUrl ? { videoUrl } : {})
+      });
+      if (g.id) gamePages.push({ idx: results.length - 1, href: `${LOGLIG_TS_ORIGIN}/TeamSports/Game/${g.id}?seasonId=${SEASON.logligSeasonId}` });
+    } else {
+      upcoming.push({ round, date, time, home, away, venue, ...(videoUrl ? { videoUrl } : {}) });
+    }
+  }
+  return results.length + upcoming.length >= 3 ? { results, upcoming, gamePages } : null;
+}
+
+/** ממיר את טבלת העמוד החדש לפי שמות העמודות (ולא לפי מיקום), כדי ששינוי בסדר העמודות לא ישבור. */
+export function mapTeamSportsStandings(page: TeamSportsPage, leagueId: string): StandingRow[] | null {
+  const table = (page.standings || [])[0];
+  if (!table || !Array.isArray(table.rows) || !Array.isArray(table.columns)) return null;
+  const cols = table.columns.map(c => String(c || "").replace(/\s+/g, " ").trim());
+  const col = (name: string) => cols.indexOf(name);
+  const iName = col("קבוצה"), iGp = col("משחקים"), iW = col("ניצחונות"), iL = col("הפסדים");
+  const iTech = col("טכני"), iRatio = col("יחס סלים"), iPts = col("ניקוד");
+  if (iGp < 0 || iW < 0 || iL < 0 || iPts < 0) return null;
+  const num = (v: string | undefined) => parseInt(String(v ?? "").trim(), 10);
+  const rows: StandingRow[] = [];
+  table.rows.forEach((r, idx) => {
+    const v = r.values || [];
+    const rawName = (iName >= 0 ? v[iName] : "") || (r.teamId != null ? page.teams?.[String(r.teamId)]?.name : "") || "";
+    const name = normalizeIlTeam(rawName);
+    const gp = num(v[iGp]);
+    if (!name || Number.isNaN(gp)) return;
+    let pf: number | null = null, pa: number | null = null;
+    const rm = String(iRatio >= 0 ? v[iRatio] : "").match(/(\d+)\s*[-:]\s*(\d+)/);
+    if (rm) {
+      // Loglig מציג "נגד - בעד" (למשל "129 - 244" לקבוצה עם הפרש שלילי), ולכן הגדול מבין השניים
+      // לא בהכרח "בעד". מכריעים לפי עמודת ההפרש שאחרי היחס, ובלעדיה לפי הסדר "נגד - בעד".
+      const a = parseInt(rm[1], 10), b = parseInt(rm[2], 10);
+      const diffCell = num(v[iRatio + 1]);
+      if (!Number.isNaN(diffCell) && a - b === diffCell) { pf = a; pa = b; }
+      else { pf = b; pa = a; }
+    }
+    rows.push({
+      id: `${leagueId}_${idx}`,
+      name,
+      gp,
+      w: num(v[iW]) || 0,
+      l: num(v[iL]) || 0,
+      tech: iTech >= 0 ? num(v[iTech]) || 0 : 0,
+      pf, pa,
+      pts: num(v[iPts]) || 0
+    });
+  });
+  return rows.length >= 6 ? rows : null;
+}
+
+/** רבעים מה-JSON של עמוד משחק. אותם כללים כמו בעמוד הישן: לפחות 4 רבעים, וסכום שווה לתוצאה. */
+export function parseTeamSportsQuarters(body: string, homeScore: number, awayScore: number): LogligQuarters | null {
+  let data: { periods?: Array<{ home?: number; away?: number; isPenalties?: boolean }> };
+  try {
+    data = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  const periods = (data?.periods || []).filter(p => !p?.isPenalties);
+  const qHome: number[] = [];
+  const qAway: number[] = [];
+  for (const p of periods) {
+    if (typeof p.home !== "number" || typeof p.away !== "number") return null;
+    qHome.push(p.home);
+    qAway.push(p.away);
+  }
+  while (qHome.length > 4 && qHome[qHome.length - 1] === 0 && qAway[qAway.length - 1] === 0) {
+    qHome.pop();
+    qAway.pop();
+  }
+  if (qHome.length < 4 || qHome.length > 8) return null;
+  const sum = (a: number[]) => a.reduce((s, n) => s + n, 0);
+  if (sum(qHome) !== homeScore || sum(qAway) !== awayScore) return null;
+  return { qHome, qAway };
+}
+
 export async function fetchLogligStandings(leagueId: string, fresh = false): Promise<StandingRow[] | null> {
+  const page = await fetchLogligTeamSports(leagueId, fresh);
+  const fromNew = page ? mapTeamSportsStandings(page, leagueId) : null;
+  if (fromNew) return fromNew;
+  return fetchLogligStandingsLegacy(leagueId, fresh);
+}
+
+/** העמוד הישן (LeagueTable/Index). משמש גיבוי כשהעמוד החדש לא זמין או לא נקרא. */
+async function fetchLogligStandingsLegacy(leagueId: string, fresh = false): Promise<StandingRow[] | null> {
   try {
     const url = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&${logligQuery()}`;
     const res = await fetchT(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
@@ -731,9 +929,10 @@ async function attachLogligQuarters(
     try {
       const url = new URL(p.href, LOGLIG_ORIGIN);
       if (!/(^|\.)loglig\.com$/i.test(url.hostname)) return;
-      const gameId = url.pathname.match(/\/GameSet\/(\d+)/)?.[1];
+      const jsonId = url.pathname.match(/\/TeamSports\/Game\/(\d+)/)?.[1];
+      const gameId = jsonId || url.pathname.match(/\/GameSet\/(\d+)/)?.[1];
       if (!gameId) return;
-      const key = `${leagueId}:${gameId}`;
+      const key = `${leagueId}:${jsonId ? "ts" : "gs"}:${gameId}`;
       const hit = quarterCache.get(key);
       if (!fresh && hit && hit.hs === g.homeScore && hit.as === g.awayScore && Date.now() - hit.at < (hit.q ? QUARTER_HIT_TTL_MS : QUARTER_MISS_TTL_MS)) {
         apply(hit.q);
@@ -745,7 +944,10 @@ async function attachLogligQuarters(
         signal: AbortSignal.timeout(QUARTER_TIMEOUT_MS)
       });
       if (!res.ok) return;
-      const q = parseLogligQuarters(await res.text(), g.homeScore, g.awayScore);
+      const body = await res.text();
+      const q = jsonId
+        ? parseTeamSportsQuarters(body, g.homeScore, g.awayScore)
+        : parseLogligQuarters(body, g.homeScore, g.awayScore);
       quarterCache.set(key, { hs: g.homeScore, as: g.awayScore, q, at: Date.now() });
       apply(q);
     } catch {
@@ -755,6 +957,17 @@ async function attachLogligQuarters(
 }
 
 export async function fetchLogligGames(leagueId: string, fresh = false): Promise<{ results: GameResult[]; upcoming: UpcomingGame[] } | null> {
+  const page = await fetchLogligTeamSports(leagueId, fresh);
+  const fromNew = page ? mapTeamSportsGames(page, leagueId) : null;
+  if (fromNew) {
+    if (fromNew.gamePages.length) await attachLogligQuarters(leagueId, fromNew.results, fromNew.gamePages, fresh);
+    return { results: fromNew.results, upcoming: fromNew.upcoming };
+  }
+  return fetchLogligGamesLegacy(leagueId, fresh);
+}
+
+/** העמוד הישן (LeagueTable/Schedules). משמש גיבוי כשהעמוד החדש לא זמין או לא נקרא. */
+async function fetchLogligGamesLegacy(leagueId: string, fresh = false): Promise<{ results: GameResult[]; upcoming: UpcomingGame[] } | null> {
   const urls = [
     `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?${logligQuery()}`,
     `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=${SEASON.logligSeasonId}`,
