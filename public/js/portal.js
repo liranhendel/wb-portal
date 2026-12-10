@@ -5188,6 +5188,89 @@
     }
     function setFavTeam(v) {
       try { if (v) localStorage.setItem(FAV_TEAM_KEY, JSON.stringify(v)); else localStorage.removeItem(FAV_TEAM_KEY); } catch (e) {}
+      // התראות פעילות עוברות לקבוצה החדשה; בלי קבוצה – מבוטלות
+      if (pushState() === 'on') { if (v) updatePushTeam(v); else disablePush(); }
+    }
+
+    // ===================== התראות לנייד =====================
+    // תוצאה חדשה של הקבוצה שלי נשלחת מהשרת (lib/push.ts). באייפון זה עובד רק כשהאפליקציה מותקנת במסך הבית.
+    const PUSH_FLAG_KEY = 'wbp_push_v1';
+    function pushSupported() {
+      return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    }
+    function pushState() {
+      if (isIOS() && !isStandalone()) return 'ios-install';
+      if (!pushSupported()) return 'unsupported';
+      if (Notification.permission === 'denied') return 'denied';
+      let on = false;
+      try { on = !!localStorage.getItem(PUSH_FLAG_KEY); } catch (e) {}
+      return on && Notification.permission === 'granted' ? 'on' : 'off';
+    }
+    let pushBusy = false;
+    function pushControlHtml() {
+      const st = pushState();
+      if (st === 'unsupported') return '';
+      const cls = 'mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-extrabold px-3 py-1.5 rounded-full border transition';
+      if (st === 'ios-install') return `<button type="button" data-push="install" class="${cls} bg-slate-50 border-slate-200 text-slate-700">🔔 להתראות על תוצאות: התקינו את האפליקציה במסך הבית</button>`;
+      if (st === 'denied') return `<div class="mt-1.5 text-[11px] font-bold text-slate-500">🔕 ההתראות חסומות בהגדרות הדפדפן</div>`;
+      if (pushBusy) return `<div class="mt-1.5 text-[11px] font-bold text-slate-500">רגע…</div>`;
+      return st === 'on'
+        ? `<button type="button" data-push="off" class="${cls} bg-emerald-50 border-emerald-200 text-emerald-800">🔔 התראות על תוצאות פעילות · ביטול</button>`
+        : `<button type="button" data-push="on" class="${cls} bg-[#0038b8] border-[#0038b8] text-white">🔔 קבלו התראה על כל תוצאה</button>`;
+    }
+    function urlB64ToUint8Array(b64) {
+      const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+      const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+      return Uint8Array.from(raw, c => c.charCodeAt(0));
+    }
+    async function postPushSubscription(sub, team, welcome) {
+      const r = await fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON(), team, welcome }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || 'ההרשמה נכשלה');
+    }
+    async function enablePush() {
+      const fav = getFavTeam();
+      if (!fav || pushBusy) return;
+      pushBusy = true; renderMyTeamOnly();
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') return;
+        const reg = await navigator.serviceWorker.ready;
+        const kr = await fetch('/api/push');
+        const k = await kr.json().catch(() => ({}));
+        if (!kr.ok || !k.publicKey) throw new Error(k.error || 'התראות לא זמינות כרגע');
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(k.publicKey) });
+        await postPushSubscription(sub, fav, true);
+        try { localStorage.setItem(PUSH_FLAG_KEY, JSON.stringify({ team: fav, at: Date.now() })); } catch (e) {}
+      } catch (e) {
+        alert(e && e.message ? e.message : 'לא הצלחנו להפעיל התראות');
+      } finally {
+        pushBusy = false; renderMyTeamOnly();
+      }
+    }
+    async function updatePushTeam(team) {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) await postPushSubscription(sub, team, false);
+      } catch (e) {}
+    }
+    async function disablePush() {
+      try { localStorage.removeItem(PUSH_FLAG_KEY); } catch (e) {}
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) {
+          await fetch('/api/push', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+          await sub.unsubscribe().catch(() => {});
+        }
+      } catch (e) {}
+      renderMyTeamOnly();
+    }
+    function renderMyTeamOnly() {
+      const mobHome = isMobile() && state.mobileHome && !state.detailView;
+      renderMyTeam(mobHome);
     }
     function isFavTeam(league, name) {
       const f = getFavTeam();
@@ -5230,6 +5313,7 @@
           <div class="px-3.5 pb-3 space-y-1 text-[12px] leading-snug">
             <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span class="text-[11px] font-extrabold text-[#0038b8]">הבא:</span>${nextHtml}</div>
             ${lastHtml ? `<div class="flex flex-wrap items-center gap-x-1.5"><span class="text-[11px] font-extrabold text-slate-500">אחרון:</span>${lastHtml}</div>` : ''}
+            ${pushControlHtml()}
           </div>
         </div>`;
     }
@@ -5245,6 +5329,13 @@
     document.getElementById('myTeamSection').addEventListener('click', e => {
       const fav = getFavTeam();
       if (!fav || e.target.closest('a')) return;
+      const p = e.target.closest('[data-push]');
+      if (p) {
+        if (p.dataset.push === 'on') enablePush();
+        else if (p.dataset.push === 'off') disablePush();
+        else if (p.dataset.push === 'install') startInstall();
+        return;
+      }
       const m = e.target.closest('[data-fav-match]');
       if (m) { openMatchCenter(m.dataset.favMatch, fav.league); return; }
       if (e.target.closest('[data-fav-open]')) openTeamProfile(fav.name, fav.league);
