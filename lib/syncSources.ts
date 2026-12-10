@@ -12,6 +12,8 @@ export interface StandingRow {
   pa: number | null;
   diff?: number;
   pts: number;
+  /** Loglig מסמן "-" במקום מספר כשקבוצה חולקת מקום עם זו שמעליה (שוויון שלא הוכרע) */
+  shared?: boolean;
 }
 
 export interface GameResult {
@@ -631,7 +633,8 @@ export async function fetchLogligStandings(leagueId: string, fresh = false): Pro
         const bigNums = cells.slice(5, cells.length - 1).map(c => parseInt(c, 10)).filter(n => !Number.isNaN(n) && n >= 40);
         if (bigNums.length >= 2) { pf = bigNums[0]; pa = bigNums[1]; }
       }
-      rows.push({ id: `${leagueId}_${idx}`, name, gp, w, l, tech, pf, pa, pts });
+      const shared = (cells[0] || "").trim() === "-";
+      rows.push({ id: `${leagueId}_${idx}`, name, gp, w, l, tech, pf, pa, pts, ...(shared ? { shared } : {}) });
     });
     return rows.length >= 6 ? rows : null;
   } catch {

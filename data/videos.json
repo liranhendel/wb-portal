@@ -1,21 +1,3 @@
 {
-  "_comment": "הוסיפו כאן קישורי שידור/הקלטה מאומתים (YouTube) לפי מזהה משחק. שמרו Commit ב-GitHub והאתר מתעדכן אוטומטית. קישורים ידניים כאן מקבלים עדיפות על פני הסנכרון האוטומטי.",
-  "es1": "https://www.youtube.com/watch?v=jKEDOForenI",
-  "es2": "https://www.youtube.com/watch?v=aF1Q78e-nFs",
-  "es3": "https://www.youtube.com/watch?v=opxSq5MA9Z4",
-  "es4": "https://www.youtube.com/watch?v=dmqVjvqfMP4",
-  "es5": "https://www.youtube.com/watch?v=W8uC1KLfrus",
-  "es6": "https://www.youtube.com/watch?v=ls5dRDrzi2k",
-  "es8": "https://www.youtube.com/watch?v=XD6XC_-5cts",
-  "it1": "https://www.youtube.com/watch?v=0UjdrU4tYVk",
-  "it2": "https://www.youtube.com/watch?v=Px0s5hpP11o",
-  "it3": "https://www.youtube.com/watch?v=sKsT4qpnEFM",
-  "de2": "https://www.youtube.com/watch?v=MwGj6AEWN3k",
-  "de10": "https://www.youtube.com/watch?v=0iSRCZ5yHrE",
-  "it7": "https://www.youtube.com/watch?v=8RmHaaOItYM",
-  "it12": "https://www.youtube.com/watch?v=2E-eec1aCBA",
-  "it15": "https://www.youtube.com/watch?v=FqL2WU5GWt8",
-  "it21": "https://www.youtube.com/watch?v=yBkc1wWIyH0",
-  "it4": "https://www.youtube.com/watch?v=kFzIdzWDCsg",
-  "it18": "https://www.youtube.com/watch?v=IjEMJXG6dBo"
+  "_comment": "קישורי שידור ידניים לפי מזהה משחק (למשל il15751_<בית>_<חוץ>_<dd_mm_yyyy>). הדרך הפשוטה היא כפתור המנהל באתר (\"+ קישור שידור\"), שנשמר בשמירה המרכזית. קישור כאן מקבל עדיפות על הסנכרון האוטומטי."
 }

@@ -761,6 +761,16 @@
       return state.customVideos[match.id] || match.videoUrl || '';
     }
 
+    // שם הפלטפורמה של קישור שידור שאינו יוטיוב (נפתח בחלון חיצוני ולא מוטמע)
+    function videoHostName(url) {
+      try {
+        const h = new URL(url).hostname.toLowerCase().replace(/^(www|m|web)\./, '');
+        if (h === 'facebook.com' || h === 'fb.watch' || h.endsWith('.facebook.com')) return 'פייסבוק';
+        if (h === 'instagram.com') return 'אינסטגרם';
+        if (h === 'twitch.tv') return 'Twitch';
+      } catch (e) {}
+      return '';
+    }
     function extractYouTubeId(url) {
       if (!url) return null;
       const m = url.match(/(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
@@ -927,7 +937,7 @@
       if (done) done.textContent = count === 1 ? 'הצג משחק אחד' : `הצג ${count} משחקים`;
     }
     // גולל ללוח המשחקים של היום, ואם אין משחקים היום – לתאריך הקרוב הבא (ואם הכול כבר עבר – לאחרון)
-    function jumpToToday() {
+    function jumpToToday(instant) {
       const groups = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-date]')].map(el => ({ el, n: dayNum(el.dataset.calDate) })).filter(g => Number.isFinite(g.n));
       if (!groups.length) return;
       const today = dayNum(israelTodayStr());
@@ -935,23 +945,47 @@
       const target = (upcoming || groups.sort((a, b) => b.n - a.n)[0]).el;
       const hdr = document.querySelector('header');
       const top = target.getBoundingClientRect().top + window.scrollY - ((hdr ? hdr.getBoundingClientRect().height : 0) + 10);
-      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      window.scrollTo({ top: Math.max(0, top), behavior: instant ? 'auto' : 'smooth' });
       const pill = target.firstElementChild;
       if (pill && pill.animate) pill.animate([{ boxShadow: '0 0 0 0 rgba(0,56,184,.55)' }, { boxShadow: '0 0 0 10px rgba(0,56,184,0)' }], { duration: 900, delay: 250 });
     }
     document.getElementById('view-calendario').addEventListener('click', e => { if (e.target.closest('[data-jump-today]')) jumpToToday(); });
+    // כניסה ללוח (או החלפת ליגה בלוח) פותחת אותו על היום / המשחק הקרוב, ולא על מחזור 1.
+    // לא בחזרה אחורה בדפדפן (שם משוחזר מיקום הגלילה) ולא כשנבחר מחזור מסוים.
+    let calendarJumpKey = null, calendarJumpAt = 0;
+    function autoJumpCalendar() {
+      const key = state.country + '|' + state.leagueId;
+      if (calendarJumpKey === key) return;
+      calendarJumpKey = key;
+      if (nav.restoring || state.selectedRound !== 'ALL') return;
+      calendarJumpAt = Date.now();
+      requestAnimationFrame(() => jumpToToday(true));
+    }
+    // אחרי טעינת הנתונים החיים הלוח מצויר מחדש; אם הקפיצה הייתה ממש עכשיו, קופצים שוב למקום הנכון
+    function rejumpCalendarIfRecent() {
+      if (state.mainTab === 'calendario' && !state.detailView && Date.now() - calendarJumpAt < 15000) requestAnimationFrame(() => jumpToToday(true));
+    }
     function renderCalendario() {
       renderFreshness();
       const l = getLeague();
       const all = getAllMatchesForLeague(l);
       const rounds = [...new Set(all.map(m => m.roundNum).filter(r => r > 0))].sort((a, b) => a - b);
+      // המחזור הנוכחי: המחזור הנמוך ביותר שיש בו עוד משחק קרוב, מבין המחזורים שלא לפני המחזור האחרון ששוחק.
+      // משחק שנדחה ממחזור קודם (למשל מחזור 2 שנדחה לדצמבר) לא הופך את המחזור הישן ל"נוכחי". אם העונה נגמרה – המחזור האחרון.
+      const todayN = dayNum(israelTodayStr());
+      const lastPlayedRound = Math.max(0, ...all.filter(m => m.ended).map(m => m.roundNum || 0));
+      const futureRounds = all.filter(m => !m.ended && m.roundNum > 0 && dayNum(m.date) >= todayN).map(m => m.roundNum);
+      const currentCandidates = futureRounds.filter(r => r >= lastPlayedRound);
+      const currentRound = currentCandidates.length ? Math.min(...currentCandidates)
+        : futureRounds.length ? Math.min(...futureRounds)
+        : (rounds.length ? rounds[rounds.length - 1] : 0);
 
       const rc = document.getElementById('roundCarousel');
       rc.innerHTML = [
         `<button data-round="ALL" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition ${esc(state.selectedRound === 'ALL' ? 'scored-pill-active' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0038b8]')}">כל המחזורים</button>`,
         ...rounds.map(r => {
           const active = state.selectedRound === String(r);
-          const isCurrent = (r === 5);
+          const isCurrent = (r === currentRound);
           return `<button data-round="${esc(r)}" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition inline-flex items-center gap-1.5 ${esc(active ? 'scored-pill-active' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0038b8]')}">
             <span>מחזור ${esc(r)}</span>
             ${isCurrent ? `<span class="text-[9px] px-1.5 py-0.5 rounded-full ${esc(active ? 'bg-white text-[#0038b8]' : 'bg-[#0038b8] text-white')}">נוכחי</span>` : ''}
@@ -1033,7 +1067,7 @@
                       <span class="font-bold text-slate-500 tabular-nums">${esc([m.roundNum ? `מחזור ${m.roundNum}` : '', gameTimeLabel(m)].filter(Boolean).join(' · '))}</span>
                       <div class="flex items-center gap-1.5">
                         ${getMatchVideoUrl(m) ? (m.ended
-                          ? `<button data-watch-match="${esc(m.id)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="צפייה חוזרת במשחק"><span>▶</span><span>צפייה</span></button>`
+                          ? `<button data-watch-match="${esc(m.id)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="צפייה חוזרת במשחק"><span>▶</span><span>${esc(videoHostName(getMatchVideoUrl(m)) ? `צפייה ב${videoHostName(getMatchVideoUrl(m))}` : 'צפייה')}</span></button>`
                           : `<a href="${esc(safeUrl(getMatchVideoUrl(m)))}" target="_blank" rel="noopener noreferrer" title="קישור ישיר לשידור" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 text-white shadow-sm"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span><span>קישור לשידור</span></a>`
                         ) : ''}
                         ${isClose ? `<span class="px-2 py-0.5 rounded-full font-black bg-amber-100 text-amber-800">צמוד</span>` : ''}
@@ -1104,7 +1138,9 @@
       renderFreshness();
       const { decodedGamesCount } = aggregateLeaguePlayerStats(l);
       const badgeEl = document.getElementById('standingsDecodedBadge');
-      if (badgeEl) badgeEl.textContent = decodedGamesCount ? `${decodedGamesCount} משחקים עם נתוני שחקנים` : 'העלה טופס משחק לחישוב מובילים';
+      if (badgeEl) badgeEl.textContent = decodedGamesCount
+        ? `${decodedGamesCount === 1 ? 'משחק אחד' : `${decodedGamesCount} משחקים`} עם נתוני שחקנים, מתוך ${(l.results || []).length}`
+        : 'העלה טופס משחק לחישוב מובילים';
 
       const isIL = /^1575/.test(String(l.id));
       const onHome = isMobile() && state.mobileHome && !state.detailView;   // בבית: הטבלה בלבד, בלי מעבר לסטטיסטיקת שחקנים
@@ -1157,12 +1193,16 @@
 
       const tbody = document.getElementById('standingsTbody');
       const playoffSplit = playoffSplitFor(state.country, state.sortCol, state.sortDir, enriched.length);
+      // מקום משותף כמו ב-Loglig: קבוצה שהמקור מסמן "-" (שוויון שלא הוכרע) מקבלת את אותו מספר כמו זו שמעליה
+      const isDefaultSort = state.sortCol === 'pts' && state.sortDir === 'desc';
+      let prevRank = 0;
+      const displayRanks = enriched.map((s, idx) => (prevRank = (isDefaultSort && idx > 0 && s.shared) ? prevRank : idx + 1));
       tbody.innerHTML = enriched.map((s, idx) => {
         const col = getTeamColor(s.name);
         const rankPill = idx === 0 ? 'bg-amber-100 text-amber-800 border border-amber-300' : idx < 3 ? 'bg-blue-50 text-[#0038b8]' : 'text-slate-600';
         const rowHtml = `
           <tr data-row-team="${esc(s.name)}" class="cursor-pointer hover:bg-blue-50/70 transition" style="border-right: 4px solid ${esc(col)};">
-            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center"><span class="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[11px] sm:text-xs font-black tabular-nums ${esc(rankPill)}">${esc(idx + 1)}</span></td>
+            <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center"><span class="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[11px] sm:text-xs font-black tabular-nums ${esc(rankPill)}">${esc(displayRanks[idx])}</span></td>
             <td class="py-2.5 sm:py-3 px-1.5 sm:px-2">
               <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
                 ${renderTeamBadge(s.name, 'w-7 h-7 sm:w-10 sm:h-10', 'text-[10px] sm:text-xs')}
@@ -4649,6 +4689,7 @@
               <div>
                 <div class="text-3xl sm:text-5xl font-black tabular-nums tracking-tight">${esc(g.homeScore)} : ${esc(g.awayScore)}</div>
                 <div class="inline-block mt-2 text-[11px] font-extrabold bg-white/15 border border-white/25 px-3 py-0.5 rounded-full">${esc(isTechnicalResult(g) ? `ניצחון טכני ל${winner}` : `${winner} מנצחת ב-${margin}`)}</div>
+                <div class="mt-2"><button type="button" id="mcShareBtn" class="inline-flex items-center gap-1.5 text-[11px] font-extrabold bg-white text-[#0a142f] hover:bg-blue-50 px-3 py-1 rounded-full shadow-sm transition">📤 שתף תוצאה</button></div>
               </div>
               <button data-mc-team="${esc(g.away)}" class="group">
                 <div class="mx-auto mb-1.5 flex justify-center group-hover:scale-105 transition">${renderTeamBadge(g.away, 'w-20 h-20 sm:w-24 sm:h-24', 'text-xl')}</div>
@@ -4683,6 +4724,7 @@
         </div>
       `;
       document.querySelectorAll('[data-mc-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.mcTeam, l.id)));
+      document.getElementById('mcShareBtn')?.addEventListener('click', () => shareMatchResult(g, l));
 
       const isILMatch = /^1575/.test(String(l.id));
       const hasVideo = !!getMatchVideoUrl(g);
@@ -4728,8 +4770,8 @@
                  <iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/${esc(ytId)}" title="${esc(g.home)} vs ${esc(g.away)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
                </div>`
             : `<div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2.5">
-                 <div class="text-sm font-bold text-slate-800">קישור צפייה ישיר זמין בפלטפורמה חיצונית</div>
-                 <a href="${esc(safeUrl(vUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 bg-[#0038b8] text-white font-extrabold text-xs px-4 py-2 rounded-full">מעבר לצפייה במשחק ↗</a>
+                 <div class="text-sm font-bold text-slate-800">${esc(videoHostName(vUrl) ? `השידור זמין ב${videoHostName(vUrl)}` : 'קישור צפייה ישיר זמין בפלטפורמה חיצונית')}</div>
+                 <a href="${esc(safeUrl(vUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 bg-[#0038b8] text-white font-extrabold text-xs px-4 py-2 rounded-full">${esc(videoHostName(vUrl) ? `צפייה ב${videoHostName(vUrl)} ↗` : 'מעבר לצפייה במשחק ↗')}</a>
                </div>`
           }
         `;
@@ -4743,6 +4785,21 @@
         `;
         document.getElementById('mcAddVideoBtn')?.addEventListener('click', () => openVideoModal(g.id, `${g.home} — ${g.away} (${g.date})`, ''));
       }
+    }
+
+    // שיתוף תוצאה: בטלפון חלון השיתוף של המכשיר, ובמחשב (או כשאין) וואטסאפ. הקישור פותח את מרכז המשחק.
+    function matchShareText(g, l) {
+      const url = `${location.origin}/#/${l.country || 'IL'}/${l.id}/match/${encodeURIComponent(g.id)}`;
+      const text = `🏀 ${g.home} ${g.homeScore} : ${g.awayScore} ${g.away}\n${l.name} · ${g.date}`;
+      return { url, text };
+    }
+    async function shareMatchResult(g, l) {
+      const { url, text } = matchShareText(g, l);
+      if (navigator.share) {
+        try { await navigator.share({ title: 'תוצאת משחק', text, url }); return; }
+        catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      window.open('https://wa.me/?text=' + encodeURIComponent(`${text}\n${url}`), '_blank', 'noopener');
     }
 
     // ===================== DETAIL VIEW 2: TEAM PROFILE =====================
@@ -4973,8 +5030,9 @@
     function getTodayGames() {
       const todayN = dayNum(israelTodayStr());
       const groups = [];
-      // רק הליגה שנבחרה כרגע (בישראל: ליגת העל / לאומית א׳ / לאומית ב׳; במדינות האחרות: הליגה היחידה)
-      [LEAGUES[state.leagueId]].filter(Boolean).forEach(lg => {
+      // כל הליגות: קודם הליגה שנבחרה, אחר כך שאר הליגות של אותה מדינה, ואז שאר המדינות
+      const order = [state.leagueId, ...(COUNTRIES[state.country]?.leagues || []), ...Object.values(COUNTRIES).flatMap(c => c.leagues)];
+      [...new Set(order)].map(id => LEAGUES[id]).filter(Boolean).forEach(lg => {
         const rows = [];
         const played = new Set();
         (lg.results || []).forEach(r => {
@@ -5011,7 +5069,7 @@
       let action = '';
       if (url) {
         action = m.ended
-          ? `<button type="button" data-today-watch="${esc(m.id)}" data-today-league="${esc(lg.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="צפייה חוזרת במשחק"><span>▶</span><span>צפייה</span></button>`
+          ? `<button type="button" data-today-watch="${esc(m.id)}" data-today-league="${esc(lg.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="צפייה חוזרת במשחק"><span>▶</span><span>${esc(videoHostName(getMatchVideoUrl(m)) ? `צפייה ב${videoHostName(getMatchVideoUrl(m))}` : 'צפייה')}</span></button>`
           : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="קישור ישיר לשידור" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span><span>קישור לשידור</span></a>`;
       } else if (m.ended) {
         action = `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-[#0a142f] text-white">נגמר</span>`;
@@ -5077,6 +5135,77 @@
       else openMatchCenter(t.dataset.todayMatch, lid);
     });
 
+    // ===================== ישראלים באירופה =====================
+    // בעמוד של ישראל: לכל קבוצה באירופה עם שחקן ישראלי – המשחק הבא (עם שעה בישראל ושידור) והתוצאה האחרונה.
+    function teamLastAndNext(lg, team) {
+      const todayN = dayNum(israelTodayStr());
+      const mine = g => g.home === team || g.away === team;
+      const last = (lg.results || []).filter(mine).sort((a, b) => dayNum(b.date) - dayNum(a.date))[0] || null;
+      const next = (lg.upcoming || []).filter(u => mine(u) && dayNum(u.date) >= todayN)
+        .sort((a, b) => dayNum(a.date) - dayNum(b.date) || (a.time || '').localeCompare(b.time || ''))[0] || null;
+      return { last, next };
+    }
+    function abroadRowsHtml() {
+      const rows = [];
+      Object.values(COUNTRIES).filter(c => c.code !== 'IL').forEach(c => c.leagues.forEach(id => {
+        const lg = LEAGUES[id];
+        if (!lg || !lg.israeliPlayers || !lg.israeliPlayers.length) return;
+        const byTeam = new Map();
+        lg.israeliPlayers.forEach(p => byTeam.set(p.team, [...(byTeam.get(p.team) || []), p.name]));
+        byTeam.forEach((players, team) => {
+          const { last, next } = teamLastAndNext(lg, team);
+          const tz = LEAGUE_TZ[c.code];
+          let nextHtml = '<span class="text-slate-400">אין משחק קרוב בלוח</span>';
+          if (next) {
+            const home = next.home === team, opp = home ? next.away : next.home;
+            const il = tz && next.time ? localToIsraelTime(next.date, next.time, tz) : '';
+            const url = next.videoUrl ? safeUrl(next.videoUrl) : '';
+            nextHtml = `<span class="font-bold text-slate-800">${esc(formatHebrewDate(next.date).replace('יום ', ''))}${il ? ` · ${esc(il)} בישראל` : ''}</span>
+              <span class="text-slate-500">· מול ${esc(opp)} (${home ? 'בית' : 'חוץ'})</span>
+              ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">▶ שידור</a>` : ''}`;
+          }
+          let lastHtml = '';
+          if (last) {
+            const home = last.home === team, opp = home ? last.away : last.home;
+            const my = home ? last.homeScore : last.awayScore, their = home ? last.awayScore : last.homeScore;
+            const win = my > their;
+            lastHtml = `<span class="font-black ${win ? 'text-emerald-700' : 'text-rose-700'}">${win ? 'ניצחון' : 'הפסד'} <span dir="ltr" class="tabular-nums">${esc(my)}–${esc(their)}</span></span> <span class="text-slate-500">מול ${esc(opp)}</span>`;
+          }
+          rows.push(`
+            <button type="button" data-abroad-team="${esc(team)}" data-abroad-league="${esc(id)}" class="w-full text-right flex items-start gap-3 px-3.5 py-2.5 border-t border-slate-100 first:border-t-0 hover:bg-slate-50 transition">
+              ${renderTeamBadge(team, 'w-10 h-10', 'text-[10px]')}
+              <span class="min-w-0 flex-1 space-y-0.5 text-[12px] leading-snug">
+                <span class="flex flex-wrap items-center gap-x-1.5"><span class="inline-flex items-center">${flagSvg(c.code)}</span><span class="font-black text-slate-900">${esc(players.join(', '))}</span><span class="text-slate-500 truncate">· ${esc(team)}</span></span>
+                <span class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span class="text-[11px] font-extrabold text-[#0038b8]">הבא:</span>${nextHtml}</span>
+                ${lastHtml ? `<span class="flex flex-wrap items-center gap-x-1.5"><span class="text-[11px] font-extrabold text-slate-500">אחרון:</span>${lastHtml}</span>` : ''}
+              </span>
+            </button>`);
+        });
+      }));
+      return rows.join('');
+    }
+    function renderAbroad(mobHome) {
+      const el = document.getElementById('abroadSection');
+      if (!el) return;
+      const show = state.country === 'IL' && !state.detailView && (isMobile() ? mobHome : state.mainTab === 'clasificacion');
+      const rows = show ? abroadRowsHtml() : '';
+      if (!rows) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+      el.classList.remove('hidden');
+      el.innerHTML = `
+        <div class="rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm bg-white/95">
+          <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-200 bg-gradient-to-l from-slate-50 to-white">
+            <h2 class="font-black text-sm text-slate-900">🇮🇱 ישראלים באירופה</h2>
+            <span class="text-[11px] font-bold text-slate-400">המשחק הבא והתוצאה האחרונה</span>
+          </div>
+          ${rows}
+        </div>`;
+    }
+    document.getElementById('abroadSection').addEventListener('click', e => {
+      if (e.target.closest('a')) return;
+      const b = e.target.closest('[data-abroad-team]');
+      if (b) openTeamProfile(b.dataset.abroadTeam, b.dataset.abroadLeague);
+    });
+
     // ===================== MASTER RENDER & EVENTS =====================
     function renderAll() {
       renderTodayGames();
@@ -5084,13 +5213,15 @@
       const mobHome = isMobile() && state.mobileHome && !state.detailView;
       document.getElementById('compHeaderSection').classList.toggle('hidden', !!state.detailView || (isMobile() && (!mobHome || COUNTRIES[state.country].leagues.length > 1)));
       ['calendario', 'clasificacion', 'copa', 'equipos', 'match', 'team'].forEach(v => document.getElementById('view-' + v).classList.add('hidden'));
+      if (state.detailView || mobHome || state.mainTab !== 'calendario') calendarJumpKey = null;
+      renderAbroad(mobHome);
 
       if (state.detailView === 'match') { document.getElementById('view-match').classList.remove('hidden'); renderMatchCenter(); }
       else if (state.detailView === 'team') { document.getElementById('view-team').classList.remove('hidden'); renderTeamProfile(); }
       else if (mobHome) { document.getElementById('view-clasificacion').classList.remove('hidden'); renderClasificacion(); }   // מסך הבית בטלפון: משחקי היום + טבלת הליגה
       else {
         document.getElementById('view-' + state.mainTab).classList.remove('hidden');
-        if (state.mainTab === 'calendario') renderCalendario();
+        if (state.mainTab === 'calendario') { renderCalendario(); autoJumpCalendar(); }
         if (state.mainTab === 'clasificacion') renderClasificacion();
         if (state.mainTab === 'equipos') renderEquipos();
         if (state.mainTab === 'copa') renderCopa();
@@ -5169,7 +5300,20 @@
     function navInit() {
       nav.inited = true;
       const st = history.state;
-      applyNav((st && st.nav) || navFromHash(location.hash));
+      const n = (st && st.nav) || navFromHash(location.hash);
+      applyNav(n);
+      // קישור משותף למשחק או לקבוצה שעדיין לא בנתונים המובנים: מנסים שוב אחרי טעינת הנתונים החיים
+      if (n && n.d && !state.detailView) nav.pendingDeep = { n, key: navKey(navSnapshot()) };
+    }
+    function applyPendingDeepLink() {
+      const p = nav.pendingDeep;
+      if (!p) return false;
+      nav.pendingDeep = null;
+      if (navKey(navSnapshot()) !== p.key) return false;   // הגולש כבר עבר למסך אחר
+      if (!applyNav(p.n) || !state.detailView) return false;
+      renderAll();
+      window.scrollTo(0, 0);
+      return true;
     }
     function syncHistory() {
       if (!nav.inited || nav.restoring || nav.overlayEntry || nav.pendingBack) return;
@@ -6015,6 +6159,7 @@
             state.customVideos = { ...payload.videos, ...state.customVideos };
           }
           renderAll();
+          if (!applyPendingDeepLink()) rejumpCalendarIfRecent();
         })
         .catch(() => {})
         .then(() => {
