@@ -1,0 +1,175 @@
+// העמודים החדשים של Loglig (TeamSports) וסדר השוויון לפי תקנון ההתאחדות
+const assert = require("node:assert/strict");
+const load = require("./helpers/load.cjs");
+
+const SEASON = { label: "2026/27", logligSeasonId: "1795", logligUnion: "31" };
+const S = load("lib/syncSources.ts", {
+  cheerio: {},
+  "@/lib/season": { SEASON, logligQuery: () => "seasonId=1795&union=31" }
+});
+const T = load("lib/ilTiebreak.ts", {});
+
+let n = 0;
+const t = (name, f) => { f(); n++; console.log("ok  " + name); };
+
+// מבנה כמו בעמוד האמיתי: שמות עם רווחים בסוף ומרכאות ASCII, תאריך ISO, סטטוס ended/waiting
+const page = {
+  teams: {
+    "1": { id: 1, name: "אילן ספיבק רמת גן " },
+    "2": { id: 2, name: "ארז ספיבק ר\"ג " },
+    "3": { id: 3, name: "מג'ד אל כרום - על" },
+    "4": { id: 4, name: "חוסן ב\"ש " }
+  },
+  games: [
+    { id: 101, start: "2026-11-03T20:00", venue: "ספיבק  רמת גן", status: "ended", round: 1, homeId: 1, awayId: 2, homeLabel: "אילן ספיבק רמת גן ", awayLabel: "ארז ספיבק ר\"ג ", homeScore: 90, awayScore: 16, broadcastLink: "https://www.youtube.com/watch?v=abc" },
+    { id: 102, start: "2026-11-08T18:30", venue: "", status: "ended", round: 2, homeId: 4, awayId: 1, homeLabel: null, awayLabel: null, homeScore: 0, awayScore: 20, broadcastLink: "javascript:alert(1)" },
+    { id: 103, start: "2027-01-06T19:00", venue: "באר שבע", status: "waiting", round: 3, homeId: 4, awayId: 3, homeLabel: "חוסן ב\"ש ", awayLabel: "מג'ד אל כרום - על", homeScore: null, awayScore: null, broadcastLink: null },
+    { id: 104, start: "2026-12-29T18:30", status: "ended", round: 4, homeId: 3, awayId: 2, homeLabel: "מג'ד אל כרום - על", awayLabel: "ארז ספיבק ר\"ג ", homeScore: 0, awayScore: 0 }
+  ],
+  standings: [{
+    title: "ליגת העל",
+    columns: ["#", "קבוצה", "משחקים", "ניצחונות", "הפסדים", "טכני", "יחס סלים", "", "ניקוד"],
+    rows: [
+      { teamId: 1, values: ["1", "אילן ספיבק רמת גן ", "2", "2", "0", "0", "110 - 16", "94", "4"] },
+      { teamId: 3, values: ["2", "מג'ד אל כרום - על", "0", "0", "0", "0", "0 - 0", "0", "0"] },
+      { teamId: 2, values: ["-", "ארז ספיבק ר\"ג ", "1", "0", "1", "0", "16 - 90", "-74", "1"] },
+      { teamId: 4, values: ["4", "חוסן ב\"ש ", "1", "0", "1", "1", "0 - 20", "-20", "0"] },
+      { teamId: 5, values: ["5", "x", "0", "0", "0", "0", "", "", "0"] },
+      { teamId: 6, values: ["6", "y", "0", "0", "0", "0", "", "", "0"] }
+    ]
+  }]
+};
+
+t("tsp-data JSON is extracted from the page html", () => {
+  const html = `<html><body><div></div><script type="application/json" id="tsp-data">${JSON.stringify({ section: "games", page })}</script></body></html>`;
+  const p = S.parseTeamSportsHtml(html);
+  assert.ok(p && p.games.length === 4);
+  assert.equal(S.parseTeamSportsHtml("<html>no data</html>"), null);
+  assert.equal(S.parseTeamSportsHtml('<script id="tsp-data">{broken</script>'), null);
+});
+
+t("games map to the existing shape with the same ids as the old pages", () => {
+  const m = S.mapTeamSportsGames(page, "15751");
+  assert.equal(m.results.length, 2);
+  assert.equal(m.upcoming.length, 2, "ended 0:0 without a score stays upcoming");
+  const r = m.results[0];
+  assert.equal(r.id, "il15751_אילן_ספיבק_רמת_גן_ארז_ספיבק_ר״ג_03_11_2026");
+  assert.equal(r.date, "03/11/2026");
+  assert.equal(r.time, "20:00");
+  assert.equal(r.home, "אילן ספיבק רמת גן");
+  assert.equal(r.away, "ארז ספיבק ר״ג");
+  assert.equal(r.venue, "ספיבק רמת גן");
+  assert.equal(r.source, "Loglig · מחזור 1");
+  assert.equal(r.videoUrl, "https://www.youtube.com/watch?v=abc");
+  // שם מהרשימה teams כשאין label, ונרמול מג'ד
+  assert.equal(m.results[1].home, "חוסן ב״ש");
+  assert.equal(m.results[1].videoUrl, undefined, "non-https links are dropped");
+  assert.equal(m.upcoming[0].away, "מג׳ד אל כרום");
+  assert.equal(m.upcoming[0].round, 3);
+  assert.deepEqual(m.gamePages.map(p => p.idx), [0, 1]);
+  assert.match(m.gamePages[0].href, /^https:\/\/loglig\.com:2053\/TeamSports\/Game\/101\?seasonId=1795$/);
+});
+
+t("standings are read by column name; pf/pa follow the diff column", () => {
+  const st = S.mapTeamSportsStandings(page, "15751");
+  assert.equal(st.length, 6);
+  assert.deepEqual(
+    { name: st[0].name, gp: st[0].gp, w: st[0].w, l: st[0].l, pf: st[0].pf, pa: st[0].pa, pts: st[0].pts },
+    { name: "אילן ספיבק רמת גן", gp: 2, w: 2, l: 0, pf: 110, pa: 16, pts: 4 }
+  );
+  assert.equal(st[2].pf, 16); assert.equal(st[2].pa, 90);
+  assert.equal(st[3].tech, 1);
+  assert.equal(st[2].shared, undefined, "the source '-' is not trusted; the tiebreak decides");
+  const reordered = { ...page, standings: [{ ...page.standings[0], columns: ["#", "קבוצה", "ניקוד", "משחקים", "ניצחונות", "הפסדים"], rows: page.standings[0].rows.map(r => ({ values: [r.values[0], r.values[1], r.values[8], r.values[2], r.values[3], r.values[4]] })) }] };
+  assert.equal(S.mapTeamSportsStandings(reordered, "x")[0].pts, 4);
+  assert.equal(S.mapTeamSportsStandings({ standings: [] }, "x"), null);
+});
+
+t("quarters from the game JSON: sum must match, penalties and empty OT dropped", () => {
+  const body = JSON.stringify({ periods: [
+    { name: "רבע 1", home: 19, away: 16 }, { name: "רבע 2", home: 10, away: 10 },
+    { name: "רבע 3", home: 10, away: 10 }, { name: "רבע 4", home: 11, away: 12 },
+    { name: "הארכה", home: 0, away: 0 }, { name: "pen", home: 3, away: 2, isPenalties: true }
+  ] });
+  assert.deepEqual(S.parseTeamSportsQuarters(body, 50, 48), { qHome: [19, 10, 10, 11], qAway: [16, 10, 10, 12] });
+  assert.equal(S.parseTeamSportsQuarters(body, 51, 48), null);
+  assert.equal(S.parseTeamSportsQuarters(JSON.stringify({ periods: [{ home: 0, away: 20 }] }), 0, 20), null, "technical game has no quarters");
+  assert.equal(S.parseTeamSportsQuarters("<html>", 1, 2), null);
+});
+
+// ---- סדר שוויון לפי התקנון ----
+const g = (home, hs, as, away, extra = {}) => ({ home, away, homeScore: hs, awayScore: as, ...extra });
+const order = (rows) => rows.map(r => (r.shared ? "=" : "") + r.name).join(",");
+
+t("two tied teams: head-to-head wins decide, not overall order", () => {
+  const st = [{ name: "A", pts: 7 }, { name: "B", pts: 7 }, { name: "C", pts: 9 }];
+  const res = [g("A", 50, 60, "B")];
+  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "C,B,A");
+});
+
+t("two tied teams with one win each: head-to-head point difference", () => {
+  const st = [{ name: "A", pts: 7 }, { name: "B", pts: 7 }];
+  const res = [g("A", 50, 60, "B"), g("B", 40, 55, "A")];
+  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "A,B");
+});
+
+t("unresolved tie keeps source order and is marked shared", () => {
+  const st = [{ name: "A", pts: 10 }, { name: "B", pts: 10, shared: true }, { name: "C", pts: 9, shared: true }];
+  const out = T.applyIsraeliTiebreak(st, [g("A", 50, 60, "C")]);
+  assert.equal(order(out), "A,=B,C");
+  assert.equal(st[2].shared, true, "input rows are not mutated");
+});
+
+t("three tied teams: points among them, then their point difference (real 15753 case)", () => {
+  // כרמיאל ניצחה את ב״ש והפסידה לצעירים ב: כרמיאל 3 נק׳, צעירים 2, ב״ש 1
+  const st = [{ name: "ב״ש", pts: 10 }, { name: "צעירים", pts: 10 }, { name: "כרמיאל", pts: 10 }];
+  const res = [g("ב״ש", 47, 49, "כרמיאל"), g("כרמיאל", 46, 48, "צעירים")];
+  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "כרמיאל,צעירים,ב״ש");
+});
+
+t("three tied teams in a cycle: decided by point difference among them (real 15751 case)", () => {
+  const st = [{ name: "צה״ל", pts: 7 }, { name: "מג׳ד", pts: 7 }, { name: "אריות", pts: 7 }];
+  const res = [g("מג׳ד", 70, 60, "צה״ל"), g("צה״ל", 62, 60, "אריות"), g("אריות", 61, 58, "מג׳ד")];
+  // כל אחת 3 נק׳. הפרש: מג׳ד +7, אריות +1, צה״ל -8
+  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "מג׳ד,אריות,צה״ל");
+});
+
+t("a subgroup still tied inside a bigger tie is re-ranked on its own games", () => {
+  // ארבע קבוצות שוות. D מפסידה לכולן. A, B, C באותן נקודות ואותו הפרש מול כל הקבוצות,
+  // ובין A ל-B: B ניצחה. לכן B לפני A, ו-C חולקת מקום רק אם אין הכרעה.
+  const st = [{ name: "A", pts: 8 }, { name: "B", pts: 8 }, { name: "D", pts: 8 }];
+  const res = [g("A", 60, 50, "D"), g("B", 60, 50, "D"), g("B", 55, 50, "A"), g("A", 55, 50, "D")];
+  // A: 2+2+1=5, הפרש +10+5-5=+10 ; B: 2+2=4 ; D: 1+1=2... A מוביל בנקודות
+  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "A,B,D");
+  const res2 = [g("A", 60, 50, "D"), g("B", 60, 50, "D"), g("B", 55, 50, "A"), g("A", 55, 50, "B")];
+  // A ו-B: 4 נק׳ והפרש +10 כל אחת, D 2. בין A ל-B ניצחון לכל אחת והפרש 0: חולקות מקום
+  assert.equal(order(T.applyIsraeliTiebreak(st, res2)), "A,=B,D");
+  const res3 = [g("A", 60, 50, "D"), g("B", 60, 50, "D"), g("B", 52, 50, "A"), g("A", 52, 50, "B"), g("B", 51, 50, "A"), g("A", 51, 50, "B")];
+  assert.equal(order(T.applyIsraeliTiebreak(st, res3)), "A,=B,D");
+  const res4 = [g("A", 60, 50, "D"), g("B", 61, 50, "D"), g("B", 50, 51, "A")];
+  // A: 2+1... A ניצחה את D ואת B: 4 נק׳, B: 2+1=3, D: 2
+  assert.equal(order(T.applyIsraeliTiebreak(st, res4)), "A,B,D");
+  // תת-קבוצה: A ו-B שוות בנקודות במיני-טבלה של שלוש, ומוכרעות במפגש הישיר
+  const st5 = [{ name: "A", pts: 8 }, { name: "B", pts: 8 }, { name: "C", pts: 8 }];
+  const res5 = [g("A", 70, 50, "C"), g("C", 60, 50, "B"), g("B", 60, 50, "A"), g("B", 60, 50, "C")];
+  // A: 2+1=3 הפרש +10 ; B: 1+2+2=5 ; C: 1+2+1=4 → B, C, A
+  assert.equal(order(T.applyIsraeliTiebreak(st5, res5)), "B,C,A");
+  // ארבע קבוצות: A ו-B שוות במיני-טבלה (5 נק׳, הפרש +10), ומוכרעות במפגש הישיר ביניהן (A ניצחה)
+  const st7 = [{ name: "B", pts: 8 }, { name: "A", pts: 8 }, { name: "C", pts: 8 }, { name: "D", pts: 8 }];
+  const res7 = [g("A", 52, 50, "B"), g("A", 60, 50, "C"), g("D", 52, 50, "A"), g("B", 56, 50, "C"), g("B", 56, 50, "D")];
+  assert.equal(order(T.applyIsraeliTiebreak(st7, res7)), "A,B,D,C");
+});
+
+t("technical loss gives 0 points in the head-to-head table", () => {
+  const st = [{ name: "A", pts: 6 }, { name: "B", pts: 6 }, { name: "C", pts: 6 }];
+  // A ניצחה את B בטכני (B 0 נק׳), B ניצחה את C (C 1), C ניצחה את A (A 1):
+  // A 3, C 3, B 2 (בלי הכלל: B 3). הפרש: A +15, C -5
+  const res = [g("A", 20, 0, "B"), g("B", 60, 50, "C"), g("C", 55, 50, "A")];
+  assert.equal(order(T.applyIsraeliTiebreak(st, res)), "A,C,B");
+  // בלי הכלל (או כשיש פירוט רבעים, כלומר לא טכני) B מקבלת נקודה, וכל השלוש שוות ב-3 נק׳: אז קובע ההפרש
+  const res2 = [g("B", 0, 20, "A", { qHome: [0, 0, 0, 0] }), g("B", 60, 50, "C"), g("C", 55, 50, "A")];
+  const st2 = [{ name: "B", pts: 6 }, { name: "C", pts: 6 }, { name: "A", pts: 6 }];
+  assert.equal(order(T.applyIsraeliTiebreak(st2, res2)), "A,C,B");
+});
+
+console.log(`${n} tests passed`);

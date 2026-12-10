@@ -12,8 +12,11 @@ import {
   attachAutoVideosToResults,
   attachAutoVideosToUpcoming,
   type LeagueSyncPayload,
-  type RosterPlayer
+  type RosterPlayer,
+  type StandingRow,
+  type GameResult
 } from "@/lib/syncSources";
+import { applyIsraeliTiebreak } from "@/lib/ilTiebreak";
 import { logligQuery } from "@/lib/season";
 import { applySnapshots, type LeagueStatus } from "@/lib/snapshots";
 import { notifyResultChanges } from "@/lib/push";
@@ -131,14 +134,19 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
     };
   };
 
+  // סדר השוויון בטבלאות ישראל מחושב כאן לפי תקנון ההתאחדות (מפגשים ישירים), ולא נלקח מ-Loglig,
+  // כי העמוד הישן והחדש של Loglig מכריעים שוויון בדרכים שונות.
+  const ilOrder = (s: StandingRow[] | null, g: { results: GameResult[] } | null) =>
+    s && g ? applyIsraeliTiebreak(s, g.results) : s;
+
   if (il15751S || il15751G) {
-    attach({ ...(il15751S ? { standings: il15751S } : {}), ...(il15751G ? { results: il15751G.results, upcoming: il15751G.upcoming } : {}) }, "15751");
+    attach({ ...(il15751S ? { standings: ilOrder(il15751S, il15751G) } : {}), ...(il15751G ? { results: il15751G.results, upcoming: il15751G.upcoming } : {}) }, "15751");
   }
   if (il15752S || il15752G) {
-    attach({ ...(il15752S ? { standings: il15752S } : {}), ...(il15752G ? { results: il15752G.results, upcoming: il15752G.upcoming } : {}) }, "15752");
+    attach({ ...(il15752S ? { standings: ilOrder(il15752S, il15752G) } : {}), ...(il15752G ? { results: il15752G.results, upcoming: il15752G.upcoming } : {}) }, "15752");
   }
   if (il15753S || il15753G) {
-    attach({ ...(il15753S ? { standings: il15753S } : {}), ...(il15753G ? { results: il15753G.results, upcoming: il15753G.upcoming } : {}) }, "15753");
+    attach({ ...(il15753S ? { standings: ilOrder(il15753S, il15753G) } : {}), ...(il15753G ? { results: il15753G.results, upcoming: il15753G.upcoming } : {}) }, "15753");
   }
   attach(esFull, "ES_SL");
   attach(itFull, "IT_SA");
