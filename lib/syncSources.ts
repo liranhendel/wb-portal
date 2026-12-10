@@ -604,6 +604,9 @@ export async function fetchLogligStandings(leagueId: string, fresh = false): Pro
     if (!res.ok) return null;
     const $ = cheerio.load(await res.text());
     const rows: StandingRow[] = [];
+    // עמודת "טכני" מזוהה לפי הכותרת שלה. בטבלה של Loglig יש 9 עמודות, והמיקום לבדו לא מספיק כדי לדעת אם היא קיימת.
+    const headers = $("table thead th").map((_, th) => $(th).text().replace(/\s+/g, " ").trim()).get();
+    const techCol = headers.findIndex(h => h === "טכני");
 
     $("table tbody tr").each((idx, tr) => {
       const cells = $(tr).find("td").map((_, td) => $(td).text().trim()).get();
@@ -613,8 +616,9 @@ export async function fetchLogligStandings(leagueId: string, fresh = false): Pro
       const w = parseInt(cells[3], 10);
       const l = parseInt(cells[4], 10);
       if (!name || Number.isNaN(gp)) return;
-      const hasTech = cells.length >= 10;
-      const tech = hasTech ? parseInt(cells[5], 10) || 0 : 0;
+      const tech = techCol >= 0 && cells.length === headers.length
+        ? parseInt(cells[techCol], 10) || 0
+        : (cells.length >= 10 ? parseInt(cells[5], 10) || 0 : 0);
       const pts = parseInt(cells[cells.length - 1], 10) || 0;
       let pf = 0, pa = 0;
       const ratioCell = cells.find(c => /^\d{2,4}\s*[-:]\s*\d{2,4}$/.test(c));
@@ -886,7 +890,7 @@ export async function fetchSpainFullSync(): Promise<Omit<LeagueSyncPayload, "las
             id: slugId("es", home, away, currentDate || `r${currentRound}`),
             round: currentRound,
             date: currentDate || "",
-            time: "18:00",
+            time: "", // האתר לא מפרסם שעות, ומשחק בלי שעה מוצג "שעה טרם פורסמה"
             home,
             away,
             homeScore: parseInt(scoreMatch[1], 10),
@@ -900,7 +904,7 @@ export async function fetchSpainFullSync(): Promise<Omit<LeagueSyncPayload, "las
           upcoming.push({
             round: currentRound,
             date: currentDate || "",
-            time: "18:00",
+            time: "", // האתר לא מפרסם שעות, ומשחק בלי שעה מוצג "שעה טרם פורסמה"
             home,
             away,
             venue: "SuperLiga BSR"
@@ -1051,7 +1055,7 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
 
         results.push({
           id: slugId("it", home, away, date),
-          round: Math.max(1, Math.ceil(results.length / 5)),
+          round: 0, // נקבע בסוף לפי ימי המשחקים (roundsByGameDays)
           date,
           time: timeMatch ? timeMatch[0] : "15:30",
           home,
@@ -1070,8 +1074,7 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
     const dayKey = (d: string) => { const [dd, mm, yy] = d.split("/").map(Number); return yy * 10000 + mm * 100 + dd; };
     const upcoming: UpcomingGame[] = upcomingFromResults
       .sort((x, y) => dayKey(x.date) - dayKey(y.date))
-      .slice(0, 25)
-      .map((u, i) => ({ ...u, round: Math.max(1, Math.ceil((results.length + i + 1) / 5)) }));
+      .slice(0, 25);
     if (upcoming.length < 5 && calRes.ok) {
       upcoming.length = 0;
       const $ = cheerio.load(await calRes.text());
@@ -1104,6 +1107,10 @@ export async function fetchFipicItalyFullSync(): Promise<Omit<LeagueSyncPayload,
       });
     }
 
+    // ל-FIPIC אין מספרי מחזור בעמוד. המחזור נקבע לפי ימי המשחקים (תוצאות ומשחקים קרובים יחד),
+    // כך שמשחק שנדחה לא מזיז את המספור של שאר המשחקים.
+    const itRounds = roundsByGameDays([...results, ...upcoming].map(g => g.date));
+    for (const g of [...results, ...upcoming]) g.round = itRounds.get(dmyToDay(g.date)) ?? g.round;
     if (standings.length < 6 && results.length < 10) return null;
     return {
       ...(standings.length >= 6 ? { standings } : {}),
@@ -1174,6 +1181,23 @@ async function fetchGeniusEmbedHtml(page: "schedule" | "standings"): Promise<str
 function dmyToDay(dmy: string): number {
   const [d, m, y] = dmy.split("/").map(Number);
   return Math.floor(Date.UTC(y, (m || 1) - 1, d || 1) / 86400000);
+}
+
+/**
+ * מספרי מחזור לפי ימי משחק: ימים שהמרחק ביניהם עד 3 ימים (סוף שבוע אחד) הם מחזור אחד,
+ * ופער גדול יותר פותח מחזור חדש. מחזיר מפה מיום (dmyToDay) למספר המחזור.
+ */
+export function roundsByGameDays(dates: string[]): Map<number, number> {
+  const days = Array.from(new Set(dates.filter(d => /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(d)).map(dmyToDay))).sort((a, b) => a - b);
+  const out = new Map<number, number>();
+  let round = 0;
+  let prev = -1000;
+  for (const day of days) {
+    if (day - prev > 3) round++;
+    out.set(day, round);
+    prev = day;
+  }
+  return out;
 }
 
 function parseGeniusStandings(html: string): { name: string; gp: number; w: number; l: number; pts: number; diff: number }[] {
