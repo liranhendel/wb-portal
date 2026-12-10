@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { SEASON, logligQuery } from "@/lib/season";
 
 export interface StandingRow {
   id: string;
@@ -599,7 +600,7 @@ export function attachAutoVideosToUpcoming(
    =========================== */
 export async function fetchLogligStandings(leagueId: string, fresh = false): Promise<StandingRow[] | null> {
   try {
-    const url = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&seasonId=1795&union=31`;
+    const url = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&${logligQuery()}`;
     const res = await fetchT(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
     if (!res.ok) return null;
     const $ = cheerio.load(await res.text());
@@ -752,9 +753,9 @@ async function attachLogligQuarters(
 
 export async function fetchLogligGames(leagueId: string, fresh = false): Promise<{ results: GameResult[]; upcoming: UpcomingGame[] } | null> {
   const urls = [
-    `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=1795&union=31`,
-    `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=1795`,
-    `https://loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=1795`
+    `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?${logligQuery()}`,
+    `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=${SEASON.logligSeasonId}`,
+    `https://loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=${SEASON.logligSeasonId}`
   ];
   for (const url of urls) {
     try {
@@ -859,7 +860,7 @@ export async function fetchLogligGames(leagueId: string, fresh = false): Promise
    =========================== */
 export async function fetchSpainFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
   try {
-    const res = await fetchT("https://www.bilbaobsr.com/calendar-2025-26-2/", {
+    const res = await fetchT(SEASON.spainCalendarUrl, {
       ...videoScanCache(),
       headers: FETCH_HEADERS
     });
@@ -938,7 +939,7 @@ function parseItalianDate(raw: string): string {
   const day = m[1].padStart(2, "0");
   const mon = IT_MONTHS[m[2]] || "";
   if (!mon) return "";
-  const year = m[3] || (parseInt(mon, 10) >= 9 ? "2026" : "2027");
+  const year = m[3] || String(parseInt(mon, 10) >= 9 ? SEASON.startYear : SEASON.startYear + 1);
   return `${day}/${mon}/${year}`;
 }
 
@@ -1463,7 +1464,7 @@ export async function fetchSpainTeamLogos(): Promise<Record<string, string>> {
 export async function fetchLogligTeamRosters(leagueId: string): Promise<Record<string, RosterPlayer[]>> {
   const rosters: Record<string, RosterPlayer[]> = {};
   try {
-    const indexUrl = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&seasonId=1795&union=31`;
+    const indexUrl = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&${logligQuery()}`;
     const res = await fetchT(indexUrl, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
     if (!res.ok) return rosters;
     const $ = cheerio.load(await res.text());
