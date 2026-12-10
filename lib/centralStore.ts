@@ -1,4 +1,4 @@
-export type CentralKind = "scoresheet" | "video" | "roster";
+export type CentralKind = "scoresheet" | "video" | "roster" | "cup";
 
 /**
  * מפתחות ישנים: בלוק JSON אחד לכל סוג. כל שמירה קראה והחליפה את כולו, ולכן
@@ -14,7 +14,9 @@ const LEGACY_KEYS = {
 const HASH_KEYS = {
   scoresheets: "wb_portal:scoresheets_h1",
   videos: "wb_portal:videos_h1",
-  rosters: "wb_portal:rosters_h1"
+  rosters: "wb_portal:rosters_h1",
+  /** תוצאות גביע המדינה שהמנהל מזין (הגביע לא מנוהל ב-Loglig). מפתח: <ליגה>|<שלב>|<מספר> */
+  cup: "wb_portal:cup_h1"
 } as const;
 
 const REDIS_TIMEOUT_MS = 8000;
@@ -122,8 +124,9 @@ export async function readCentralPortalData(): Promise<{
   scoresheets: Record<string, unknown>;
   videos: Record<string, string>;
   rosters: Record<string, unknown[]>;
+  cup: Record<string, unknown>;
 }> {
-  const empty = { configured: true, scoresheets: {}, videos: {}, rosters: {} };
+  const empty = { configured: true, scoresheets: {}, videos: {}, rosters: {}, cup: {} };
   if (!isCentralStoreConfigured()) {
     return { ...empty, configured: false };
   }
@@ -134,7 +137,8 @@ export async function readCentralPortalData(): Promise<{
       ["HGETALL", HASH_KEYS.rosters],
       ["GET", LEGACY_KEYS.scoresheets],
       ["GET", LEGACY_KEYS.videos],
-      ["GET", LEGACY_KEYS.rosters]
+      ["GET", LEGACY_KEYS.rosters],
+      ["HGETALL", HASH_KEYS.cup]
     ]);
     if (!items) return empty;
     // פריטים שעוד לא עברו מיגרציה נקראים מהבלוק הישן; HASH גובר עליהם.
@@ -151,7 +155,8 @@ export async function readCentralPortalData(): Promise<{
       rosters: {
         ...parseJsonMap<unknown[]>(items[5]?.result),
         ...hashToMap<unknown[]>(items[2]?.result)
-      }
+      },
+      cup: hashToMap<unknown>(items[6]?.result)
     };
   } catch {
     return empty;
@@ -218,7 +223,9 @@ export async function writeCentralPortalItem(
       ? HASH_KEYS.scoresheets
       : kind === "video"
         ? HASH_KEYS.videos
-        : HASH_KEYS.rosters;
+        : kind === "cup"
+          ? HASH_KEYS.cup
+          : HASH_KEYS.rosters;
   const legacyKey =
     kind === "scoresheet"
       ? LEGACY_KEYS.scoresheets
@@ -227,7 +234,7 @@ export async function writeCentralPortalItem(
         : LEGACY_KEYS.rosters;
 
   try {
-    await migrateLegacyBlock(hashKey, legacyKey);
+    if (kind !== "cup") await migrateLegacyBlock(hashKey, legacyKey);
     if (value === null || value === undefined || value === "") {
       await redisCommand(["HDEL", hashKey, key]);
     } else {
