@@ -956,11 +956,39 @@ async function attachLogligQuarters(
   })));
 }
 
-export async function fetchLogligGames(leagueId: string, fresh = false): Promise<{ results: GameResult[]; upcoming: UpcomingGame[] } | null> {
+/** רבעים ידועים מראש לפי מזהה משחק (מהעותק האחרון), עם התוצאה שאליה הם שייכים. */
+export type KnownQuarterMap = Record<string, { hs: number; as: number; qHome: number[]; qAway: number[] }>;
+
+/**
+ * ממלא רבעים שכבר ידועים, ומחזיר רק את עמודי המשחק שעוד צריך למשוך. רבעים נלקחים רק כשהתוצאה זהה,
+ * כך שתיקון תוצאה במקור גורם למשיכה מחדש.
+ */
+export function applyKnownQuarters(
+  results: GameResult[],
+  pages: Array<{ idx: number; href: string }>,
+  known: KnownQuarterMap | null | undefined
+): Array<{ idx: number; href: string }> {
+  if (!known) return pages;
+  return pages.filter(p => {
+    const g = results[p.idx];
+    const k = known[g.id];
+    if (!k || k.hs !== g.homeScore || k.as !== g.awayScore) return true;
+    g.qHome = [...k.qHome];
+    g.qAway = [...k.qAway];
+    return false;
+  });
+}
+
+export async function fetchLogligGames(
+  leagueId: string,
+  fresh = false,
+  known?: Promise<KnownQuarterMap> | KnownQuarterMap
+): Promise<{ results: GameResult[]; upcoming: UpcomingGame[] } | null> {
   const page = await fetchLogligTeamSports(leagueId, fresh);
   const fromNew = page ? mapTeamSportsGames(page, leagueId) : null;
   if (fromNew) {
-    if (fromNew.gamePages.length) await attachLogligQuarters(leagueId, fromNew.results, fromNew.gamePages, fresh);
+    const todo = applyKnownQuarters(fromNew.results, fromNew.gamePages, await Promise.resolve(known).catch(() => undefined));
+    if (todo.length) await attachLogligQuarters(leagueId, fromNew.results, todo, fresh);
     return { results: fromNew.results, upcoming: fromNew.upcoming };
   }
   return fetchLogligGamesLegacy(leagueId, fresh);

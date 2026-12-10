@@ -97,6 +97,20 @@ t("quarters from the game JSON: sum must match, penalties and empty OT dropped",
   assert.equal(S.parseTeamSportsQuarters("<html>", 1, 2), null);
 });
 
+t("known quarters from the last copy are reused and their pages are not fetched again", () => {
+  const m = S.mapTeamSportsGames(page, "15751");
+  const id0 = m.results[0].id, id1 = m.results[1].id;
+  const known = {
+    [id0]: { hs: 90, as: 16, qHome: [20, 20, 25, 25], qAway: [4, 4, 4, 4] },
+    [id1]: { hs: 1, as: 20, qHome: [0, 0, 1, 0], qAway: [5, 5, 5, 5] } // תוצאה אחרת: נמשך מחדש
+  };
+  const todo = S.applyKnownQuarters(m.results, m.gamePages, known);
+  assert.deepEqual(todo.map(p => p.idx), [1]);
+  assert.deepEqual(m.results[0].qHome, [20, 20, 25, 25]);
+  assert.equal(m.results[1].qHome, null);
+  assert.equal(S.applyKnownQuarters(m.results, m.gamePages, null).length, 2);
+});
+
 // ---- סדר שוויון לפי התקנון ----
 const g = (home, hs, as, away, extra = {}) => ({ home, away, homeScore: hs, awayScore: as, ...extra });
 const order = (rows) => rows.map(r => (r.shared ? "=" : "") + r.name).join(",");
