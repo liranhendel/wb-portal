@@ -970,10 +970,15 @@
       const l = getLeague();
       const all = getAllMatchesForLeague(l);
       const rounds = [...new Set(all.map(m => m.roundNum).filter(r => r > 0))].sort((a, b) => a - b);
-      // המחזור הנוכחי: של המשחק הקרוב הבא שלא נגמר, ואם העונה נגמרה – המחזור האחרון
+      // המחזור הנוכחי: המחזור הנמוך ביותר שיש בו עוד משחק קרוב, מבין המחזורים שלא לפני המחזור האחרון ששוחק.
+      // משחק שנדחה ממחזור קודם (למשל מחזור 2 שנדחה לדצמבר) לא הופך את המחזור הישן ל"נוכחי". אם העונה נגמרה – המחזור האחרון.
       const todayN = dayNum(israelTodayStr());
-      const nextGame = all.filter(m => !m.ended && m.roundNum > 0 && dayNum(m.date) >= todayN).sort((a, b) => dayNum(a.date) - dayNum(b.date))[0];
-      const currentRound = nextGame ? nextGame.roundNum : (rounds.length ? rounds[rounds.length - 1] : 0);
+      const lastPlayedRound = Math.max(0, ...all.filter(m => m.ended).map(m => m.roundNum || 0));
+      const futureRounds = all.filter(m => !m.ended && m.roundNum > 0 && dayNum(m.date) >= todayN).map(m => m.roundNum);
+      const currentCandidates = futureRounds.filter(r => r >= lastPlayedRound);
+      const currentRound = currentCandidates.length ? Math.min(...currentCandidates)
+        : futureRounds.length ? Math.min(...futureRounds)
+        : (rounds.length ? rounds[rounds.length - 1] : 0);
 
       const rc = document.getElementById('roundCarousel');
       rc.innerHTML = [
