@@ -54,7 +54,7 @@ t("shared rank: a team Loglig marks '-' shows the same number as the one above (
   assert.deepEqual(run("w", e), [1, 2, 3, 4, 5]);
 });
 
-t("today strip covers every league, selected league first, then its country, then the rest", () => {
+t("today strip: selected league first, then its country, then the rest; Israel hidden on European leagues", () => {
   const code = block("    function getTodayGames()", "    function todayRowHtml");
   const today = "12/12/2026";
   const L = (id, extra = {}) => ({ id, results: [], upcoming: [{ date: today, time: "18:00", home: id + "h", away: id + "a" }], ...extra });
@@ -63,6 +63,8 @@ t("today strip covers every league, selected league first, then its country, the
   const ctx = vm.createContext({ LEAGUES, COUNTRIES, state: { leagueId: "15752", country: "IL" }, dayNum, israelTodayStr: () => today });
   vm.runInContext(code + "\nthis.g = getTodayGames;", ctx);
   assert.deepEqual(Array.from(ctx.g(), x => x.lg.id), ["15752", "15751", "ES_SL", "IT_SA", "DE_RBBL1"]);
+  ctx.state.country = "IT"; ctx.state.leagueId = "IT_SA";
+  assert.deepEqual(Array.from(ctx.g(), x => x.lg.id), ["IT_SA", "ES_SL", "DE_RBBL1"], "European league: no Israeli games");
 });
 
 t("Israelis abroad: next game from today on, last result, Israel time, broadcast link, players grouped by team", () => {

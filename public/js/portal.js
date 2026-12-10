@@ -5072,8 +5072,11 @@
     function getTodayGames() {
       const todayN = dayNum(israelTodayStr());
       const groups = [];
-      // כל הליגות: קודם הליגה שנבחרה, אחר כך שאר הליגות של אותה מדינה, ואז שאר המדינות
-      const order = [state.leagueId, ...(COUNTRIES[state.country]?.leagues || []), ...Object.values(COUNTRIES).flatMap(c => c.leagues)];
+      // קודם הליגה שנבחרה, אחר כך שאר הליגות של אותה מדינה, ואז שאר המדינות.
+      // בליגה אירופית לא מציגים את משחקי ישראל – רק את ליגות אירופה.
+      const israelIds = COUNTRIES.IL ? COUNTRIES.IL.leagues : [];
+      const order = [state.leagueId, ...(COUNTRIES[state.country]?.leagues || []), ...Object.values(COUNTRIES).flatMap(c => c.leagues)]
+        .filter(id => state.country === 'IL' || !israelIds.includes(id));
       [...new Set(order)].map(id => LEAGUES[id]).filter(Boolean).forEach(lg => {
         const rows = [];
         const played = new Set();
