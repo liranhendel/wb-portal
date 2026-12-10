@@ -411,7 +411,7 @@
         ],
         quarters: [
           { num: 1, teamA: 'כרישי חדרה', teamB: 'בית הלוחם תל-אביב', dates: ['משחק א׳: 13/01/2027 · 19:15', 'גומלין: 15/01/2027 · 20:15'] },
-          { num: 2, teamA: 'חזי ראשל״צ', teamB: 'מנצחת מוקדמות (מג׳ד אל כרום / אריות חיפה)', isTBD_B: true, dates: ['משחק א׳: 06/01/2027 · 19:30', 'גומלין: 10/01/2027 · 21:00'] },
+          { num: 2, teamA: 'חזי ראשל״צ', teamB: 'מנצחת מוקדמות (מג׳ד אל כרום / אריות חיפה)', isTBD_B: true, fromPrelim: 1, dates: ['משחק א׳: 06/01/2027 · 19:30', 'גומלין: 10/01/2027 · 21:00'] },
           { num: 3, teamA: 'אילן ספיבק רמת גן', teamB: 'חוסן ב״ש', dates: ['משחק א׳: 06/01/2027 · 20:30', 'גומלין: 10/01/2027 · 18:30'] },
           { num: 4, teamA: 'צה״ל תל אביב', teamB: 'ארז ספיבק ר״ג', dates: ['משחק א׳: 03/01/2027 · 18:30', 'גומלין: 10/01/2027 · 20:15'] }
         ]
@@ -425,8 +425,8 @@
         ],
         quarters: [
           { num: 1, teamA: 'ביה״ל תל אביב א', teamB: 'בית הלוחם חיפה', dates: ['06/01/2027 · 18:30'] },
-          { num: 2, teamA: 'צה״ל ת״א -א', teamB: 'מנצחת מוקדמות (ירושלים / עתודה)', isTBD_B: true, dates: ['13/01/2027 · 18:30'] },
-          { num: 3, teamA: 'עדי נגב - נחלת ערן', teamB: 'מנצחת מוקדמות (צעירים / כאבול)', isTBD_B: true, dates: ['05/01/2027 · 19:00'] },
+          { num: 2, teamA: 'צה״ל ת״א -א', teamB: 'מנצחת מוקדמות (ירושלים / עתודה)', isTBD_B: true, fromPrelim: 1, dates: ['13/01/2027 · 18:30'] },
+          { num: 3, teamA: 'עדי נגב - נחלת ערן', teamB: 'מנצחת מוקדמות (צעירים / כאבול)', isTBD_B: true, fromPrelim: 2, dates: ['05/01/2027 · 19:00'] },
           { num: 4, teamA: 'ערבה ספיבק ר״ג', teamB: 'אילן חיפה', dates: ['03/01/2027'] }
         ]
       },
@@ -439,16 +439,74 @@
         ],
         quarters: [
           { num: 1, teamA: 'בית הלוחם באר שבע', teamB: 'בית הלוחם ירושלים', dates: ['04/01/2027 · 20:30'] },
-          { num: 2, teamA: 'הגולן- ביה״ל חיפה', teamB: 'מנצחת מוקדמות (כרמיאל / עדי נגב)', isTBD_B: true, dates: ['13/01/2027 · 19:45'] },
-          { num: 3, teamA: 'שלום ראשל״צ', teamB: 'מנצחת מוקדמות (צעירים ב׳ / חוסן ב״ש)', isTBD_B: true, dates: ['10/01/2027 · 19:30'] },
+          { num: 2, teamA: 'הגולן- ביה״ל חיפה', teamB: 'מנצחת מוקדמות (כרמיאל / עדי נגב)', isTBD_B: true, fromPrelim: 1, dates: ['13/01/2027 · 19:45'] },
+          { num: 3, teamA: 'שלום ראשל״צ', teamB: 'מנצחת מוקדמות (צעירים ב׳ / חוסן ב״ש)', isTBD_B: true, fromPrelim: 2, dates: ['10/01/2027 · 19:30'] },
           { num: 4, teamA: 'ב.הלוחם ים -שומר החומות', teamB: 'נשים ביה״ל אשדוד', dates: ['05/01/2027 · 18:30'] }
         ]
       }
     };
 
+    // ===================== גביע: תוצאות ועולות =====================
+    // התוצאות נשמרות בשמירה המרכזית (המנהל מזין). עולה: סכום הנקודות בכל המשחקים של המפגש, ובשוויון בסיכום
+    // ההכרעה הידנית (winner). חצי הגמר: מנצחת רבע 1 מול 2, ומנצחת 3 מול 4; הגמר: מנצחות חצי הגמר.
+    let CUP_RESULTS = {};
+    const cupKey = (lid, stage, num) => `${lid}|${stage}|${num}`;
+    function cupTieOutcome(lid, stage, num) {
+      const r = CUP_RESULTS[cupKey(lid, stage, num)];
+      if (!r || !Array.isArray(r.legs) || !r.legs.length) return null;
+      const a = r.legs.reduce((n, l) => n + Number(l[0] || 0), 0);
+      const b = r.legs.reduce((n, l) => n + Number(l[1] || 0), 0);
+      const winner = a > b ? 'A' : b > a ? 'B' : (r.winner === 'A' || r.winner === 'B' ? r.winner : null);
+      return { legs: r.legs, a, b, winner };
+    }
+    function buildCupModel(lid) {
+      const cup = CUP_DATA[lid];
+      if (!cup) return null;
+      const tie = (stage, num, A, B, extra = {}) => {
+        const o = cupTieOutcome(lid, stage, num);
+        return { stage, num, A, B, ...extra, outcome: o, winnerName: o && o.winner ? (o.winner === 'A' ? A : B) : null };
+      };
+      const prelims = cup.prelims.map(p => tie('prelims', p.num, p.teamA, p.teamB, { dates: p.dates }));
+      const quarters = cup.quarters.map(q => {
+        const fed = q.fromPrelim ? prelims.find(p => p.num === q.fromPrelim) : null;
+        const B = q.isTBD_B ? (fed && fed.winnerName) || null : q.teamB;
+        return tie('quarters', q.num, q.teamA, B, { dates: q.dates, labelB: q.isTBD_B ? q.teamB : '' });
+      });
+      const W = (arr, n) => (arr.find(x => x.num === n) || {}).winnerName || null;
+      const semis = [tie('semis', 1, W(quarters, 1), W(quarters, 2), { labelA: 'מנצחת רבע גמר 1', labelB: 'מנצחת רבע גמר 2' }),
+                     tie('semis', 2, W(quarters, 3), W(quarters, 4), { labelA: 'מנצחת רבע גמר 3', labelB: 'מנצחת רבע גמר 4' })];
+      const final = tie('final', 1, W(semis, 1), W(semis, 2), { labelA: 'מנצחת חצי גמר 1', labelB: 'מנצחת חצי גמר 2' });
+      return { prelims, quarters, semis, final, champion: final.winnerName };
+    }
+    // שורת קבוצה במפגש: שם (או "מנצחת ..." כשעוד לא ידוע), התוצאה, והדגשת העולה
+    function cupSideHtml(t, side) {
+      const name = side === 'A' ? t.A : t.B;
+      const label = side === 'A' ? t.labelA : t.labelB;
+      const o = t.outcome;
+      const won = o && o.winner === side, lost = o && o.winner && o.winner !== side;
+      const score = o ? (o.legs.length > 1 ? `${o.legs.map(l => side === 'A' ? l[0] : l[1]).join(' + ')} = ${side === 'A' ? o.a : o.b}` : String(side === 'A' ? o.a : o.b)) : '';
+      const nameHtml = name
+        ? `<button type="button" data-cup-team="${esc(name)}" class="flex items-center gap-2 min-w-0 text-right hover:text-[#0038b8] transition">${renderTeamBadge(name, 'w-7 h-7', 'text-[9px]')}<span class="text-xs sm:text-sm truncate ${won ? 'font-black text-slate-950' : lost ? 'font-semibold text-slate-400' : 'font-extrabold text-slate-900'}">${esc(name)}</span>${won ? '<span class="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-1.5">עולה</span>' : ''}</button>`
+        : `<span class="text-xs italic text-slate-500">${esc(label || 'ייקבע')}</span>`;
+      return `<div class="flex items-center justify-between gap-2 py-1">${nameHtml}${score ? `<span class="tabular-nums text-xs sm:text-sm ${won ? 'font-black text-slate-950' : 'font-bold text-slate-400'} shrink-0" dir="ltr">${esc(score)}</span>` : ''}</div>`;
+    }
+    function cupTieCardHtml(t, title, accent) {
+      const canEdit = state.isAdmin && t.A && t.B;
+      return `
+        <div class="rounded-xl border ${accent === 'gold' ? 'border-2 border-amber-300 bg-amber-50/50' : 'border-slate-200 bg-white'} p-3 shadow-sm space-y-1">
+          <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black ${accent === 'gold' ? 'text-amber-700' : 'text-slate-400'}">${esc(title)}</span>
+            ${canEdit ? `<button type="button" data-cup-edit="${esc(t.stage)}|${esc(t.num)}" class="text-[10px] font-extrabold text-[#0038b8] hover:underline">${t.outcome ? '✏️ עריכה' : '+ תוצאה'}</button>` : ''}</div>
+          ${cupSideHtml(t, 'A')}
+          <div class="border-t border-slate-100"></div>
+          ${cupSideHtml(t, 'B')}
+          ${t.dates && t.dates.length ? `<div class="pt-1.5 mt-1 border-t border-slate-100 text-[10px] font-bold text-slate-500 tabular-nums">${esc(t.dates.join(' · '))}</div>` : ''}
+        </div>`;
+    }
+
     function renderCopa() {
       const cup = CUP_DATA[state.leagueId];
       if (!cup) return;
+      const model = buildCupModel(state.leagueId);
       document.getElementById('copaHeaderBanner').innerHTML = `
         <div class="rounded-2xl p-4 sm:p-5 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background: linear-gradient(115deg, #0a142f 0%, #0038b8 60%, #b45309 100%);">
           <div>
@@ -463,78 +521,32 @@
         </div>
       `;
 
-      function teamRowHtml(name, isTBD) {
-        if (isTBD) {
-          return `<div class="flex items-center gap-2 py-1.5 text-xs text-slate-500 italic"><span class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 text-xs font-bold flex items-center justify-center shrink-0">?</span><span class="truncate">${esc(name)}</span></div>`;
-        }
-        return `
-          <button data-cup-team="${esc(name)}" class="w-full text-right flex items-center gap-2.5 py-1.5 hover:text-[#0038b8] transition group">
-            ${renderTeamBadge(name, 'w-8 h-8', 'text-[10px]')}
-            <span class="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-[#0038b8] truncate">${esc(name)}</span>
-          </button>
-        `;
-      }
-
       const container = document.getElementById('copaBracketContainer');
+      const champ = model.champion;
       container.innerHTML = `
         <div class="grid grid-cols-5 gap-4 items-center">
-          <!-- Column 1 (Rightmost in RTL): מוקדמות -->
+          <!-- מימין לשמאל: מוקדמות, רבע גמר, חצי גמר, גמר, זוכה -->
           <div class="space-y-4">
             <div class="text-xs font-black text-[#0038b8] text-center pb-2 border-b-2 border-[#0038b8]">מוקדמות</div>
-            ${cup.prelims.map(p => `
-              <div class="rounded-xl border border-blue-200 bg-blue-50/50 p-3 shadow-sm space-y-1">
-                <div class="text-[10px] font-black text-[#0038b8] mb-1">משחק מוקדמות ${esc(cup.prelims.length > 1 ? p.num : '')}</div>
-                ${teamRowHtml(p.teamA, false)}
-                <div class="border-t border-blue-200/70"></div>
-                ${teamRowHtml(p.teamB, false)}
-                <div class="pt-1.5 mt-1 border-t border-blue-200/70 text-[10px] font-bold text-slate-600 tabular-nums">${esc(p.dates.join(' · '))}</div>
-              </div>
-            `).join('')}
+            ${model.prelims.map(t => cupTieCardHtml(t, `משחק מוקדמות ${model.prelims.length > 1 ? t.num : ''}`)).join('')}
           </div>
-
-          <!-- Column 2: רבע גמר -->
           <div class="space-y-3">
             <div class="text-xs font-black text-slate-900 text-center pb-2 border-b-2 border-slate-900">רבע גמר</div>
-            ${cup.quarters.map(q => `
-              <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-1" style="border-right: 4px solid ${esc(getTeamColor(q.teamA))};">
-                <div class="text-[10px] font-black text-slate-400">רבע גמר ${esc(q.num)}</div>
-                ${teamRowHtml(q.teamA, false)}
-                <div class="border-t border-slate-100"></div>
-                ${teamRowHtml(q.teamB, !!q.isTBD_B)}
-                <div class="pt-1.5 mt-1 border-t border-slate-100 space-y-0.5">
-                  ${q.dates.map(d => `<div class="text-[10px] font-bold text-[#0038b8] tabular-nums">${esc(d)}</div>`).join('')}
-                </div>
-              </div>
-            `).join('')}
+            ${model.quarters.map(t => cupTieCardHtml(t, `רבע גמר ${t.num}`)).join('')}
           </div>
-
-          <!-- Column 3: חצי גמר -->
           <div class="space-y-24">
             <div class="text-xs font-black text-slate-700 text-center pb-2 border-b-2 border-slate-300">חצי גמר</div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
-              <div class="font-bold text-slate-700">מנצחת רבע גמר 1</div>
-              <div class="border-t border-slate-200 pt-2 font-bold text-slate-700">מנצחת רבע גמר 2</div>
-            </div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
-              <div class="font-bold text-slate-700">מנצחת רבע גמר 3</div>
-              <div class="border-t border-slate-200 pt-2 font-bold text-slate-700">מנצחת רבע גמר 4</div>
-            </div>
+            ${model.semis.map(t => cupTieCardHtml(t, `חצי גמר ${t.num}`)).join('')}
           </div>
-
-          <!-- Column 4: גמר -->
           <div class="space-y-6">
             <div class="text-xs font-black text-amber-700 text-center pb-2 border-b-2 border-amber-400">גמר</div>
-            <div class="rounded-xl border-2 border-amber-300 bg-amber-50/50 p-4 text-xs space-y-2.5 shadow-sm">
-              <div class="font-extrabold text-slate-800">מנצחת חצי גמר 1</div>
-              <div class="border-t border-amber-200 pt-2.5 font-extrabold text-slate-800">מנצחת חצי גמר 2</div>
-            </div>
+            ${cupTieCardHtml(model.final, 'גמר', 'gold')}
           </div>
-
-          <!-- Column 5: זוכת הגביע -->
           <div class="space-y-4 text-center">
             <div class="text-xs font-black text-amber-700 pb-2 border-b-2 border-amber-400">זוכת הגביע</div>
             <div class="rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-amber-50 to-white p-5 shadow-sm">
               <div class="text-4xl mb-2">🏆</div>
+              ${champ ? `<div class="flex justify-center mb-1.5">${renderTeamBadge(champ, 'w-12 h-12', 'text-xs')}</div><div class="text-sm font-black text-slate-950">${esc(champ)}</div>` : ''}
               <div class="text-xs font-black text-amber-900">מחזיקת גביע המדינה</div>
               <div class="text-[11px] text-amber-700 mt-0.5">${esc(SEASON.label)}</div>
             </div>
@@ -542,76 +554,101 @@
         </div>
       `;
 
-      // Mobile stage-by-stage native card view (zero horizontal scrolling)
+      // טלפון: שלב אחד בכל פעם, בלי גלילה לצדדים
       document.querySelectorAll('.copa-stage-btn').forEach(b => {
         const act = b.dataset.copaStage === state.copaMobileStage;
         b.classList.toggle('scored-pill-active', act);
         b.classList.toggle('text-slate-600', !act);
       });
-
       const mobileBox = document.getElementById('copaMobileContainer');
       if (mobileBox) {
-        let mHtml = '';
-        if (state.copaMobileStage === 'prelims') {
-          mHtml = cup.prelims.map(p => `
-            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border border-blue-200 p-4 shadow-sm space-y-2.5" style="border-right: 4px solid #0038b8;">
-              <div class="text-xs font-black text-[#0038b8]">משחק מוקדמות ${esc(cup.prelims.length > 1 ? p.num : '')}</div>
-              <div class="space-y-1.5">
-                ${teamRowHtml(p.teamA, false)}
-                <div class="border-t border-slate-100"></div>
-                ${teamRowHtml(p.teamB, false)}
-              </div>
-              <div class="pt-2 border-t border-slate-100 text-xs font-bold text-slate-600 tabular-nums">${esc(p.dates.join(' · '))}</div>
-            </div>
-          `).join('');
-        } else if (state.copaMobileStage === 'quarters') {
-          mHtml = cup.quarters.map(q => `
-            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5" style="border-right: 4px solid ${esc(getTeamColor(q.teamA))};">
-              <div class="text-xs font-black text-slate-900">רבע גמר ${esc(q.num)}</div>
-              <div class="space-y-1.5">
-                ${teamRowHtml(q.teamA, false)}
-                <div class="border-t border-slate-100"></div>
-                ${teamRowHtml(q.teamB, !!q.isTBD_B)}
-              </div>
-              <div class="pt-2 border-t border-slate-100 space-y-1">
-                ${q.dates.map(d => `<div class="text-xs font-extrabold text-[#0038b8] tabular-nums">${esc(d)}</div>`).join('')}
-              </div>
-            </div>
-          `).join('');
-        } else if (state.copaMobileStage === 'semis') {
-          mHtml = `
-            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5" style="border-right: 4px solid #0038b8;">
-              <div class="text-xs font-black text-[#0038b8]">חצי גמר 1</div>
-              <div class="text-sm font-bold text-slate-800 py-1">מנצחת רבע גמר 1</div>
-              <div class="border-t border-slate-100"></div>
-              <div class="text-sm font-bold text-slate-800 py-1">מנצחת רבע גמר 2</div>
-            </div>
-            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5" style="border-right: 4px solid #0038b8;">
-              <div class="text-xs font-black text-[#0038b8]">חצי גמר 2</div>
-              <div class="text-sm font-bold text-slate-800 py-1">מנצחת רבע גמר 3</div>
-              <div class="border-t border-slate-100"></div>
-              <div class="text-sm font-bold text-slate-800 py-1">מנצחת רבע גמר 4</div>
-            </div>
-          `;
-        } else {
-          mHtml = `
-            <div class="bg-white/95 backdrop-blur-[2px] rounded-2xl border-2 border-amber-300 p-5 shadow-sm text-center space-y-3">
-              <div class="text-4xl">🏆</div>
-              <div class="font-black text-base text-amber-900">גמר גביע המדינה ${esc(SEASON.label)}</div>
-              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-extrabold text-slate-800 space-y-2">
-                <div>מנצחת חצי גמר 1</div>
-                <div class="text-amber-600 text-[11px]">נגד</div>
-                <div>מנצחת חצי גמר 2</div>
-              </div>
-            </div>
-          `;
-        }
-        mobileBox.innerHTML = mHtml;
-        mobileBox.querySelectorAll('[data-cup-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.cupTeam, state.leagueId)));
+        const stage = state.copaMobileStage;
+        mobileBox.innerHTML = stage === 'prelims' ? model.prelims.map(t => cupTieCardHtml(t, `משחק מוקדמות ${model.prelims.length > 1 ? t.num : ''}`)).join('')
+          : stage === 'quarters' ? model.quarters.map(t => cupTieCardHtml(t, `רבע גמר ${t.num}`)).join('')
+          : stage === 'semis' ? model.semis.map(t => cupTieCardHtml(t, `חצי גמר ${t.num}`)).join('')
+          : `${cupTieCardHtml(model.final, `גמר גביע המדינה ${SEASON.label}`, 'gold')}
+             ${champ ? `<div class="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-center"><div class="text-3xl">🏆</div><div class="font-black text-slate-950 mt-1">${esc(champ)}</div><div class="text-xs font-bold text-amber-800">מחזיקת גביע המדינה ${esc(SEASON.label)}</div></div>` : ''}`;
       }
-
-      container.querySelectorAll('[data-cup-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.cupTeam, state.leagueId)));
     }
+    // לחיצות בגביע: קבוצה פותחת את עמוד הקבוצה; מנהל פותח הזנת תוצאה
+    ['copaBracketContainer', 'copaMobileContainer'].forEach(id => document.getElementById(id)?.addEventListener('click', e => {
+      const edit = e.target.closest('[data-cup-edit]');
+      if (edit) { const [stage, num] = edit.dataset.cupEdit.split('|'); openCupResultModal(state.leagueId, stage, Number(num)); return; }
+      const tm = e.target.closest('[data-cup-team]');
+      if (tm) openTeamProfile(tm.dataset.cupTeam, state.leagueId);
+    }));
+
+    // ---- הזנת תוצאת גביע (מנהל). רבע וחצי גמר בליגת העל: שני משחקים (בית וגומלין) ----
+    let cupEditing = null;
+    function cupLegsCount(lid, stage) {
+      const cup = CUP_DATA[lid];
+      if (stage === 'quarters') return Math.max(1, ...cup.quarters.map(q => q.dates.length));
+      if (stage === 'semis') return lid === '15751' ? 2 : 1;
+      return 1;
+    }
+    function openCupResultModal(lid, stage, num) {
+      const model = buildCupModel(lid);
+      const t = stage === 'final' ? model.final : (model[stage] || []).find(x => x.num === num);
+      if (!t || !t.A || !t.B) return;
+      cupEditing = { lid, stage, num, t };
+      const legs = cupLegsCount(lid, stage);
+      const cur = CUP_RESULTS[cupKey(lid, stage, num)];
+      const val = (i, j) => (cur && cur.legs && cur.legs[i] && Number.isFinite(cur.legs[i][j])) ? cur.legs[i][j] : '';
+      const input = (i, j) => `<input type="number" inputmode="numeric" min="0" max="250" data-leg="${i}" data-side="${j}" value="${esc(val(i, j))}" class="w-20 text-center border border-slate-300 rounded-lg px-2 py-1.5 font-black tabular-nums">`;
+      document.getElementById('cupResultTitle').textContent = `תוצאת גביע · ${stage === 'prelims' ? 'מוקדמות' : stage === 'quarters' ? 'רבע גמר' : stage === 'semis' ? 'חצי גמר' : 'גמר'} ${stage === 'final' ? '' : num}`;
+      document.getElementById('cupResultFields').innerHTML = Array.from({ length: legs }, (_, i) => `
+        <div class="rounded-xl border border-slate-200 p-2.5 space-y-1.5">
+          ${legs > 1 ? `<div class="text-[11px] font-black text-slate-500">${i === 0 ? 'משחק א׳' : 'גומלין'}${t.dates && t.dates[i] ? ' · ' + esc(t.dates[i].replace(/^.*?:\s*/, '')) : ''}</div>` : ''}
+          <div class="flex items-center justify-between gap-2"><span class="font-extrabold truncate">${esc(t.A)}</span>${input(i, 0)}</div>
+          <div class="flex items-center justify-between gap-2"><span class="font-extrabold truncate">${esc(t.B)}</span>${input(i, 1)}</div>
+        </div>`).join('') + `
+        <label class="flex items-center gap-2 text-xs text-slate-600">הכרעה בשוויון בסיכום:
+          <select id="cupWinnerSel" class="border border-slate-300 rounded-lg px-2 py-1">
+            <option value="">אוטומטי לפי הסכום</option>
+            <option value="A" ${cur && cur.winner === 'A' ? 'selected' : ''}>${esc(t.A)}</option>
+            <option value="B" ${cur && cur.winner === 'B' ? 'selected' : ''}>${esc(t.B)}</option>
+          </select></label>`;
+      document.getElementById('cupResultErr').classList.add('hidden');
+      document.getElementById('cupResultDelete').classList.toggle('hidden', !cur);
+      document.getElementById('cupResultModal').classList.remove('hidden');
+    }
+    function closeCupResultModal() { document.getElementById('cupResultModal').classList.add('hidden'); cupEditing = null; }
+    async function saveCupResult(value) {
+      if (!cupEditing) return;
+      const { lid, stage, num } = cupEditing;
+      const key = cupKey(lid, stage, num);
+      const err = document.getElementById('cupResultErr');
+      try {
+        const r = await fetch('/api/portal-data', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'cup', key, value }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error(j.error || 'השמירה נכשלה');
+        if (value) CUP_RESULTS[key] = value; else delete CUP_RESULTS[key];
+        closeCupResultModal();
+        renderCopa();
+      } catch (e) {
+        err.textContent = e.message || 'השמירה נכשלה';
+        err.classList.remove('hidden');
+      }
+    }
+    document.getElementById('cupResultForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!cupEditing) return;
+      const legs = cupLegsCount(cupEditing.lid, cupEditing.stage);
+      const inputs = [...document.querySelectorAll('#cupResultFields [data-leg]')];
+      const value = { legs: Array.from({ length: legs }, (_, i) => [0, 1].map(j => inputs.find(x => x.dataset.leg == i && x.dataset.side == j).value.trim())) };
+      // גומלין שעוד לא שוחק: שומרים רק את המשחק הראשון
+      if (legs > 1 && value.legs[1].every(v => v === '')) value.legs = [value.legs[0]];
+      const bad = value.legs.some(l => l.some(v => v === '' || !/^\d{1,3}$/.test(v)));
+      if (bad) { const er = document.getElementById('cupResultErr'); er.textContent = 'יש להזין ניקוד מלא (מספרים בלבד)'; er.classList.remove('hidden'); return; }
+      value.legs = value.legs.map(l => l.map(Number));
+      const w = document.getElementById('cupWinnerSel').value;
+      if (w) value.winner = w;
+      saveCupResult(value);
+    });
+    document.getElementById('cupResultDelete').addEventListener('click', () => { if (cupEditing) saveCupResult(null); });
+    document.getElementById('cupResultModal').addEventListener('click', e => {
+      if (e.target.id === 'cupResultModal' || e.target.closest('[data-close-cup]')) closeCupResultModal();
+    });
 
     const TEAM_COLORS = [
       '#0038b8', '#0f766e', '#b91c1c', '#1d4ed8', '#6d28d9',
@@ -1201,12 +1238,12 @@
         const col = getTeamColor(s.name);
         const rankPill = idx === 0 ? 'bg-amber-100 text-amber-800 border border-amber-300' : idx < 3 ? 'bg-blue-50 text-[#0038b8]' : 'text-slate-600';
         const rowHtml = `
-          <tr data-row-team="${esc(s.name)}" class="cursor-pointer hover:bg-blue-50/70 transition" style="border-right: 4px solid ${esc(col)};">
+          <tr data-row-team="${esc(s.name)}" class="cursor-pointer hover:bg-blue-50/70 transition ${isFavTeam(l.id, s.name) ? 'bg-amber-50' : ''}" style="border-right: 4px solid ${esc(col)};">
             <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center"><span class="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[11px] sm:text-xs font-black tabular-nums ${esc(rankPill)}">${esc(displayRanks[idx])}</span></td>
             <td class="py-2.5 sm:py-3 px-1.5 sm:px-2">
               <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
                 ${renderTeamBadge(s.name, 'w-7 h-7 sm:w-10 sm:h-10', 'text-[10px] sm:text-xs')}
-                <span class="font-extrabold text-slate-900 text-[11px] sm:text-sm leading-tight">${esc(s.name)}</span>
+                <span class="font-extrabold text-slate-900 text-[11px] sm:text-sm leading-tight">${isFavTeam(l.id, s.name) ? '<span aria-label="הקבוצה שלי">⭐ </span>' : ''}${esc(s.name)}</span>
               </div>
             </td>
             <td class="py-2.5 sm:py-3 px-1 sm:px-2 text-center tabular-nums text-slate-700">${esc(s.gp)}</td>
@@ -4848,6 +4885,7 @@
               <div>
                 <div class="text-xs font-bold text-white/80">${esc(l.name)} · מקום #${esc(rank)} מתוך ${esc(l.standings.length)}</div>
                 <h2 class="text-2xl sm:text-3xl font-black tracking-tight mt-0.5">${esc(t.name)}</h2>
+                <button type="button" id="favTeamBtn" aria-pressed="${isFavTeam(l.id, t.name)}" class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full border transition ${isFavTeam(l.id, t.name) ? 'bg-amber-300 text-slate-950 border-amber-300' : 'bg-white/10 text-white border-white/30 hover:bg-white/20'}">${isFavTeam(l.id, t.name) ? '⭐ הקבוצה שלי' : '☆ סמן כקבוצה שלי'}</button>
                 <div class="flex items-center gap-2 mt-2">
                   <span class="text-xs font-bold text-white/80">רצף אחרון:</span>
                   <div class="flex items-center gap-1">${formDots || '<span class="text-xs text-white/60">—</span>'}</div>
@@ -4994,6 +5032,10 @@
         </div>
       `;
       document.querySelectorAll('[data-tm-match]').forEach(b => b.addEventListener('click', () => openMatchCenter(b.dataset.tmMatch, l.id)));
+      document.getElementById('favTeamBtn')?.addEventListener('click', () => {
+        setFavTeam(isFavTeam(l.id, t.name) ? null : { league: String(l.id), name: t.name });
+        renderTeamProfile();
+      });
     }
 
     // ===================== TODAY'S GAMES =====================
@@ -5135,6 +5177,79 @@
       else openMatchCenter(t.dataset.todayMatch, lid);
     });
 
+    // ===================== הקבוצה שלי =====================
+    // קבוצה אהובה אחת, נשמרת בדפדפן. בדף הבית: מקום בטבלה, המשחק הבא והתוצאה האחרונה; בטבלה: שורה מודגשת.
+    const FAV_TEAM_KEY = 'wbp_fav_team_v1';
+    function getFavTeam() {
+      try {
+        const v = JSON.parse(localStorage.getItem(FAV_TEAM_KEY) || 'null');
+        return v && typeof v.name === 'string' && LEAGUES[v.league] ? v : null;
+      } catch (e) { return null; }
+    }
+    function setFavTeam(v) {
+      try { if (v) localStorage.setItem(FAV_TEAM_KEY, JSON.stringify(v)); else localStorage.removeItem(FAV_TEAM_KEY); } catch (e) {}
+    }
+    function isFavTeam(league, name) {
+      const f = getFavTeam();
+      return !!f && f.league === String(league) && f.name === name;
+    }
+    function myTeamHtml(fav) {
+      const lg = LEAGUES[fav.league];
+      const order = officialOrder(lg.standings);
+      const idx = order.findIndex(t => t.name === fav.name);
+      if (idx < 0) return '';
+      const t = order[idx];
+      const { last, next } = teamLastAndNext(lg, fav.name);
+      const tz = LEAGUE_TZ[lg.country];
+      let nextHtml = '<span class="text-slate-400">אין משחק קרוב בלוח</span>';
+      if (next) {
+        const home = next.home === fav.name, opp = home ? next.away : next.home;
+        const il = tz && next.time ? localToIsraelTime(next.date, next.time, tz) : '';
+        const url = getMatchVideoUrl(next) ? safeUrl(getMatchVideoUrl(next)) : '';
+        nextHtml = `<span class="font-bold text-slate-800">${esc(formatHebrewDate(next.date).replace('יום ', ''))}${next.time ? ` · ${esc(il || next.time)}${il ? ' בישראל' : ''}` : ''}</span>
+          <span class="text-slate-500">· מול ${esc(opp)} (${home ? 'בית' : 'חוץ'})</span>
+          ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">▶ שידור</a>` : ''}`;
+      }
+      let lastHtml = '';
+      if (last) {
+        const home = last.home === fav.name, opp = home ? last.away : last.home;
+        const my = home ? last.homeScore : last.awayScore, their = home ? last.awayScore : last.homeScore;
+        lastHtml = `<button type="button" data-fav-match="${esc(last.id)}" class="hover:underline"><span class="font-black ${my > their ? 'text-emerald-700' : 'text-rose-700'}">${my > their ? 'ניצחון' : 'הפסד'} <span dir="ltr" class="tabular-nums">${esc(my)}–${esc(their)}</span></span> <span class="text-slate-500">מול ${esc(opp)}</span></button>`;
+      }
+      return `
+        <div class="rounded-2xl overflow-hidden border-2 border-amber-300/80 shadow-sm bg-white/95">
+          <button type="button" data-fav-open class="w-full text-right flex items-center gap-3 px-3.5 py-3 hover:bg-amber-50/60 transition">
+            ${renderTeamBadge(fav.name, 'w-12 h-12', 'text-xs')}
+            <span class="min-w-0 flex-1">
+              <span class="block text-[11px] font-extrabold text-amber-700">⭐ הקבוצה שלי · ${esc(lg.name)}</span>
+              <span class="block font-black text-slate-950 truncate">${esc(fav.name)}</span>
+            </span>
+            <span class="text-center shrink-0"><span class="block text-[10px] font-bold text-slate-500">מקום</span><span class="block text-xl font-black text-[#0038b8] tabular-nums">${esc(idx + 1)}</span></span>
+            <span class="text-center shrink-0"><span class="block text-[10px] font-bold text-slate-500">מאזן</span><span class="block text-base font-black text-slate-900 tabular-nums" dir="ltr">${esc(t.w)}-${esc(t.l)}</span></span>
+          </button>
+          <div class="px-3.5 pb-3 space-y-1 text-[12px] leading-snug">
+            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span class="text-[11px] font-extrabold text-[#0038b8]">הבא:</span>${nextHtml}</div>
+            ${lastHtml ? `<div class="flex flex-wrap items-center gap-x-1.5"><span class="text-[11px] font-extrabold text-slate-500">אחרון:</span>${lastHtml}</div>` : ''}
+          </div>
+        </div>`;
+    }
+    function renderMyTeam(mobHome) {
+      const el = document.getElementById('myTeamSection');
+      if (!el) return;
+      const fav = getFavTeam();
+      const show = fav && !state.detailView && (isMobile() ? mobHome : state.mainTab === 'clasificacion');
+      const html = show ? myTeamHtml(fav) : '';
+      el.classList.toggle('hidden', !html);
+      el.innerHTML = html;
+    }
+    document.getElementById('myTeamSection').addEventListener('click', e => {
+      const fav = getFavTeam();
+      if (!fav || e.target.closest('a')) return;
+      const m = e.target.closest('[data-fav-match]');
+      if (m) { openMatchCenter(m.dataset.favMatch, fav.league); return; }
+      if (e.target.closest('[data-fav-open]')) openTeamProfile(fav.name, fav.league);
+    });
+
     // ===================== ישראלים באירופה =====================
     // בעמוד של ישראל: לכל קבוצה באירופה עם שחקן ישראלי – המשחק הבא (עם שעה בישראל ושידור) והתוצאה האחרונה.
     function teamLastAndNext(lg, team) {
@@ -5214,6 +5329,7 @@
       document.getElementById('compHeaderSection').classList.toggle('hidden', !!state.detailView || (isMobile() && (!mobHome || COUNTRIES[state.country].leagues.length > 1)));
       ['calendario', 'clasificacion', 'copa', 'equipos', 'match', 'team'].forEach(v => document.getElementById('view-' + v).classList.add('hidden'));
       if (state.detailView || mobHome || state.mainTab !== 'calendario') calendarJumpKey = null;
+      renderMyTeam(mobHome);
       renderAbroad(mobHome);
 
       if (state.detailView === 'match') { document.getElementById('view-match').classList.remove('hidden'); renderMatchCenter(); }
@@ -6293,6 +6409,7 @@
           if (pd.rosters && typeof pd.rosters === 'object') {
             CENTRAL_ROSTERS = pd.rosters;
           }
+          if (pd.cup && typeof pd.cup === 'object') CUP_RESULTS = pd.cup;
           if (pd.videos && typeof pd.videos === 'object') {
             CENTRAL_VIDEOS = pd.videos;
             state.customVideos = { ...state.customVideos, ...pd.videos };
