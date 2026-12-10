@@ -111,6 +111,23 @@ t("known quarters from the last copy are reused and their pages are not fetched 
   assert.equal(S.applyKnownQuarters(m.results, m.gamePages, null).length, 2);
 });
 
+t("Ilan Haifa channel titles match Israeli games, in English or Hebrew", () => {
+  const results = [
+    { id: "a", round: 2, date: "17/11/2026", time: "", home: "אילן חיפה", away: "ערבה ספיבק ר״ג", homeScore: 50, awayScore: 40, venue: "", source: "", qHome: null, qAway: null },
+    { id: "b", round: 4, date: "03/12/2026", time: "", home: "(עתודה) אלון ספיבק ר״ג", away: "אילן חיפה", homeScore: 60, awayScore: 40, venue: "", source: "", qHome: null, qAway: null },
+    { id: "c", round: 4, date: "03/12/2026", time: "", home: "ערבה ספיבק ר״ג", away: "בית הלוחם חיפה", homeScore: 60, awayScore: 40, venue: "", source: "", qHome: null, qAway: null }
+  ];
+  const vids = [
+    { title: "Ilan Haifa - Spivak Harava wheelchair basketball 2026/2027", url: "https://www.youtube.com/watch?v=AAAAAAAAAAA", publishedAt: "2026-11-19T10:00:00Z", source: "x" },
+    { title: "אילן חיפה - נבחרת עתודה", url: "https://www.youtube.com/watch?v=BBBBBBBBBBB", publishedAt: "2026-12-04T10:00:00Z", source: "x" },
+    { title: "Wheelchair basketball - one on one defence", url: "https://www.youtube.com/watch?v=CCCCCCCCCCC", publishedAt: "2026-11-15T10:00:00Z", source: "x" }
+  ];
+  const out = S.attachAutoVideosToResults(results, vids).results;
+  assert.equal(out[0].videoUrl, vids[0].url);
+  assert.equal(out[1].videoUrl, vids[1].url);
+  assert.equal(out[2].videoUrl, undefined);
+});
+
 // ---- סדר שוויון לפי התקנון ----
 const g = (home, hs, as, away, extra = {}) => ({ home, away, homeScore: hs, awayScore: as, ...extra });
 const order = (rows) => rows.map(r => (r.shared ? "=" : "") + r.name).join(",");

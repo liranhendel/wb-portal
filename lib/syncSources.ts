@@ -129,6 +129,8 @@ export const AUTO_VIDEO_CHANNELS: { label: string; handle?: string; channelId?: 
   { label: "Rhine River Rhinos (RBBL1)", handle: "@rhineriverrhinos-et7ff", channelId: "UCWcf0QofoZ4jKEt3XOus2Wg" },
   { label: "RB Zwickau Live (RBBL1)", handle: "@RBZwickaueVLive", channelId: "UCOiXuRhK4zJLGi40EcLLC1w" },
   { label: "RSB Thuringia Bulls (RBBL1)", handle: "@rsbthuringiabulls1314", channelId: "UCdxUxM_YX-HWM1uhvKA4gNg" },
+  // Israel (club channels)
+  { label: "אילן חיפה (יוטיוב)", handle: "@Haifa_Wheelchair_Basketball", channelId: "UCFjhk8KvVfLskhk-zg2bkuw" },
   // Italy Serie A FIPIC (club broadcast channels)
   { label: "Briantea84 Cantù (Serie A)", handle: "@Briantea84It" },
   { label: "Deco Amicacci Abruzzo (Serie A)", handle: "@AmicacciAbruzzo" },
@@ -214,7 +216,14 @@ const TEAM_TOKENS: Record<string, string[]> = {
   "padova millennium basket": ["padova", "millennium"],
   "menarini volpi rosse": ["volpi rosse", "volpi", "menarini", "firenze", "vr firenze"],
   "vumbaca mobility solutions rc": ["vumbaca", "reggio", "calabria"],
-  "special bergamo sport montello": ["bergamo", "montello", "sbs"]
+  "special bergamo sport montello": ["bergamo", "montello", "sbs"],
+  // ישראל: כותרות בערוץ של אילן חיפה באנגלית או בעברית ("Ilan Haifa - Spivak Harava", "אילן חיפה - נבחרת עתודה").
+  // לקבוצות ספיבק כינוי מפורש, כי המילה "ספיבק" לבדה משותפת לכמה קבוצות.
+  "אילן חיפה": ["אילן חיפה", "ilan haifa"],
+  "ערבה ספיבק ר״ג": ["ערבה", "harava", "arava"],
+  "עתודה אלון ספיבק ר״ג": ["עתודה", "אלון ספיבק", "alon spivak", "reserve", "u23"],
+  "אילן ספיבק רמת גן": ["אילן ספיבק", "ilan spivak", "ilan ramat gan"],
+  "ארז ספיבק ר״ג": ["ארז", "erez"]
 };
 
 function teamMatchesTitle(teamName: string, normTitle: string): boolean {

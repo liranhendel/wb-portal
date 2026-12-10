@@ -89,7 +89,7 @@ t("my team card: official position, record, next game and last result", () => {
   const code = block("    function myTeamHtml(fav)", "    function renderMyTeam(mobHome)");
   const lg = { name: "ליגת העל", standings: [{ name: "A", pts: 10, w: 5, l: 0 }, { name: "Lions", pts: 7, w: 2, l: 3 }, { name: "Majd", pts: 7, w: 3, l: 1 }],
     results: [{ id: "r1", date: "09/12/2026", home: "Majd", away: "Lions", homeScore: 78, awayScore: 62 }], upcoming: [{ date: "13/12/2026", time: "21:00", home: "Hazi", away: "Lions" }] };
-  const ctx = vm.createContext({ LEAGUES: { "15751": lg }, LEAGUE_TZ: {}, officialOrder: s => s, pushControlHtml: () => "", teamLastAndNext: () => ({ last: lg.results[0], next: lg.upcoming[0] }), getMatchVideoUrl: () => "", safeUrl: u => u,
+  const ctx = vm.createContext({ LEAGUES: { "15751": lg }, LEAGUE_TZ: {}, officialOrder: s => s, pushControlHtml: () => "", teamLastAndNext: () => ({ last: lg.results[0], next: lg.upcoming[0] }), getMatchVideoUrl: () => "", possibleBroadcastChip: () => "", safeUrl: u => u,
     formatHebrewDate: d => "יום ראשון · " + d, localToIsraelTime: () => "", esc: v => String(v), renderTeamBadge: () => "" });
   vm.runInContext(code + "\nthis.f = myTeamHtml;", ctx);
   const h = ctx.f({ league: "15751", name: "Lions" });
