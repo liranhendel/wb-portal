@@ -6,7 +6,7 @@
  *  - GET של /api/leagues ו-/api/portal-data: רשת קודם, ובלי חיבור – הנתון האחרון.
  *  - כל השאר (כולל POST, כניסת מנהל, סנכרון, פענוח טפסים): לא נוגעים.
  * כשמשנים את הקוד כאן – להעלות את VERSION. */
-const VERSION = 'v6';
+const VERSION = 'v7';
 const SHELL_CACHE = 'wbp-shell-' + VERSION;
 const RUNTIME_CACHE = 'wbp-runtime-' + VERSION;
 const DATA_CACHE = 'wbp-data-' + VERSION;
@@ -88,4 +88,35 @@ self.addEventListener('fetch', event => {
   if (url.origin === self.location.origin && (url.pathname.startsWith('/icons/') || url.pathname.startsWith('/backgrounds/') || url.pathname.startsWith('/css/') || url.pathname.startsWith('/js/') || url.pathname === '/_next/image' || url.pathname === '/manifest.webmanifest' || url.pathname === '/apple-touch-icon.png' || url.pathname === '/og-1200x630.jpg')) {
     event.respondWith(staleWhileRevalidate(event, req));
   }
+});
+
+// ---- התראות (Web Push): תוצאה חדשה של "הקבוצה שלי". לחיצה פותחת את מרכז המשחק באתר ----
+self.addEventListener('push', event => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data ? event.data.text() : '' }; }
+  const title = d.title || 'כדורסל בכיסאות גלגלים';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: d.body || '',
+    icon: '/icons/icon-192.png?v=3',
+    badge: '/icons/icon-192.png?v=3',
+    tag: d.tag || undefined,
+    data: { url: d.url || '/' },
+    dir: 'rtl',
+    lang: 'he'
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of wins) {
+      if (c.url.startsWith(self.location.origin)) {
+        await c.focus();
+        if ('navigate' in c) await c.navigate(url);
+        return;
+      }
+    }
+    await self.clients.openWindow(url);
+  })());
 });

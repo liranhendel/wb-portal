@@ -16,6 +16,7 @@ import {
 } from "@/lib/syncSources";
 import { logligQuery } from "@/lib/season";
 import { applySnapshots, type LeagueStatus } from "@/lib/snapshots";
+import { notifyResultChanges } from "@/lib/push";
 
 /** כל הליגות שהאתר מציג, בסדר התצוגה. ליגה שחסרה כאן לא נבדקת בעותק האחרון ולא במצב המקורות. */
 /** כמה זמן אחורה נשלחים סרטונים מתוארכים לדפדפן (discoveredFeed) */
@@ -171,7 +172,11 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
     }
   }
 
-  const sources = await applySnapshots(leagues as Record<string, LeagueSyncPayload & Record<string, unknown>>, ALL_LEAGUE_IDS, { trustFresh: opts.trustFresh });
+  // תוצאה חדשה בליגה שהשתנתה: התראה למנויים של שתי הקבוצות (lib/push.ts)
+  const sources = await applySnapshots(leagues as Record<string, LeagueSyncPayload & Record<string, unknown>>, ALL_LEAGUE_IDS, {
+    trustFresh: opts.trustFresh,
+    onChanged: async changes => { await notifyResultChanges(changes); }
+  });
   for (const st of sources) {
     const lg = leagues[st.id];
     if (lg && st.updatedAt) lg.lastSync = israelDate(new Date(st.updatedAt));

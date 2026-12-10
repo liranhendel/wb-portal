@@ -33,6 +33,13 @@ export interface LeagueMeta {
 
 export type LeagueState = "live" | "stale" | "missing";
 
+/** ליגה שהנתונים שלה השתנו עכשיו: העותק הקודם (null אם אין) והחדש. משמש להתראות על תוצאות חדשות. */
+export interface LeagueChange {
+  id: string;
+  before: LeagueBody | null;
+  after: LeagueBody;
+}
+
 export interface LeagueStatus {
   id: string;
   state: LeagueState;
@@ -95,7 +102,7 @@ export async function readSnapshotMeta(): Promise<Record<string, LeagueMeta>> {
 export async function applySnapshots(
   leagues: Record<string, LeagueSyncPayload & Record<string, unknown>>,
   expectedIds: string[],
-  opts: { trustFresh?: boolean; now?: Date } = {}
+  opts: { trustFresh?: boolean; now?: Date; onChanged?: (changes: LeagueChange[]) => Promise<void> | void } = {}
 ): Promise<LeagueStatus[]> {
   const now = opts.now ?? new Date();
   const nowIso = now.toISOString();
@@ -106,6 +113,7 @@ export async function applySnapshots(
   const dataWrites: string[] = [];
   const metaWrites: string[] = [];
   const needSnapshot: { id: string; reason: string }[] = [];
+  const changedLeagues: { id: string; after: LeagueBody; hadCopy: boolean }[] = [];
 
   for (const id of expectedIds) {
     const current = leagues[id];
@@ -127,6 +135,7 @@ export async function applySnapshots(
       };
       if (changed) dataWrites.push(id, JSON.stringify(fresh));
       if (changed || !m || now.getTime() - Date.parse(m.lastOkAt) > META_TOUCH_MS) metaWrites.push(id, JSON.stringify(next));
+      if (changed) changedLeagues.push({ id, after: fresh, hadCopy: Boolean(m) });
       leagues[id] = { ...current, updatedAt: nowIso } as LeagueSyncPayload & Record<string, unknown>;
       statuses.push({ id, state: "live", updatedAt: nowIso, standings: next.standings, results: next.results, upcoming: next.upcoming });
     } else {
@@ -166,6 +175,30 @@ export async function applySnapshots(
     });
   }
 
+  // העותקים הקודמים של ליגות שהשתנו (רק כשמישהו מאזין לשינויים, ולפני שהם נדרסים)
+  let changes: LeagueChange[] = [];
+  if (opts.onChanged && configured && changedLeagues.length) {
+    const withCopy = changedLeagues.filter(c => c.hadCopy);
+    let before: (string | null)[] = [];
+    if (withCopy.length) {
+      try {
+        before = (await redisCommand<(string | null)[]>(["HMGET", DATA_KEY, ...withCopy.map(c => c.id)])) || [];
+      } catch {
+        before = [];
+      }
+    }
+    changes = changedLeagues.map(c => {
+      const i = withCopy.indexOf(c);
+      let prev: LeagueBody | null = null;
+      try {
+        prev = i >= 0 && before[i] ? (JSON.parse(before[i] as string) as LeagueBody) : null;
+      } catch {
+        prev = null;
+      }
+      return { id: c.id, before: prev, after: c.after };
+    });
+  }
+
   if (configured && (dataWrites.length || metaWrites.length)) {
     const cmds: (string | number)[][] = [];
     if (dataWrites.length) cmds.push(["HSET", DATA_KEY, ...dataWrites]);
@@ -174,6 +207,14 @@ export async function applySnapshots(
       await redisPipeline(cmds);
     } catch {
       // שמירה נכשלה: הבקשה הבאה תנסה שוב. לא מפילים בגלל זה את התשובה לגולש.
+    }
+  }
+
+  if (changes.length && opts.onChanged) {
+    try {
+      await opts.onChanged(changes);
+    } catch {
+      // התראות הן תוספת: כשל בהן לא משפיע על הנתונים לגולש
     }
   }
 
