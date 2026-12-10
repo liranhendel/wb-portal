@@ -140,8 +140,10 @@
       synced: true,
       lastSync: '03/12/2026',
       sourceName: 'BBK Bilbao BSR',
-      tableUrl: 'https://www.bilbaobsr.com/calendar-2025-26-2/',
-      scheduleUrl: 'https://www.bilbaobsr.com/calendar-2025-26-2/',
+      // הקישורים מובילים לאתר הרשמי של BSR España. הנתונים עצמם נמשכים מאתר BBK Bilbao BSR,
+      // כי נתוני האתר הרשמי (אפליקציית Scored) לא פתוחים לגישה מבחוץ.
+      tableUrl: 'https://www.bsrespana.es/bsr-competiciones/',
+      scheduleUrl: 'https://www.bsrespana.es/bsr-competiciones/',
       standings: [
         { id: 'es_alb', name: 'BSR AMIAB ALBACETE', gp: 6, w: 6, l: 0, pf: 472, pa: 360, pts: 12 },
         { id: 'es_ilu', name: 'CD ILUNION', gp: 6, w: 5, l: 1, pf: 501, pa: 386, pts: 11 },
@@ -320,7 +322,7 @@
 
     const COUNTRIES = {
       IL: { code: 'IL', flag: '🇮🇱', name: 'ישראל', title: 'כדורסל בכיסאות גלגלים - ישראל', sub: 'ליגת העל · לאומית א׳ · לאומית ב׳ · גביע המדינה', leagues: ['15751', '15752', '15753'], defaultLeague: '15751', hasCup: true, playoffSplit: 5, sourceLabel: 'Loglig · איגוד 31' },
-      ES: { code: 'ES', flag: '🇪🇸', name: 'ספרד', title: 'SuperLiga BSR — ספרד', sub: 'הליגה הספרדית הראשונה (בית A) · תוצאות מאתר BBK Bilbao BSR', leagues: ['ES_SL'], defaultLeague: 'ES_SL', hasCup: false, sourceLabel: 'bilbaobsr.com' },
+      ES: { code: 'ES', flag: '🇪🇸', name: 'ספרד', title: 'SuperLiga BSR — ספרד', sub: 'הליגה הספרדית הראשונה (בית A) · תוצאות מאתר BBK Bilbao BSR', leagues: ['ES_SL'], defaultLeague: 'ES_SL', hasCup: false, sourceLabel: 'bilbaobsr.com', officialLabel: 'bsrespana.es' },
       IT: { code: 'IT', flag: '🇮🇹', name: 'איטליה', title: 'Serie A FIPIC — איטליה', sub: 'הליגה האיטלקית הראשונה · מאור לסרי, שי ברביבאי ונתן בוז׳נה', leagues: ['IT_SA'], defaultLeague: 'IT_SA', hasCup: false, sourceLabel: 'federipic.it' },
       DE: { code: 'DE', flag: '🇩🇪', name: 'גרמניה', title: 'RBBL1 Bundesliga — גרמניה', sub: 'הבונדסליגה הגרמנית הראשונה · עמית ויגודה (Hannover United)', leagues: ['DE_RBBL1'], defaultLeague: 'DE_RBBL1', hasCup: false, sourceLabel: 'rollstuhlbasketball.de' }
     };
@@ -889,14 +891,16 @@
       document.getElementById('brandMainTitle').textContent = c.title;
       document.getElementById('brandSubTitle').textContent = c.sub;
       document.getElementById('headerLogligLink').href = safeUrl(l.tableUrl) || '#';
-      document.getElementById('headerLogligLink').textContent = `${c.sourceLabel.split(' ')[0]} ↗`;
+      document.getElementById('headerLogligLink').textContent = `${(c.officialLabel || c.sourceLabel).split(' ')[0]} ↗`;
       const ftEl = document.getElementById('portalFooterText');
       if (ftEl) {
         ftEl.textContent = state.country === 'IL'
           ? `פורטל תחרויות כדורסל בכיסאות גלגלים ישראל · נתוני אמת מ-Loglig (עונת ${SEASON.label} · ליגת העל, לאומית א׳ ולאומית ב׳)`
           : `פורטל כדורסל בכיסאות גלגלים · ${c.title} (עונת ${SEASON.label} · ${c.sourceLabel})`;
       }
-      document.getElementById('countrySourceBadge').textContent = `${c.code === 'ES' ? 'מקור' : 'מקור רשמי'}: ${c.sourceLabel}`;
+      document.getElementById('countrySourceBadge').textContent = c.officialLabel
+        ? `מקור רשמי: ${c.officialLabel} · נתונים: ${c.sourceLabel}`
+        : `מקור רשמי: ${c.sourceLabel}`;
 
       document.querySelectorAll('.country-btn').forEach(btn => {
         const act = btn.dataset.country === state.country;
@@ -1229,7 +1233,7 @@
       standingsSrcBtn.href = safeUrl(l.tableUrl) || '#';
       standingsSrcBtn.textContent = state.country === 'IL'
         ? 'טבלה ב-Loglig ↗'
-        : `טבלה ב-${COUNTRIES[state.country].sourceLabel.split(' ')[0]} ↗`;
+        : `טבלה ב-${(COUNTRIES[state.country].officialLabel || COUNTRIES[state.country].sourceLabel).split(' ')[0]} ↗`;
 
       const enriched = l.standings.map(s => {
         const hasPF = typeof s.pf === 'number' && typeof s.pa === 'number';
