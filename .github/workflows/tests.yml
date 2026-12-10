@@ -1,0 +1,24 @@
+# בדיקות אוטומטיות על כל שינוי (push ל-main ו-Pull Request). מייל מ-GitHub כשבדיקה נכשלת.
+name: בדיקות
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # הבדיקות צריכות רק את TypeScript (לטעינת קבצי השרת). מתקינים אותו בנפרד, בלי כל התלויות של האתר.
+      - name: TypeScript לבדיקות
+        run: npm install --prefix "$RUNNER_TEMP/tsdeps" --no-audit --no-fund typescript@5
+      - name: הרצת הבדיקות
+        run: NODE_PATH="$RUNNER_TEMP/tsdeps/node_modules" npm test
+      - name: בדיקת תחביר של הסקריפטים בדפדפן
+        run: node --check public/js/portal.js && node --check public/sw.js

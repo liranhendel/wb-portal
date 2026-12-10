@@ -3,11 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "npm run build:css && next dev",
     "build:css": "tailwindcss -c tailwind.config.js -i styles/tailwind.css -o public/css/tw.css --minify",
     "build": "npm run build:css && node scripts/stamp-assets.mjs && next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node tests/run.mjs"
   },
   "dependencies": {
     "cheerio": "^1.0.0",
