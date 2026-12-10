@@ -808,6 +808,29 @@
       } catch (e) {}
       return '';
     }
+    // דפי שידור של קבוצות בישראל. אין בהם קישור למשחק מסוים, ולכן הם מוצגים כ"שידור אפשרי"
+    // רק כשאין למשחק קישור צפייה משלו. MyPlay באולם ספיבק משדר רק בשידור חי, ולכן לא מוצג למשחק שנגמר.
+    const IL_TEAM_BROADCASTS = [
+      { team: 'מג׳ד אל כרום', url: 'https://www.facebook.com/groups/604588242898752/user/100090471961584/', host: 'פייסבוק', after: true },
+      { team: 'אילן חיפה', url: 'https://www.youtube.com/@Haifa_Wheelchair_Basketball/streams', host: 'יוטיוב', after: true }
+    ];
+    const IL_VENUE_BROADCASTS = [
+      { venue: 'ספיבק', url: 'https://share.myplay.com/public-live/Ramat_Gan_Ilan', host: 'MyPlay', after: false }
+    ];
+    function possibleBroadcast(m) {
+      if (!m || getMatchVideoUrl(m)) return null;
+      const t = IL_TEAM_BROADCASTS.find(b => (b.after || !m.ended) && (m.home === b.team || m.away === b.team));
+      if (t) return t;
+      const v = IL_VENUE_BROADCASTS.find(b => (b.after || !m.ended) && String(m.venue || '').includes(b.venue));
+      return v || null;
+    }
+    function possibleBroadcastChip(m, small) {
+      const b = possibleBroadcast(m);
+      if (!b) return '';
+      const label = m.ended ? `אולי צולם · ${b.host}` : `שידור אפשרי · ${b.host}`;
+      const title = m.ended ? 'אם המשחק צולם, הוא יופיע בדף הזה' : 'הקבוצה משדרת חלק מהמשחקים. אין התחייבות לשידור של המשחק הזה';
+      return `<a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer" title="${esc(title)}" class="inline-flex items-center gap-1 ${small ? 'px-2 py-0.5' : 'px-2.5 py-1 text-[11px]'} rounded-full font-bold border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 transition whitespace-nowrap"><span>📺</span><span>${esc(label)}</span></a>`;
+    }
     function extractYouTubeId(url) {
       if (!url) return null;
       const m = url.match(/(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
@@ -1106,7 +1129,7 @@
                         ${getMatchVideoUrl(m) ? (m.ended
                           ? `<button data-watch-match="${esc(m.id)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="צפייה חוזרת במשחק"><span>▶</span><span>${esc(videoHostName(getMatchVideoUrl(m)) ? `צפייה ב${videoHostName(getMatchVideoUrl(m))}` : 'צפייה')}</span></button>`
                           : `<a href="${esc(safeUrl(getMatchVideoUrl(m)))}" target="_blank" rel="noopener noreferrer" title="קישור ישיר לשידור" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black bg-rose-600 text-white shadow-sm"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span><span>קישור לשידור</span></a>`
-                        ) : ''}
+                        ) : possibleBroadcastChip(m, true)}
                         ${isClose ? `<span class="px-2 py-0.5 rounded-full font-black bg-amber-100 text-amber-800">צמוד</span>` : ''}
                         ${m.ended && isTechnicalResult(m) ? `<span class="px-2 py-0.5 rounded-full font-black bg-amber-100 text-amber-800">טכני</span>` : ''}
                         ${(() => {
@@ -5116,6 +5139,8 @@
         action = m.ended
           ? `<button type="button" data-today-watch="${esc(m.id)}" data-today-league="${esc(lg.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition" title="צפייה חוזרת במשחק"><span>▶</span><span>${esc(videoHostName(getMatchVideoUrl(m)) ? `צפייה ב${videoHostName(getMatchVideoUrl(m))}` : 'צפייה')}</span></button>`
           : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="קישור ישיר לשידור" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span><span>קישור לשידור</span></a>`;
+      } else if (possibleBroadcast(m)) {
+        action = possibleBroadcastChip(m, false);
       } else if (m.ended) {
         action = `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-[#0a142f] text-white">נגמר</span>`;
       }
@@ -5294,7 +5319,7 @@
         const url = getMatchVideoUrl(next) ? safeUrl(getMatchVideoUrl(next)) : '';
         nextHtml = `<span class="font-bold text-slate-800">${esc(formatHebrewDate(next.date).replace('יום ', ''))}${next.time ? ` · ${esc(il || next.time)}${il ? ' בישראל' : ''}` : ''}</span>
           <span class="text-slate-500">· מול ${esc(opp)} (${home ? 'בית' : 'חוץ'})</span>
-          ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">▶ שידור</a>` : ''}`;
+          ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">▶ שידור</a>` : possibleBroadcastChip(next, true)}`;
       }
       let lastHtml = '';
       if (last) {

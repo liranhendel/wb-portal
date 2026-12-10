@@ -19,6 +19,23 @@ t("video host names: Facebook links are labelled, YouTube is not", () => {
   assert.equal(ctx.f("nonsense"), "");
 });
 
+t("possible broadcast pages: Majd and Ilan Haifa by team, Spivak hall live only, never over a real link", () => {
+  let video = "";
+  const ctx = vm.createContext({ getMatchVideoUrl: () => video, esc: x => String(x) });
+  vm.runInContext(block("const IL_TEAM_BROADCASTS", "function extractYouTubeId") + "\nthis.p = possibleBroadcast; this.c = possibleBroadcastChip;", ctx);
+  const majd = { home: "מג׳ד אל כרום", away: "חוסן ב״ש", venue: "מג׳ד אל כרום", ended: true };
+  assert.equal(ctx.p(majd).host, "פייסבוק");
+  assert.match(ctx.c(majd, true), /אולי צולם · פייסבוק/);
+  assert.equal(ctx.p({ home: "x", away: "אילן חיפה", venue: "", ended: false }).host, "יוטיוב");
+  const spivak = { home: "ארז ספיבק ר״ג", away: "חזי ראשל״צ", venue: "ספיבק רמת גן-רוקח 123 רמת גן", ended: false };
+  assert.equal(ctx.p(spivak).host, "MyPlay");
+  assert.match(ctx.c(spivak, false), /שידור אפשרי · MyPlay/);
+  assert.equal(ctx.p({ ...spivak, ended: true }), null, "MyPlay is live only");
+  assert.equal(ctx.p({ home: "a", away: "b", venue: "חיפה", ended: false }), null);
+  video = "https://www.youtube.com/watch?v=abc";
+  assert.equal(ctx.p(majd), null, "a real link wins");
+});
+
 t("calendar auto-jump: once per league entry, not when restoring history or a round is picked", () => {
   const calls = [];
   const ctx = vm.createContext({ state: { country: "IL", leagueId: "15751", selectedRound: "ALL", mainTab: "calendario", detailView: null }, nav: { restoring: false }, requestAnimationFrame: f => f(), jumpToToday: i => calls.push(i), Date });
