@@ -18,7 +18,7 @@ import {
 } from "@/lib/syncSources";
 import { applyIsraeliTiebreak } from "@/lib/ilTiebreak";
 import { logligQuery } from "@/lib/season";
-import { applySnapshots, type LeagueStatus } from "@/lib/snapshots";
+import { applySnapshots, readKnownQuarters, type LeagueStatus } from "@/lib/snapshots";
 import { notifyResultChanges } from "@/lib/push";
 
 /** כל הליגות שהאתר מציג, בסדר התצוגה. ליגה שחסרה כאן לא נבדקת בעותק האחרון ולא במצב המקורות. */
@@ -44,6 +44,9 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
   const debug = Boolean(opts.debug);
   const nowStr = israelDate(new Date());
 
+  // רבעים שכבר ידועים מהעותק האחרון, כדי למשוך מ-Loglig רק משחקים שעוד אין להם פירוט
+  const knownQuarters = readKnownQuarters(["15751", "15752", "15753"]);
+
   const [
     il15751S, il15751G, il15751R,
     il15752S, il15752G, il15752R,
@@ -55,13 +58,13 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
     spainLogos
   ] = await Promise.all([
     fetchLogligStandings("15751", fresh),
-    fetchLogligGames("15751", fresh),
+    fetchLogligGames("15751", fresh, knownQuarters),
     fetchLogligTeamRosters("15751"),
     fetchLogligStandings("15752", fresh),
-    fetchLogligGames("15752", fresh),
+    fetchLogligGames("15752", fresh, knownQuarters),
     fetchLogligTeamRosters("15752"),
     fetchLogligStandings("15753", fresh),
-    fetchLogligGames("15753", fresh),
+    fetchLogligGames("15753", fresh, knownQuarters),
     fetchLogligTeamRosters("15753"),
     fetchSpainFullSync(),
     fetchFipicItalyFullSync(),

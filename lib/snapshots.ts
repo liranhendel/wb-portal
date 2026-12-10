@@ -84,6 +84,33 @@ export function freshProblem(fresh: LeagueBody | undefined, meta: LeagueMeta | u
   return null;
 }
 
+/** רבעים שכבר ידועים מהעותק האחרון: לפי מזהה משחק, עם התוצאה שאליה הם שייכים. */
+export type KnownQuarters = Record<string, { hs: number; as: number; qHome: number[]; qAway: number[] }>;
+
+/**
+ * הרבעים של משחקים שכבר נגמרו, מתוך העותקים האחרונים. כך הסנכרון לא מושך שוב עמוד משחק שכבר יש לו פירוט,
+ * והזמן המוגבל לכל סנכרון מוקדש למשחקים שעוד אין להם רבעים. כשל בקריאה מחזיר {} (פשוט מושכים מהמקור).
+ */
+export async function readKnownQuarters(ids: string[]): Promise<KnownQuarters> {
+  if (!isCentralStoreConfigured() || !ids.length) return {};
+  try {
+    const raw = (await redisCommand<(string | null)[]>(["HMGET", DATA_KEY, ...ids])) || [];
+    const out: KnownQuarters = {};
+    for (const r of raw) {
+      if (!r) continue;
+      const body = JSON.parse(r) as LeagueBody;
+      for (const g of body.results || []) {
+        if (g && g.id && Array.isArray(g.qHome) && Array.isArray(g.qAway) && g.qHome.length >= 4) {
+          out[g.id] = { hs: g.homeScore, as: g.awayScore, qHome: g.qHome, qAway: g.qAway };
+        }
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 export async function readSnapshotMeta(): Promise<Record<string, LeagueMeta>> {
   if (!isCentralStoreConfigured()) return {};
   try {

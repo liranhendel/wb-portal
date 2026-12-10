@@ -78,5 +78,18 @@ let n = 0; const t = async (name, f) => { await f(); n++; console.log("ok  " + n
     const st = await mk(r).applySnapshots({ "15751": lg() }, ["15751"]);
     assert.equal(st[0].state, "live");
   });
+  await t("known quarters are read from the last copies; read errors give {}", async () => {
+    const r = makeRedis(); const S = mk(r);
+    const body = { standings: [{ name: "a", pts: 1 }], results: [
+      { id: "g1", homeScore: 50, awayScore: 40, qHome: [10, 10, 15, 15], qAway: [10, 10, 10, 10] },
+      { id: "g2", homeScore: 20, awayScore: 0, qHome: null, qAway: null }
+    ] };
+    r.hashes["wb_portal:league_snap_data:2026_27"] = { "15751": JSON.stringify(body) };
+    const k = await S.readKnownQuarters(["15751", "15752"]);
+    assert.deepEqual(Object.keys(k), ["g1"]);
+    assert.equal(k.g1.hs, 50);
+    r.mod.redisCommand = async () => { throw new Error("down"); };
+    assert.deepEqual(await mk(r).readKnownQuarters(["15751"]), {});
+  });
   console.log(n + " passed");
 })().catch(e => { console.error(e); process.exit(1); });
