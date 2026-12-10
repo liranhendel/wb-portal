@@ -69,10 +69,11 @@ t("source: every standings ranking uses officialOrder; no diff tie-break left", 
   assert.ok(src.includes("officialRank.get(a.name) - officialRank.get(b.name)"));
   assert.equal((src.match(/officialOrder\(/g) || []).length >= 5, true);
 });
-t("source: Spain labels and links point at the real data source", () => {
-  assert.ok(src.includes("sourceLabel: 'bilbaobsr.com'"));
+t("source: Spain names the data source and links to the official BSR España site", () => {
+  assert.ok(src.includes("sourceLabel: 'bilbaobsr.com', officialLabel: 'bsrespana.es'"));
+  assert.ok(src.includes("מקור רשמי: ${c.officialLabel} · נתונים: ${c.sourceLabel}"));
   const a = src.indexOf("LEAGUES['ES_SL'] = {"), b = src.indexOf("LEAGUES['IT_SA']", a);
   assert.ok(!src.slice(a, b).includes("time: '18:00'"));
-  assert.ok(src.slice(a, b).includes("tableUrl: 'https://www.bilbaobsr.com/"));
+  assert.ok(src.slice(a, b).includes("tableUrl: 'https://www.bsrespana.es/bsr-competiciones/'"));
 });
 console.log(n + " passed");
