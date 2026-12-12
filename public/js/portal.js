@@ -350,6 +350,7 @@
     // כי המקור עדיין מציג אותו במועד המקורי בלי תוצאה.
     const POSTPONED_AFTER_DAYS = 7;
     function pendingGameStatus(g) {
+      if (g && g.live) return { label: 'משחק חי', cls: 'bg-rose-600 text-white' };
       const p = String((g && g.date) || '').split('/').map(Number);
       if (p.length !== 3 || !p.every(Number.isFinite)) return null;
       const t = String(israelTodayStr()).split('/').map(Number);

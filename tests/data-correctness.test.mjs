@@ -54,6 +54,7 @@ t("pending status: future and today => none; up to 7 days late => waiting; later
   assert.equal(H.pendingGameStatus({ date: "02/12/2026" }).label, "נדחה");
   assert.equal(H.pendingGameStatus({ date: "07/11/2026" }).label, "נדחה");
   assert.equal(H.pendingGameStatus({ date: "" }), null);
+  assert.equal(H.pendingGameStatus({ date: "13/12/2026", live: true }).label, "משחק חי", "a live game says so, whatever the date");
 });
 t("pending status works across a year boundary", () => {
   assert.equal(mk("02/01/2027").pendingGameStatus({ date: "31/12/2026" }).label, "ממתין לתוצאה");
