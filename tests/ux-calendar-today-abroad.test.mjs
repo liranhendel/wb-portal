@@ -105,6 +105,20 @@ t("today strip on the Israel page: Israelis abroad first and open, the rest of E
   assert.ok(js.includes("data-today-europe") && js.includes("todayEuropeOpen: false"), "the rest of Europe starts closed");
 });
 
+t("on Saturdays the Israelis-abroad card merges into today's games: players not playing today get a short next-game line", () => {
+  const code = block("    function abroadRestHtml(groups)", "    function renderTodayGames()") + block("    function teamLastAndNext(lg, team)", "    function abroadRowsHtml()");
+  const DE = { id: "DE_RBBL1", israeliPlayers: [{ name: "עמית ויגודה", team: "Hannover United" }], results: [], upcoming: [] };
+  const IT = { id: "IT_SA", israeliPlayers: [{ name: "מאור לסרי", team: "Briantea" }], results: [], upcoming: [{ date: "13/12/2026", time: "20:30", home: "Briantea", away: "Padova" }] };
+  const ctx = vm.createContext({ COUNTRIES: { IL: { code: "IL", leagues: [] }, IT: { code: "IT", leagues: ["IT_SA"] }, DE: { code: "DE", leagues: ["DE_RBBL1"] } }, LEAGUES: { IT_SA: IT, DE_RBBL1: DE },
+    LEAGUE_TZ: { IT: "Europe/Rome" }, dayNum, israelTodayStr: () => "12/12/2026", localToIsraelTime: () => "21:30", formatHebrewDate: d => "יום ראשון · " + d, esc: v => String(v), flagSvg: () => "" });
+  vm.runInContext(code + "\nthis.f = abroadRestHtml;", ctx);
+  const h = ctx.f([{ kind: "israelis", lg: DE, rows: [{ home: "Hannover United", away: "Münsterland" }] }]);
+  assert.doesNotMatch(h, /עמית ויגודה/, "playing today: already in the list above");
+  assert.match(h, /מאור לסרי/);
+  assert.match(h, /21:30 בישראל · מול Padova/);
+  assert.ok(js.includes("!state.abroadMerged &&"), "the separate card hides when merged");
+});
+
 t("Israelis abroad: next game from today on, last result, Israel time, broadcast link, players grouped by team", () => {
   const code = block("    function teamLastAndNext(lg, team)", "    function renderAbroad(mobHome)");
   const IT = { id: "IT_SA", israeliPlayers: [{ name: "מאור לסרי", team: "Briantea" }, { name: "שי ברביבאי", team: "Vumbaca" }, { name: "נתן בוז׳נה", team: "Vumbaca" }],
