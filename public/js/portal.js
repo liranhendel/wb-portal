@@ -5172,11 +5172,43 @@
           ${action ? `<div class="shrink-0 mr-auto">${action}</div>` : ''}
         </div>`;
     }
+    // שחקנים ישראלים באירופה שהקבוצה שלהם לא משחקת היום: שורה קצרה עם המשחק הבא (בתוך "משחקי היום" בדף ישראל)
+    function abroadRestHtml(groups) {
+      const playingToday = new Set(groups.filter(g => g.kind === 'israelis').flatMap(g => g.rows.flatMap(m => [`${g.lg.id}|${m.home}`, `${g.lg.id}|${m.away}`])));
+      const lines = [];
+      Object.values(COUNTRIES).filter(c => c.code !== 'IL').forEach(c => c.leagues.forEach(id => {
+        const lg = LEAGUES[id];
+        if (!lg || !lg.israeliPlayers) return;
+        const byTeam = new Map();
+        lg.israeliPlayers.forEach(p => byTeam.set(p.team, [...(byTeam.get(p.team) || []), p.name]));
+        byTeam.forEach((players, team) => {
+          if (playingToday.has(`${id}|${team}`)) return;
+          const { next } = teamLastAndNext(lg, team);
+          let nextTxt = 'אין משחק קרוב בלוח';
+          if (next) {
+            const tz = LEAGUE_TZ[c.code];
+            const il = tz && next.time ? localToIsraelTime(next.date, next.time, tz) : '';
+            const opp = next.home === team ? next.away : next.home;
+            nextTxt = `${formatHebrewDate(next.date).replace('יום ', '')}${il ? ` · ${il} בישראל` : ''} · מול ${opp}`;
+          }
+          lines.push(`
+            <button type="button" data-today-team="${esc(team)}" data-today-league="${esc(id)}" class="w-full text-right flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-3.5 py-1.5 border-t border-slate-100 text-[11px] hover:bg-slate-50 transition">
+              <span class="inline-flex items-center">${flagSvg(c.code)}</span>
+              <span class="font-black text-slate-800">${esc(players.join(', '))}</span>
+              <span class="text-slate-500">· ${esc(team)}</span>
+              <span class="font-extrabold text-[#0038b8]">· לא משחקים היום. הבא:</span>
+              <span class="font-bold text-slate-700">${esc(nextTxt)}</span>
+            </button>`);
+        });
+      }));
+      return lines.join('');
+    }
     function renderTodayGames() {
       const el = document.getElementById('todaySection');
       if (!el) return;
       const groups = (state.detailView || (isMobile() && !state.mobileHome)) ? [] : getTodayGames();
       const total = groups.reduce((n, g) => n + g.rows.length, 0);
+      state.abroadMerged = false;
       if (!total) { el.classList.add('hidden'); el.innerHTML = ''; return; }
 
       const groupHtml = ({ lg, rows, players }, shown) => {
@@ -5205,6 +5237,11 @@
         body = openGroups.map((g, i) => (i === israelisStart
           ? `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-black text-[#0038b8] border-t border-slate-100 first:border-t-0">🇮🇱 ישראלים באירופה</div>`
           : '') + groupHtml(g, g.rows)).join('');
+        // כשישראלים משחקים היום, הכרטיס הנפרד "ישראלים באירופה" מתמזג לכאן: מי שלא משחק היום מופיע בשורה קצרה עם המשחק הבא
+        if (israelisStart >= 0) {
+          state.abroadMerged = true;
+          body += abroadRestHtml(groups);
+        }
         if (europeCount) {
           const open = !!state.todayEuropeOpen;
           body += `<button type="button" data-today-europe aria-expanded="${open}" class="w-full flex items-center gap-2 px-3.5 py-2 text-xs font-extrabold text-[#0038b8] hover:bg-blue-50 border-t border-slate-100 transition">
@@ -5238,8 +5275,9 @@
         </div>`;
     }
     document.getElementById('todaySection').addEventListener('click', e => {
-      const t = e.target.closest('[data-today-match],[data-today-watch],[data-today-toggle],[data-today-europe]');
+      const t = e.target.closest('[data-today-match],[data-today-watch],[data-today-toggle],[data-today-europe],[data-today-team]');
       if (!t) return;
+      if (t.hasAttribute('data-today-team')) { openTeamProfile(t.dataset.todayTeam, t.dataset.todayLeague); return; }
       if (t.hasAttribute('data-today-toggle')) { state.todayExpanded = !state.todayExpanded; renderTodayGames(); return; }
       if (t.hasAttribute('data-today-europe')) { state.todayEuropeOpen = !state.todayEuropeOpen; renderTodayGames(); return; }
       const lid = t.dataset.todayLeague;
@@ -5463,7 +5501,8 @@
     function renderAbroad(mobHome) {
       const el = document.getElementById('abroadSection');
       if (!el) return;
-      const show = state.country === 'IL' && !state.detailView && (isMobile() ? mobHome : state.mainTab === 'clasificacion');
+      // כשישראלים משחקים היום, הם כבר מוצגים ב"משחקי היום" (state.abroadMerged), ואין צורך בכרטיס נפרד
+      const show = state.country === 'IL' && !state.detailView && !state.abroadMerged && (isMobile() ? mobHome : state.mainTab === 'clasificacion');
       const rows = show ? abroadRowsHtml() : '';
       if (!rows) { el.classList.add('hidden'); el.innerHTML = ''; return; }
       el.classList.remove('hidden');
