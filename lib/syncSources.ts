@@ -40,6 +40,8 @@ export interface UpcomingGame {
   away: string;
   venue: string;  /** קישור ישיר לשידור, אם כבר פורסם (רשמי מ-FIPIC או שידור שנמצא בערוץ יוטיוב מוכר). */
   videoUrl?: string;
+  /** המשחק רץ עכשיו לפי המקור (בלי תוצאה חלקית). */
+  live?: boolean;
 }
 
 export interface RosterPlayer {
@@ -1481,14 +1483,16 @@ export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "l
     if (!scheduleHtml) return null;
 
     const $ = cheerio.load(scheduleHtml);
-    type Row = { id: string; date: string; time: string; home: string; away: string; homeScore: number; awayScore: number; done: boolean };
+    type Row = { id: string; date: string; time: string; home: string; away: string; homeScore: number; awayScore: number; done: boolean; live: boolean };
     const rows: Row[] = [];
     $(".match-wrap").each((_, el) => {
       const wrap = $(el);
       const cls = wrap.attr("class") || "";
       const done = /\bSTATUS_COMPLETE\b/.test(cls);
-      // משחק שרץ כרגע (או סטטוס לא מוכר) לא מוצג עד שמסתיים, כדי שלא יופיע כ"קרוב" וגם לא כתוצאה חלקית.
-      if (!done && !/\bSTATUS_SCHEDULED\b/.test(cls)) return;
+      // משחק שרץ כרגע נשאר ברשימת המשחקים הקרובים עם סימון live (בלי תוצאה חלקית), כדי שקישור השידור החי
+      // מהערוץ של הקבוצה יוצג בזמן המשחק. קודם משחק כזה נעלם עד שנגמר, ובדיוק אז לא היה איפה להציג את השידור.
+      const live = /\bSTATUS_IN_PROGRESS\b/.test(cls);
+      if (!done && !live && !/\bSTATUS_SCHEDULED\b/.test(cls)) return;
       const { date, time } = parseGeniusDate(wrap.find(".match-time span").first().text().trim());
       const home = wrap.find(".home-team .team-name-full").first().text().trim();
       const away = wrap.find(".away-team .team-name-full").first().text().trim();
@@ -1504,7 +1508,8 @@ export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "l
         away,
         homeScore: done ? homeScore : 0,
         awayScore: done ? awayScore : 0,
-        done
+        done,
+        live: !done && live
       });
     });
 
@@ -1548,7 +1553,7 @@ export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "l
     const upcoming: UpcomingGame[] = rows
       .filter(r => !r.done)
       .sort((a, b) => whenKey(a) - whenKey(b))
-      .map(r => ({ round: roundOf(r.date), date: r.date, time: r.time, home: r.home, away: r.away, venue: venueOf(r.home) }));
+      .map(r => ({ round: roundOf(r.date), date: r.date, time: r.time, home: r.home, away: r.away, venue: venueOf(r.home), ...(r.live ? { live: true } : {}) }));
 
     // הטבלה הרשמית קובעת סדר (שוברי שוויון) ונקודות. נקודות זכות/חובה מחושבות מהתוצאות, כי הווידג'ט לא מפרסם אותן.
     const computed = results.length ? computeStandingsFromResults("de", results, 2, 0) : [];
