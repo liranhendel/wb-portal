@@ -768,6 +768,7 @@
       mobileHome: true,   // טלפון: מסך הבית (משחקי היום + טבלת הליגה) הוא ברירת המחדל
       detailView: null,
       todayExpanded: false,
+      todayEuropeOpen: false,   // בדף ישראל: בלוק "שאר המשחקים באירופה" סגור עד לחיצה
       selectedRound: 'ALL',
       filterTeam: '',
       filterVenue: '',
@@ -5119,9 +5120,21 @@
         });
         if (!rows.length) return;
         rows.sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
-        groups.push({ lg, rows });
+        const european = !israelIds.includes(lg.id);
+        if (state.country !== 'IL' || !european) { groups.push({ lg, rows, kind: 'main' }); return; }
+        // בדף ישראל: משחקי הקבוצות של שחקנים ישראלים מוצגים פתוחים, ושאר משחקי אירופה בבלוק מקופל
+        const teams = new Set((lg.israeliPlayers || []).map(p => p.team));
+        const mine = rows.filter(m => teams.has(m.home) || teams.has(m.away));
+        const rest = rows.filter(m => !(teams.has(m.home) || teams.has(m.away)));
+        if (mine.length) {
+          const players = (lg.israeliPlayers || []).filter(p => mine.some(m => m.home === p.team || m.away === p.team)).map(p => p.name);
+          groups.push({ lg, rows: mine, kind: 'israelis', players });
+        }
+        if (rest.length) groups.push({ lg, rows: rest, kind: 'europe' });
       });
-      return groups;
+      // סדר בדף ישראל: ליגות ישראל, ישראלים באירופה, שאר אירופה
+      const rank = { main: 0, israelis: 1, europe: 2 };
+      return groups.map((g, i) => ({ g, i })).sort((a, b) => (rank[a.g.kind] - rank[b.g.kind]) || (a.i - b.i)).map(x => x.g);
     }
     function todayRowHtml(lg, m) {
       const rawUrl = getMatchVideoUrl(m);
@@ -5166,25 +5179,48 @@
       const total = groups.reduce((n, g) => n + g.rows.length, 0);
       if (!total) { el.classList.add('hidden'); el.innerHTML = ''; return; }
 
-      const collapsible = total > TODAY_MAX_ROWS;
-      let budget = (collapsible && !state.todayExpanded) ? TODAY_COLLAPSED_ROWS : Infinity;
-      const body = groups.map(({ lg, rows }) => {
-        if (budget <= 0) return '';
-        const shown = rows.slice(0, budget);
-        budget -= shown.length;
+      const groupHtml = ({ lg, rows, players }, shown) => {
         const cc = lg.country || 'IL';   // ליגות ישראל אינן מסומנות במדינה
-        const c = COUNTRIES[cc] || {};
         const local = cc !== 'IL';
         return `
           <div>
-            <div class="flex items-center gap-2 px-3.5 py-1.5 bg-slate-50 border-y border-slate-100 text-[11px]">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3.5 py-1.5 bg-slate-50 border-y border-slate-100 text-[11px]">
               <span class="inline-flex items-center">${flagSvg(cc)}</span>
               <span class="font-extrabold text-slate-800">${esc(lg.name)}</span>
               ${local ? `<span class="font-bold text-slate-400">· שעון מקומי</span>` : ''}
+              ${players && players.length ? `<span class="font-bold text-[#0038b8]">· ${esc(players.join(', '))}</span>` : ''}
             </div>
             ${shown.map(m => todayRowHtml(lg, m)).join('')}
           </div>`;
-      }).join('');
+      };
+
+      const europe = groups.filter(g => g.kind === 'europe');
+      const europeCount = europe.reduce((n, g) => n + g.rows.length, 0);
+      const openGroups = groups.filter(g => g.kind !== 'europe');
+      let body;
+      let collapsible = false;
+      if (state.country === 'IL') {
+        // דף ישראל: ליגות ישראל וישראלים באירופה פתוחים. שאר אירופה מקופלים, ונפתחים בלחיצה.
+        const israelisStart = openGroups.findIndex(g => g.kind === 'israelis');
+        body = openGroups.map((g, i) => (i === israelisStart
+          ? `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-black text-[#0038b8] border-t border-slate-100 first:border-t-0">🇮🇱 ישראלים באירופה</div>`
+          : '') + groupHtml(g, g.rows)).join('');
+        if (europeCount) {
+          const open = !!state.todayEuropeOpen;
+          body += `<button type="button" data-today-europe aria-expanded="${open}" class="w-full flex items-center gap-2 px-3.5 py-2 text-xs font-extrabold text-[#0038b8] hover:bg-blue-50 border-t border-slate-100 transition">
+              <span>${open ? '▾' : '◂'}</span><span>${open ? 'שאר המשחקים באירופה' : `שאר המשחקים באירופה היום (${esc(europeCount)})`}</span>
+            </button>` + (open ? europe.map(g => groupHtml(g, g.rows)).join('') : '');
+        }
+      } else {
+        collapsible = total > TODAY_MAX_ROWS;
+        let budget = (collapsible && !state.todayExpanded) ? TODAY_COLLAPSED_ROWS : Infinity;
+        body = groups.map(g => {
+          if (budget <= 0) return '';
+          const shown = g.rows.slice(0, budget);
+          budget -= shown.length;
+          return groupHtml(g, shown);
+        }).join('');
+      }
 
       const todayStr = israelTodayStr();
       el.classList.remove('hidden');
@@ -5202,9 +5238,10 @@
         </div>`;
     }
     document.getElementById('todaySection').addEventListener('click', e => {
-      const t = e.target.closest('[data-today-match],[data-today-watch],[data-today-toggle]');
+      const t = e.target.closest('[data-today-match],[data-today-watch],[data-today-toggle],[data-today-europe]');
       if (!t) return;
       if (t.hasAttribute('data-today-toggle')) { state.todayExpanded = !state.todayExpanded; renderTodayGames(); return; }
+      if (t.hasAttribute('data-today-europe')) { state.todayEuropeOpen = !state.todayEuropeOpen; renderTodayGames(); return; }
       const lid = t.dataset.todayLeague;
       if (t.hasAttribute('data-today-watch')) openMatchCenter(t.dataset.todayWatch, lid, 'video');
       else openMatchCenter(t.dataset.todayMatch, lid);
