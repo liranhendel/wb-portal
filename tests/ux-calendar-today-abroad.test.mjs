@@ -71,52 +71,35 @@ t("shared rank: a team Loglig marks '-' shows the same number as the one above (
   assert.deepEqual(run("w", e), [1, 2, 3, 4, 5]);
 });
 
-t("today strip: selected league first, then its country, then the rest; Israel hidden on European leagues", () => {
+t("today strip shows only the selected league (Liran's decision, PR #37; do not bring back all leagues)", () => {
   const code = block("    function getTodayGames()", "    function todayRowHtml");
   const today = "12/12/2026";
-  const L = (id, extra = {}) => ({ id, results: [], upcoming: [{ date: today, time: "18:00", home: id + "h", away: id + "a" }], ...extra });
-  const LEAGUES = { "15751": L("15751"), "15752": L("15752"), "15753": { id: "15753", results: [], upcoming: [] }, ES_SL: L("ES_SL"), IT_SA: L("IT_SA"), DE_RBBL1: L("DE_RBBL1") };
-  const COUNTRIES = { IL: { leagues: ["15751", "15752", "15753"] }, ES: { leagues: ["ES_SL"] }, IT: { leagues: ["IT_SA"] }, DE: { leagues: ["DE_RBBL1"] } };
-  const ctx = vm.createContext({ LEAGUES, COUNTRIES, state: { leagueId: "15752", country: "IL" }, dayNum, israelTodayStr: () => today });
+  const L = id => ({ id, results: [{ date: today, home: id + "r", away: "x", homeScore: 1, awayScore: 0 }], upcoming: [{ date: today, time: "18:00", home: id + "h", away: id + "a" }, { date: "13/12/2026", time: "18:00", home: "n", away: "m" }] });
+  const LEAGUES = { "15751": L("15751"), "15752": L("15752"), DE_RBBL1: L("DE_RBBL1") };
+  const ctx = vm.createContext({ LEAGUES, state: { leagueId: "15752", country: "IL" }, dayNum, israelTodayStr: () => today });
   vm.runInContext(code + "\nthis.g = getTodayGames;", ctx);
-  assert.deepEqual(Array.from(ctx.g(), x => x.lg.id), ["15752", "15751", "ES_SL", "IT_SA", "DE_RBBL1"]);
-  assert.deepEqual(Array.from(ctx.g(), x => x.kind), ["main", "main", "europe", "europe", "europe"]);
-  ctx.state.country = "IT"; ctx.state.leagueId = "IT_SA";
-  assert.deepEqual(Array.from(ctx.g(), x => x.lg.id), ["IT_SA", "ES_SL", "DE_RBBL1"], "European league: no Israeli games");
+  const g = Array.from(ctx.g());
+  assert.deepEqual(g.map(x => x.lg.id), ["15752"]);
+  assert.deepEqual(Array.from(g[0].rows, r => r.home).sort(), ["15752h", "15752r"], "today's result and today's game, not tomorrow's");
+  ctx.state.leagueId = "nope";
+  assert.equal(ctx.g().length, 0);
 });
 
-t("today strip on the Israel page: Israelis abroad first and open, the rest of Europe in a closed block", () => {
-  const code = block("    function getTodayGames()", "    function todayRowHtml");
-  const today = "12/12/2026";
-  const g = (home, away, time) => ({ date: today, time, home, away });
-  const LEAGUES = {
-    "15751": { id: "15751", results: [], upcoming: [] },
-    DE_RBBL1: { id: "DE_RBBL1", israeliPlayers: [{ name: "עמית ויגודה", team: "Hannover United" }], results: [],
-      upcoming: [g("Köln", "Zwickau", "17:00"), g("Hannover United", "Münsterland", "18:00")] },
-    IT_SA: { id: "IT_SA", israeliPlayers: [{ name: "מאור לסרי", team: "Briantea" }], results: [], upcoming: [g("A", "B", "15:00")] }
+t("Israelis-abroad block: Fri/Sat/Sun, or a day with an Israeli game today or yesterday; collapsible and remembered", () => {
+  const code = block("    function abroadRelevantToday()", "    const ABROAD_OPEN_KEY");
+  const mk = (today, games = []) => {
+    const ctx = vm.createContext({ COUNTRIES: { IL: { code: "IL", leagues: [] }, DE: { code: "DE", leagues: ["DE_RBBL1"] } },
+      LEAGUES: { DE_RBBL1: { israeliPlayers: [{ name: "עמית ויגודה", team: "Hannover United" }], results: games, upcoming: [] } }, dayNum, israelTodayStr: () => today });
+    vm.runInContext(code + "\nthis.f = abroadRelevantToday;", ctx);
+    return ctx.f();
   };
-  const COUNTRIES = { IL: { leagues: ["15751"] }, IT: { leagues: ["IT_SA"] }, DE: { leagues: ["DE_RBBL1"] } };
-  const ctx = vm.createContext({ LEAGUES, COUNTRIES, state: { leagueId: "15751", country: "IL" }, dayNum, israelTodayStr: () => today });
-  vm.runInContext(code + "\nthis.g = getTodayGames;", ctx);
-  const out = Array.from(ctx.g(), x => `${x.kind}:${x.lg.id}:${x.rows.map(r => r.home).join("+")}:${(x.players || []).join(",")}`);
-  assert.deepEqual(out, ["israelis:DE_RBBL1:Hannover United:עמית ויגודה", "europe:IT_SA:A:", "europe:DE_RBBL1:Köln:"]);
-  ctx.state.country = "DE"; ctx.state.leagueId = "DE_RBBL1";
-  assert.deepEqual(Array.from(ctx.g(), x => x.kind + ":" + x.rows.length), ["main:2", "main:1"], "European pages are unchanged");
-  assert.ok(js.includes("data-today-europe") && js.includes("todayEuropeOpen: false"), "the rest of Europe starts closed");
-});
-
-t("on Saturdays the Israelis-abroad card merges into today's games: players not playing today get a short next-game line", () => {
-  const code = block("    function abroadRestHtml(groups)", "    function renderTodayGames()") + block("    function teamLastAndNext(lg, team)", "    function abroadRowsHtml()");
-  const DE = { id: "DE_RBBL1", israeliPlayers: [{ name: "עמית ויגודה", team: "Hannover United" }], results: [], upcoming: [] };
-  const IT = { id: "IT_SA", israeliPlayers: [{ name: "מאור לסרי", team: "Briantea" }], results: [], upcoming: [{ date: "13/12/2026", time: "20:30", home: "Briantea", away: "Padova" }] };
-  const ctx = vm.createContext({ COUNTRIES: { IL: { code: "IL", leagues: [] }, IT: { code: "IT", leagues: ["IT_SA"] }, DE: { code: "DE", leagues: ["DE_RBBL1"] } }, LEAGUES: { IT_SA: IT, DE_RBBL1: DE },
-    LEAGUE_TZ: { IT: "Europe/Rome" }, dayNum, israelTodayStr: () => "12/12/2026", localToIsraelTime: () => "21:30", formatHebrewDate: d => "יום ראשון · " + d, esc: v => String(v), flagSvg: () => "" });
-  vm.runInContext(code + "\nthis.f = abroadRestHtml;", ctx);
-  const h = ctx.f([{ kind: "israelis", lg: DE, rows: [{ home: "Hannover United", away: "Münsterland" }] }]);
-  assert.doesNotMatch(h, /עמית ויגודה/, "playing today: already in the list above");
-  assert.match(h, /מאור לסרי/);
-  assert.match(h, /21:30 בישראל · מול Padova/);
-  assert.ok(js.includes("!state.abroadMerged &&"), "the separate card hides when merged");
+  assert.equal(mk("11/12/2026"), true, "Friday");
+  assert.equal(mk("12/12/2026"), true, "Saturday");
+  assert.equal(mk("13/12/2026"), true, "Sunday");
+  assert.equal(mk("15/12/2026"), false, "Tuesday, no games");
+  assert.equal(mk("17/12/2026", [{ date: "16/12/2026", home: "Hannover United", away: "X" }]), true, "Thursday after a Wednesday game");
+  assert.equal(mk("17/12/2026", [{ date: "16/12/2026", home: "Köln", away: "X" }]), false, "games without Israelis do not count");
+  assert.ok(js.includes("wbp_abroad_open_v1") && js.includes("data-abroad-toggle"));
 });
 
 t("Israelis abroad: next game from today on, last result, Israel time, broadcast link, players grouped by team", () => {
