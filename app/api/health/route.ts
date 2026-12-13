@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { isCentralStoreConfigured } from "@/lib/centralStore";
-import { ALL_LEAGUE_IDS } from "@/lib/leaguesPayload";
-import { readSnapshotMeta } from "@/lib/snapshots";
+import { ALL_LEAGUE_IDS, israelDate } from "@/lib/leaguesPayload";
+import { lateUpcoming } from "@/lib/overdue";
+import { readSnapshotBodies, readSnapshotMeta } from "@/lib/snapshots";
 import { SEASON } from "@/lib/season";
 
 export const dynamic = "force-dynamic";
@@ -20,15 +21,22 @@ const NAMES: Record<string, string> = {
 
 /**
  * מצב המקורות: מתי כל ליגה נמשכה לאחרונה בהצלחה, מתי הנתונים שלה השתנו, והכשל האחרון.
- * קורא רק את המטא-דאטה מהשמירה המרכזית (בלי לפנות למקורות), ולכן זול. משמש את מסך "מצב מקורות"
- * של המנהל ואת הבדיקה היומית ב-GitHub Actions, שנכשלת (ושולחת מייל) כש-ok הוא false.
+ * קורא רק מהשמירה המרכזית (בלי לפנות למקורות), ולכן זול. משמש את מסך "מצב מקורות"
+ * של המנהל ואת הבדיקה היומית ב-GitHub Actions, שנכשלת (ושולחת מייל) כש-ok או overdueOk הם false.
+ *
+ * ok: כל ליגה נמשכה בהצלחה ב-30 השעות האחרונות.
+ * overdueOk: אין משחק שעבר התאריך שלו בשניים עד שבעה ימים ועוד אין לו תוצאה (lib/overdue.ts).
+ * overdue.postponed (יותר משבוע, באתר "נדחה") מוצג לידיעה ולא משפיע על overdueOk.
+ * overdue הוא null כשאין עותק אחרון לליגה (אז אי אפשר לדעת).
  */
 export async function GET() {
   const configured = isCentralStoreConfigured();
-  const meta = await readSnapshotMeta();
+  const [meta, bodies] = await Promise.all([readSnapshotMeta(), readSnapshotBodies(ALL_LEAGUE_IDS)]);
   const now = Date.now();
+  const today = israelDate(new Date(now));
   const leagues = ALL_LEAGUE_IDS.map(id => {
     const m = meta[id];
+    const body = bodies[id];
     const ageHours = m?.lastOkAt ? Math.round(((now - Date.parse(m.lastOkAt)) / 36e5) * 10) / 10 : null;
     const failingNow = Boolean(m?.lastFailAt && (!m.lastOkAt || Date.parse(m.lastFailAt) > Date.parse(m.lastOkAt)));
     return {
@@ -41,12 +49,14 @@ export async function GET() {
       changedAt: m?.changedAt ?? null,
       counts: m ? { standings: m.standings, results: m.results, upcoming: m.upcoming } : null,
       lastFailAt: m?.lastFailAt ?? null,
-      lastFailReason: m?.lastFailReason ?? null
+      lastFailReason: m?.lastFailReason ?? null,
+      overdue: body ? lateUpcoming(body.upcoming, today) : null
     };
   });
   return NextResponse.json(
     {
       ok: configured && leagues.every(l => l.ok),
+      overdueOk: leagues.every(l => !l.overdue || l.overdue.waiting.length === 0),
       configured,
       season: SEASON.label,
       checkedAt: new Date(now).toISOString(),
