@@ -91,5 +91,15 @@ let n = 0; const t = async (name, f) => { await f(); n++; console.log("ok  " + n
     r.mod.redisCommand = async () => { throw new Error("down"); };
     assert.deepEqual(await mk(r).readKnownQuarters(["15751"]), {});
   });
+  await t("snapshot bodies are read by league id; missing, corrupt and failed reads are skipped", async () => {
+    const r = makeRedis(); const S = mk(r);
+    r.hashes["wb_portal:league_snap_data:2026_27"] = { "15751": JSON.stringify({ upcoming: [{ home: "a", away: "b", date: "09/12/2026" }] }), ES_SL: "{not json" };
+    const b = await S.readSnapshotBodies(["15751", "15752", "ES_SL"]);
+    assert.deepEqual(Object.keys(b), ["15751"]);
+    assert.equal(b["15751"].upcoming[0].date, "09/12/2026");
+    r.mod.redisCommand = async () => { throw new Error("down"); };
+    assert.deepEqual(await mk(r).readSnapshotBodies(["15751"]), {});
+    assert.deepEqual(await S.readSnapshotBodies([]), {});
+  });
   console.log(n + " passed");
 })().catch(e => { console.error(e); process.exit(1); });

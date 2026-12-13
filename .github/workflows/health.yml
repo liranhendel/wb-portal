@@ -1,5 +1,7 @@
-# בדיקה יומית של מקורות הנתונים. נכשלת כשליגה לא נמשכה בהצלחה יותר מ-30 שעות,
-# ו-GitHub שולח על כך מייל לבעל המאגר (ריצה מתוזמנת שנכשלה).
+# בדיקה יומית של מקורות הנתונים. נכשלת (ו-GitHub שולח על כך מייל לבעל המאגר) כש:
+# 1. ליגה לא נמשכה בהצלחה יותר מ-30 שעות, או
+# 2. יש משחק שהתאריך שלו עבר לפני שניים עד שבעה ימים ועוד אין לו תוצאה (lib/overdue.ts).
+#    משחק שעבר יותר משבוע מוצג באתר "נדחה" ומופיע כאן כהערה בלבד.
 name: בדיקת מקורות יומית
 on:
   schedule:
@@ -15,9 +17,18 @@ jobs:
       - name: מצב המקורות
         run: |
           body=$(curl -fsS --retry 3 --retry-delay 20 https://wheelchair-basketball.vercel.app/api/health)
-          echo "$body" | jq '.leagues[] | {name, ok, ageHours, lastFailReason}'
+          echo "$body" | jq '.leagues[] | {name, ok, ageHours, lastFailReason, overdue}'
+          fail=0
           if [ "$(echo "$body" | jq -r .ok)" != "true" ]; then
             echo "$body" | jq -r '.leagues[] | select(.ok | not) | "::error::\(.name): \(.lastFailReason // "לא נמשך בהצלחה") · נמשך לאחרונה: \(.lastOkAt // "אף פעם")"'
             [ "$(echo "$body" | jq -r .configured)" = "true" ] || echo "::error::השמירה המרכזית (Upstash Redis) לא מחוברת"
-            exit 1
+            fail=1
           fi
+          # משחקים דחויים (יותר משבוע): הערה בלבד
+          echo "$body" | jq -r '.leagues[] | .name as $n | (.overdue.postponed // [])[] | "::notice::\($n): משחק דחוי, \(.daysLate) ימים אחרי התאריך · \(.home) נגד \(.away) · \(.date)"'
+          # נכשלים רק כש-overdueOk הוא false במפורש (שרת ישן שלא מחזיר אותו לא נכשל). לא '// true': ב-jq זה הופך false ל-true
+          if [ "$(echo "$body" | jq -r '.overdueOk')" = "false" ]; then
+            echo "$body" | jq -r '.leagues[] | .name as $n | (.overdue.waiting // [])[] | "::error::\($n): ממתין לתוצאה \(.daysLate) ימים · \(.home) נגד \(.away) · \(.date)"'
+            fail=1
+          fi
+          exit $fail
