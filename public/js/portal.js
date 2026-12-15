@@ -1056,7 +1056,53 @@
       railTick = true;
       requestAnimationFrame(() => { railTick = false; updateRoundRailActive(); });
     }, { passive: true });
-    document.getElementById('roundRail').addEventListener('click', e => {
+    // גרירה על הסרגל: מחליקים אצבע / עכבר לאורך המספרים, והלוח זז מיד למחזור שמתחת. בטלפון הגרירה גם פותחת את הסרגל המקופל.
+    let railDrag = null, railDragged = false;
+    function railRoundAt(x, y) {
+      const el = document.elementFromPoint(x, y);
+      return el ? el.closest('#roundRail [data-rail-round]') : null;
+    }
+    function railGoTo(round, instant) {
+      const g = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')].find(x => x.dataset.calRounds.split(',').includes(String(round)));
+      if (g) scrollCalTo(g, instant);
+    }
+    const railEl = document.getElementById('roundRail');
+    railEl.addEventListener('pointerdown', e => {
+      if (!e.target.closest('[data-rail-round]')) return;
+      railDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, last: null, moving: false };
+      railDragged = false;
+    });
+    railEl.addEventListener('pointermove', e => {
+      if (!railDrag || e.pointerId !== railDrag.id) return;
+      if (!railDrag.moving) {
+        if (Math.abs(e.clientY - railDrag.y) < 6) return;
+        railDrag.moving = true;
+        railDragged = true;
+        try { railEl.setPointerCapture(e.pointerId); } catch (err) {}
+        if (isMobile() && !railExpanded) { railExpanded = true; updateRoundRailActive(); }
+      }
+      e.preventDefault();
+      // כשהסרגל ארוך מהמסך, גלילה שלו כשהאצבע ליד הקצוות
+      const rb = railEl.getBoundingClientRect();
+      if (railEl.scrollHeight > railEl.clientHeight) {
+        if (e.clientY < rb.top + 24) railEl.scrollTop -= 12;
+        else if (e.clientY > rb.bottom - 24) railEl.scrollTop += 12;
+      }
+      const b = railRoundAt(rb.left + rb.width / 2, Math.min(Math.max(e.clientY, rb.top + 2), rb.bottom - 2));
+      if (!b || b.dataset.railRound === railDrag.last) return;
+      railDrag.last = b.dataset.railRound;
+      railGoTo(b.dataset.railRound, true);
+    });
+    const endRailDrag = e => {
+      if (!railDrag || (e && e.pointerId !== railDrag.id)) return;
+      const moved = railDrag.moving;
+      railDrag = null;
+      if (moved && isMobile()) { railExpanded = false; updateRoundRailActive(); }
+    };
+    railEl.addEventListener('pointerup', endRailDrag);
+    railEl.addEventListener('pointercancel', endRailDrag);
+    railEl.addEventListener('click', e => {
+      if (railDragged) { railDragged = false; return; }   // סוף גרירה אינו לחיצה
       if (e.target.closest('[data-rail-top]')) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       const b = e.target.closest('[data-rail-round]');
       if (!b) return;
