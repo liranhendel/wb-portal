@@ -1031,7 +1031,8 @@
       const rail = document.getElementById('roundRail');
       if (!rail || rail.classList.contains('hidden')) return;
       const hdr = document.querySelector('header');
-      const line = (hdr ? hdr.getBoundingClientRect().height : 0) + 40;
+      // מחזור "על המסך": היום האחרון שהכותרת שלו כבר עברה את השליש העליון של המסך
+      const line = (hdr ? hdr.getBoundingClientRect().height : 0) + Math.round(window.innerHeight / 3);
       const groups = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')];
       let active = groups[0];
       for (const g of groups) { if (g.getBoundingClientRect().top <= line) active = g; else break; }
