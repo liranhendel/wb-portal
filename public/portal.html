@@ -357,7 +357,6 @@
         <div id="activeFiltersBar" class="hidden flex flex-wrap items-center gap-1.5 pt-1 text-xs"></div>
       </div>
 
-      <nav id="roundRail" class="hidden fixed z-30 left-1.5 sm:left-3 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1 p-1 rounded-2xl bg-white/95 backdrop-blur-sm border border-slate-200 shadow-lg max-h-[70vh] overflow-y-auto no-scrollbar" aria-label="ניווט לפי מחזורים"></nav>
       <p id="calendarFreshness" class="text-[11px] px-1 empty:hidden"></p>
       <div id="calendarMatchesContainer" class="space-y-5"></div>
     </section>
@@ -607,6 +606,8 @@
   </div>
 
   <!-- כל הלוגיקה של הדף. הגרסה (?v=) מוטבעת בבנייה לפי תוכן הקובץ (scripts/stamp-assets.mjs) -->
+  <!-- סרגל המחזורים של הלוח. מחוץ ל-view-calendario, כי האנימציה שם (transform) הופכת את fixed ליחסי לסקשן -->
+  <nav id="roundRail" class="hidden fixed z-30 left-1.5 sm:left-3 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1 p-1 rounded-2xl bg-white/95 backdrop-blur-sm border border-slate-200 shadow-lg max-h-[70vh] overflow-y-auto no-scrollbar" aria-label="ניווט לפי מחזורים"></nav>
   <script src="/js/portal.js?v=__PORTAL_JS_V__"></script>
 </body>
 </html>
