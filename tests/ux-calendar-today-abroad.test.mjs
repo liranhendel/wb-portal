@@ -112,6 +112,17 @@ t("calendar round rail: one button per round, back-to-top, date groups carry the
   assert.ok(js.includes("document.getElementById('roundRail').classList.add('hidden');"), "hidden outside the calendar");
 });
 
+t("round rail anchors: a date belongs to the round most of its games are in; postponed games do not pull a round back", () => {
+  const code = block("    function mainRoundOf(list)", "    // נקודת העוגן של כל מחזור");
+  const ctx = vm.createContext({});
+  vm.runInContext(code + "\nthis.f = mainRoundOf;", ctx);
+  assert.equal(ctx.f([{ roundNum: 2 }, { roundNum: 5 }, { roundNum: 5 }]), 5);
+  assert.equal(ctx.f([{ roundNum: 2 }, { roundNum: 5 }]), 2, "tie: the lower round");
+  assert.equal(ctx.f([{ roundNum: 0 }]), 0);
+  assert.ok(js.includes("const top = Math.max(floor,"), "anchors never go back up the page");
+  assert.ok(js.includes("cur + d * 0.28"), "the calendar glides to the target instead of jumping");
+});
+
 t("Israelis abroad: next game from today on, last result, Israel time, broadcast link, players grouped by team", () => {
   const code = block("    function teamLastAndNext(lg, team)", "    function renderAbroad(mobHome)");
   const IT = { id: "IT_SA", israeliPlayers: [{ name: "מאור לסרי", team: "Briantea" }, { name: "שי ברביבאי", team: "Vumbaca" }, { name: "נתן בוז׳נה", team: "Vumbaca" }],
