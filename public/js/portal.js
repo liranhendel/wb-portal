@@ -1056,15 +1056,32 @@
       railTick = true;
       requestAnimationFrame(() => { railTick = false; updateRoundRailActive(); });
     }, { passive: true });
-    // גרירה על הסרגל: מחליקים אצבע / עכבר לאורך המספרים, והלוח זז מיד למחזור שמתחת. בטלפון הגרירה גם פותחת את הסרגל המקופל.
+    // גרירה על הסרגל: מחליקים אצבע / עכבר לאורך המספרים, והלוח נגלל איתם ברציפות. בטלפון הגרירה גם פותחת את הסרגל המקופל.
     let railDrag = null, railDragged = false;
-    function railRoundAt(x, y) {
-      const el = document.elementFromPoint(x, y);
-      return el ? el.closest('#roundRail [data-rail-round]') : null;
-    }
-    function railGoTo(round, instant) {
-      const g = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')].find(x => x.dataset.calRounds.split(',').includes(String(round)));
-      if (g) scrollCalTo(g, instant);
+    function railScrub(clientY) {
+      const hdr = document.querySelector('header');
+      const off = (hdr ? hdr.getBoundingClientRect().height : 0) + 10;
+      const groups = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')];
+      const pts = [...railEl.querySelectorAll('[data-rail-round]')].filter(b => !b.classList.contains('hidden')).map(b => {
+        const q = b.getBoundingClientRect();
+        const g = groups.find(x => x.dataset.calRounds.split(',').includes(b.dataset.railRound));
+        return g ? { y: q.top + q.height / 2, top: g.getBoundingClientRect().top + window.scrollY - off } : null;
+      }).filter(Boolean);
+      if (!pts.length) return;
+      let top;
+      if (clientY <= pts[0].y) top = pts[0].top;
+      else if (clientY >= pts[pts.length - 1].y) {
+        // מתחת למספר האחרון: ממשיכים עד סוף הלוח
+        const last = pts[pts.length - 1];
+        const end = Math.max(last.top, document.documentElement.scrollHeight - window.innerHeight);
+        const t = Math.min(1, (clientY - last.y) / 30);
+        top = last.top + (end - last.top) * t;
+      } else {
+        const i = pts.findIndex((p, k) => k < pts.length - 1 && clientY >= p.y && clientY < pts[k + 1].y);
+        const a = pts[i], b = pts[i + 1];
+        top = a.top + (b.top - a.top) * ((clientY - a.y) / (b.y - a.y));
+      }
+      window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
     }
     const railEl = document.getElementById('roundRail');
     railEl.addEventListener('pointerdown', e => {
@@ -1088,14 +1105,15 @@
         if (e.clientY < rb.top + 24) railEl.scrollTop -= 12;
         else if (e.clientY > rb.bottom - 24) railEl.scrollTop += 12;
       }
-      const b = railRoundAt(rb.left + rb.width / 2, Math.min(Math.max(e.clientY, rb.top + 2), rb.bottom - 2));
-      if (!b || b.dataset.railRound === railDrag.last) return;
-      railDrag.last = b.dataset.railRound;
-      railGoTo(b.dataset.railRound, true);
+      // גלילה רציפה: המיקום על הסרגל ממופה ישירות למיקום בלוח. בין שני מספרים הלוח נמצא באמצע הדרך בין שני המחזורים,
+      // כך שהלוח מחליק עם האצבע ולא קופץ ממחזור למחזור.
+      railDrag.y = e.clientY;
+      if (!railDrag.raf) railDrag.raf = requestAnimationFrame(() => { if (railDrag) { railDrag.raf = 0; railScrub(railDrag.y); } });
     });
     const endRailDrag = e => {
       if (!railDrag || (e && e.pointerId !== railDrag.id)) return;
       const moved = railDrag.moving;
+      if (railDrag.raf) cancelAnimationFrame(railDrag.raf);
       railDrag = null;
       if (moved && isMobile()) { railExpanded = false; updateRoundRailActive(); }
     };
