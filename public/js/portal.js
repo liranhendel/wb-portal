@@ -1002,6 +1002,69 @@
       if (done) done.textContent = count === 1 ? 'הצג משחק אחד' : `הצג ${count} משחקים`;
     }
     // גולל ללוח המשחקים של היום, ואם אין משחקים היום – לתאריך הקרוב הבא (ואם הכול כבר עבר – לאחרון)
+    // גלילה לאלמנט בלוח, מתחת לכותרת הדביקה
+    function scrollCalTo(el, instant) {
+      const hdr = document.querySelector('header');
+      const top = el.getBoundingClientRect().top + window.scrollY - ((hdr ? hdr.getBoundingClientRect().height : 0) + 10);
+      window.scrollTo({ top: Math.max(0, top), behavior: instant ? 'auto' : 'smooth' });
+    }
+
+    // ===================== סרגל מחזורים בצד הלוח =====================
+    // סרגל צף בצד המסך: חזרה למעלה, ומספר לכל מחזור שגולל אל היום הראשון שלו. המחזור שעל המסך מודגש תוך כדי גלילה.
+    function renderRoundRail(rounds, currentRound) {
+      const rail = document.getElementById('roundRail');
+      if (!rail) return;
+      const groups = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')];
+      if (state.selectedRound !== 'ALL' || rounds.length < 2 || groups.length < 2) { rail.classList.add('hidden'); rail.innerHTML = ''; return; }
+      const present = new Set(groups.flatMap(g => g.dataset.calRounds.split(',').map(Number)));
+      rail.innerHTML = `
+        <button type="button" data-rail-top class="w-8 h-8 shrink-0 rounded-full text-sm font-black text-[#0038b8] hover:bg-blue-50 transition" title="חזרה למעלה" aria-label="חזרה למעלה">↑</button>
+        ${rounds.filter(r => present.has(r)).map(r => `
+          <button type="button" data-rail-round="${esc(r)}" class="relative w-8 h-8 max-sm:w-7 max-sm:h-7 shrink-0 rounded-full text-[11px] font-black tabular-nums border border-transparent text-slate-600 hover:bg-slate-100 transition" title="מחזור ${esc(r)}${r === currentRound ? ' · נוכחי' : ''}" aria-label="מחזור ${esc(r)}">
+            ${esc(r)}${r === currentRound ? '<span class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>' : ''}
+          </button>`).join('')}`;
+      rail.classList.remove('hidden');
+      updateRoundRailActive();
+    }
+    function updateRoundRailActive() {
+      const rail = document.getElementById('roundRail');
+      if (!rail || rail.classList.contains('hidden')) return;
+      const hdr = document.querySelector('header');
+      const line = (hdr ? hdr.getBoundingClientRect().height : 0) + 40;
+      const groups = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')];
+      let active = groups[0];
+      for (const g of groups) { if (g.getBoundingClientRect().top <= line) active = g; else break; }
+      const r = active ? active.dataset.calRounds.split(',')[0] : '';
+      // בטלפון הסרגל מקופל (חץ למעלה + המחזור שעל המסך), כדי לא להסתיר את התוצאות בכרטיסים. לחיצה על המחזור פותחת את כל הרשימה.
+      const collapsed = isMobile() && !railExpanded;
+      rail.querySelectorAll('[data-rail-round]').forEach(b => {
+        const on = b.dataset.railRound === r;
+        b.classList.toggle('scored-pill-active', on);
+        b.classList.toggle('text-slate-600', !on);
+        b.classList.toggle('hidden', collapsed && !on);
+        if (on && rail.scrollHeight > rail.clientHeight) {
+          const bt = b.offsetTop, h = rail.clientHeight;
+          if (bt < rail.scrollTop || bt > rail.scrollTop + h - b.offsetHeight) rail.scrollTop = bt - h / 2;
+        }
+      });
+    }
+    let railTick = false, railExpanded = false;
+    window.addEventListener('scroll', () => {
+      if (railTick) return;
+      railTick = true;
+      requestAnimationFrame(() => { railTick = false; updateRoundRailActive(); });
+    }, { passive: true });
+    document.getElementById('roundRail').addEventListener('click', e => {
+      if (e.target.closest('[data-rail-top]')) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      const b = e.target.closest('[data-rail-round]');
+      if (!b) return;
+      if (isMobile() && !railExpanded) { railExpanded = true; updateRoundRailActive(); return; }
+      railExpanded = false;
+      const g = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')].find(x => x.dataset.calRounds.split(',').includes(b.dataset.railRound));
+      if (g) scrollCalTo(g);
+      updateRoundRailActive();
+    });
+
     function jumpToToday(instant) {
       const groups = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-date]')].map(el => ({ el, n: dayNum(el.dataset.calDate) })).filter(g => Number.isFinite(g.n));
       if (!groups.length) return;
@@ -1107,13 +1170,14 @@
       const container = document.getElementById('calendarMatchesContainer');
       if (!filtered.length) {
         container.innerHTML = `<div class="bg-white/95 backdrop-blur-[2px] border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">לא נמצאו משחקים התואמים למסננים שנבחרו.</div>`;
+        renderRoundRail([], 0);
         return;
       }
 
       const groups = {};
       filtered.forEach(m => { if (!groups[m.date]) groups[m.date] = []; groups[m.date].push(m); });
       container.innerHTML = Object.entries(groups).map(([date, list]) => `
-        <div class="space-y-2.5" data-cal-date="${esc(date)}">
+        <div class="space-y-2.5" data-cal-date="${esc(date)}" data-cal-rounds="${esc([...new Set(list.map(m => m.roundNum).filter(r => r > 0))].sort((a, b) => a - b).join(','))}">
           <div class="flex items-center gap-2 text-xs font-black text-slate-900 bg-white/85 backdrop-blur-sm px-3 py-1 rounded-full w-fit shadow-sm">
             <span class="w-2.5 h-2.5 rounded-full bg-[#0038b8] ring-4 ring-blue-100"></span>
             <span>${esc(formatHebrewDate(date))}</span>
@@ -1183,6 +1247,7 @@
       container.querySelectorAll('[data-watch-match]').forEach(b => b.addEventListener('click', () => openMatchCenter(b.dataset.watchMatch, state.leagueId, 'video')));
       container.querySelectorAll('[data-add-live]').forEach(b => b.addEventListener('click', () => openVideoModal(b.dataset.addLive, b.dataset.addLabel, state.customVideos[b.dataset.addLive] || '')));
       container.querySelectorAll('[data-open-team]').forEach(b => b.addEventListener('click', () => openTeamProfile(b.dataset.openTeam, state.leagueId)));
+      renderRoundRail(rounds, currentRound);
     }
 
     // ===================== VIEW B: CLASIFICACIÓN =====================
@@ -5480,6 +5545,7 @@
       const mobHome = isMobile() && state.mobileHome && !state.detailView;
       document.getElementById('compHeaderSection').classList.toggle('hidden', !!state.detailView || (isMobile() && (!mobHome || COUNTRIES[state.country].leagues.length > 1)));
       ['calendario', 'clasificacion', 'copa', 'equipos', 'match', 'team'].forEach(v => document.getElementById('view-' + v).classList.add('hidden'));
+      document.getElementById('roundRail').classList.add('hidden');   // מוצג מחדש רק ב-renderCalendario
       if (state.detailView || mobHome || state.mainTab !== 'calendario') calendarJumpKey = null;
       renderMyTeam(mobHome);
       renderAbroad(mobHome);

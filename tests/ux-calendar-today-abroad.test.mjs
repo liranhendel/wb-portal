@@ -102,6 +102,14 @@ t("Israelis-abroad block: Fri/Sat/Sun, or a day with an Israeli game today or ye
   assert.ok(js.includes("wbp_abroad_open_v1") && js.includes("data-abroad-toggle"));
 });
 
+t("calendar round rail: one button per round, back-to-top, date groups carry their rounds", () => {
+  assert.ok(html.includes('id="roundRail"'));
+  assert.ok(js.includes('data-cal-rounds="${esc([...new Set(list.map(m => m.roundNum)'));
+  assert.ok(js.includes("data-rail-top") && js.includes("data-rail-round"));
+  assert.ok(js.includes("renderRoundRail(rounds, currentRound);"));
+  assert.ok(js.includes("document.getElementById('roundRail').classList.add('hidden');"), "hidden outside the calendar");
+});
+
 t("Israelis abroad: next game from today on, last result, Israel time, broadcast link, players grouped by team", () => {
   const code = block("    function teamLastAndNext(lg, team)", "    function renderAbroad(mobHome)");
   const IT = { id: "IT_SA", israeliPlayers: [{ name: "מאור לסרי", team: "Briantea" }, { name: "שי ברביבאי", team: "Vumbaca" }, { name: "נתן בוז׳נה", team: "Vumbaca" }],
