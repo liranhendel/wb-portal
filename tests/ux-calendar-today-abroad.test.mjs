@@ -108,6 +108,7 @@ t("calendar round rail: one button per round, back-to-top, date groups carry the
   assert.ok(js.includes("data-rail-top") && js.includes("data-rail-round"));
   assert.ok(js.includes("renderRoundRail(rounds, currentRound);"));
   assert.ok(js.includes("railEl.addEventListener('pointermove'") && html.includes("touch-none select-none"), "the rail can be dragged");
+  assert.ok(js.includes("function railScrub(clientY)") && js.includes("behavior: 'instant'"), "dragging scrolls continuously, not round by round");
   assert.ok(js.includes("document.getElementById('roundRail').classList.add('hidden');"), "hidden outside the calendar");
 });
 
