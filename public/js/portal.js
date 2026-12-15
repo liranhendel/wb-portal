@@ -1011,6 +1011,32 @@
 
     // ===================== סרגל מחזורים בצד הלוח =====================
     // סרגל צף בצד המסך: חזרה למעלה, ומספר לכל מחזור שגולל אל היום הראשון שלו. המחזור שעל המסך מודגש תוך כדי גלילה.
+    // המחזור "של" יום משחקים: זה שרוב המשחקים באותו יום שייכים אליו (משחק נדחה ממחזור קודם לא משנה את זה)
+    function mainRoundOf(list) {
+      const cnt = new Map();
+      list.forEach(m => { if (m.roundNum > 0) cnt.set(m.roundNum, (cnt.get(m.roundNum) || 0) + 1); });
+      let best = 0, n = 0;
+      cnt.forEach((c, r) => { if (c > n || (c === n && r < best)) { best = r; n = c; } });
+      return best;
+    }
+    // נקודת העוגן של כל מחזור בלוח: היום הראשון שבו הוא המחזור העיקרי (ולא יום שבו יש רק משחק נדחה שלו).
+    // העוגנים לא יורדים לאורך הסרגל, כדי שגרירה למטה תמיד תגלול למטה.
+    function roundAnchors() {
+      const hdr = document.querySelector('header');
+      const off = (hdr ? hdr.getBoundingClientRect().height : 0) + 10;
+      const groups = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')];
+      const out = new Map();
+      let floor = 0;
+      [...document.querySelectorAll('#roundRail [data-rail-round]')].forEach(b => {
+        const r = b.dataset.railRound;
+        const g = groups.find(x => x.dataset.calMain === r) || groups.find(x => x.dataset.calRounds.split(',').includes(r));
+        if (!g) return;
+        const top = Math.max(floor, g.getBoundingClientRect().top + window.scrollY - off);
+        floor = top;
+        out.set(r, { el: g, top });
+      });
+      return out;
+    }
     function renderRoundRail(rounds, currentRound) {
       const rail = document.getElementById('roundRail');
       if (!rail) return;
@@ -1036,7 +1062,7 @@
       const groups = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')];
       let active = groups[0];
       for (const g of groups) { if (g.getBoundingClientRect().top <= line) active = g; else break; }
-      const r = active ? active.dataset.calRounds.split(',')[0] : '';
+      const r = active ? (active.dataset.calMain || active.dataset.calRounds.split(',')[0]) : '';
       // בטלפון הסרגל מקופל (חץ למעלה + המחזור שעל המסך), כדי לא להסתיר את התוצאות בכרטיסים. לחיצה על המחזור פותחת את כל הרשימה.
       const collapsed = isMobile() && !railExpanded;
       rail.querySelectorAll('[data-rail-round]').forEach(b => {
@@ -1044,7 +1070,7 @@
         b.classList.toggle('scored-pill-active', on);
         b.classList.toggle('text-slate-600', !on);
         b.classList.toggle('hidden', collapsed && !on);
-        if (on && rail.scrollHeight > rail.clientHeight) {
+        if (on && !railDrag && rail.scrollHeight > rail.clientHeight) {
           const bt = b.offsetTop, h = rail.clientHeight;
           if (bt < rail.scrollTop || bt > rail.scrollTop + h - b.offsetHeight) rail.scrollTop = bt - h / 2;
         }
@@ -1058,15 +1084,22 @@
     }, { passive: true });
     // גרירה על הסרגל: מחליקים אצבע / עכבר לאורך המספרים, והלוח נגלל איתם ברציפות. בטלפון הגרירה גם פותחת את הסרגל המקופל.
     let railDrag = null, railDragged = false;
+    // הלוח לא מדלג אל היעד אלא מחליק אליו (בכל פריים מתקרב חלק מהמרחק), כך שהתנועה רכה גם כשהאצבע זזה מהר.
+    let scrubTarget = null, scrubRaf = 0;
+    function scrubStep() {
+      scrubRaf = 0;
+      if (scrubTarget == null) return;
+      const cur = window.scrollY, d = scrubTarget - cur;
+      if (Math.abs(d) < 1) { window.scrollTo({ top: scrubTarget, behavior: 'instant' }); scrubTarget = null; return; }
+      window.scrollTo({ top: cur + d * 0.28, behavior: 'instant' });
+      scrubRaf = requestAnimationFrame(scrubStep);
+    }
     function railScrub(clientY) {
-      const hdr = document.querySelector('header');
-      const off = (hdr ? hdr.getBoundingClientRect().height : 0) + 10;
-      const groups = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')];
-      const pts = [...railEl.querySelectorAll('[data-rail-round]')].filter(b => !b.classList.contains('hidden')).map(b => {
+      const anchors = roundAnchors();
+      const pts = [...railEl.querySelectorAll('[data-rail-round]')].filter(b => !b.classList.contains('hidden') && anchors.has(b.dataset.railRound)).map(b => {
         const q = b.getBoundingClientRect();
-        const g = groups.find(x => x.dataset.calRounds.split(',').includes(b.dataset.railRound));
-        return g ? { y: q.top + q.height / 2, top: g.getBoundingClientRect().top + window.scrollY - off } : null;
-      }).filter(Boolean);
+        return { y: q.top + q.height / 2, top: anchors.get(b.dataset.railRound).top };
+      });
       if (!pts.length) return;
       let top;
       if (clientY <= pts[0].y) top = pts[0].top;
@@ -1074,14 +1107,14 @@
         // מתחת למספר האחרון: ממשיכים עד סוף הלוח
         const last = pts[pts.length - 1];
         const end = Math.max(last.top, document.documentElement.scrollHeight - window.innerHeight);
-        const t = Math.min(1, (clientY - last.y) / 30);
-        top = last.top + (end - last.top) * t;
+        top = last.top + (end - last.top) * Math.min(1, (clientY - last.y) / 30);
       } else {
         const i = pts.findIndex((p, k) => k < pts.length - 1 && clientY >= p.y && clientY < pts[k + 1].y);
         const a = pts[i], b = pts[i + 1];
         top = a.top + (b.top - a.top) * ((clientY - a.y) / (b.y - a.y));
       }
-      window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
+      scrubTarget = Math.max(0, Math.min(top, document.documentElement.scrollHeight - window.innerHeight));
+      if (!scrubRaf) scrubRaf = requestAnimationFrame(scrubStep);
     }
     const railEl = document.getElementById('roundRail');
     railEl.addEventListener('pointerdown', e => {
@@ -1126,8 +1159,8 @@
       if (!b) return;
       if (isMobile() && !railExpanded) { railExpanded = true; updateRoundRailActive(); return; }
       railExpanded = false;
-      const g = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')].find(x => x.dataset.calRounds.split(',').includes(b.dataset.railRound));
-      if (g) scrollCalTo(g);
+      const anc = roundAnchors().get(b.dataset.railRound);
+      if (anc) scrollCalTo(anc.el);
       updateRoundRailActive();
     });
 
@@ -1243,7 +1276,7 @@
       const groups = {};
       filtered.forEach(m => { if (!groups[m.date]) groups[m.date] = []; groups[m.date].push(m); });
       container.innerHTML = Object.entries(groups).map(([date, list]) => `
-        <div class="space-y-2.5" data-cal-date="${esc(date)}" data-cal-rounds="${esc([...new Set(list.map(m => m.roundNum).filter(r => r > 0))].sort((a, b) => a - b).join(','))}">
+        <div class="space-y-2.5" data-cal-date="${esc(date)}" data-cal-rounds="${esc([...new Set(list.map(m => m.roundNum).filter(r => r > 0))].sort((a, b) => a - b).join(','))}" data-cal-main="${esc(mainRoundOf(list))}">
           <div class="flex items-center gap-2 text-xs font-black text-slate-900 bg-white/85 backdrop-blur-sm px-3 py-1 rounded-full w-fit shadow-sm">
             <span class="w-2.5 h-2.5 rounded-full bg-[#0038b8] ring-4 ring-blue-100"></span>
             <span>${esc(formatHebrewDate(date))}</span>
