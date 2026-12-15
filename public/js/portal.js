@@ -1015,7 +1015,8 @@
       const rail = document.getElementById('roundRail');
       if (!rail) return;
       const groups = [...document.querySelectorAll('#calendarMatchesContainer [data-cal-rounds]')];
-      if (state.selectedRound !== 'ALL' || rounds.length < 2 || groups.length < 2) { rail.classList.add('hidden'); rail.innerHTML = ''; return; }
+      const calHidden = document.getElementById('view-calendario').classList.contains('hidden') || !!state.detailView;
+      if (calHidden || state.selectedRound !== 'ALL' || rounds.length < 2 || groups.length < 2) { rail.classList.add('hidden'); rail.innerHTML = ''; return; }
       const present = new Set(groups.flatMap(g => g.dataset.calRounds.split(',').map(Number)));
       rail.innerHTML = `
         <button type="button" data-rail-top class="w-8 h-8 shrink-0 rounded-full text-sm font-black text-[#0038b8] hover:bg-blue-50 transition" title="חזרה למעלה" aria-label="חזרה למעלה">↑</button>
