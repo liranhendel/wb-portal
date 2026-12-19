@@ -3,7 +3,6 @@ import rostersData from "@/data/rosters.json";
 import {
   fetchLogligStandings,
   fetchLogligGames,
-  fetchLogligTeamRosters,
   fetchSpainFullSync,
   fetchFipicItalyFullSync,
   fetchGermanyFullSync,
@@ -17,7 +16,6 @@ import {
   type GameResult
 } from "@/lib/syncSources";
 import { applyIsraeliTiebreak } from "@/lib/ilTiebreak";
-import { logligQuery } from "@/lib/season";
 import { applySnapshots, readKnownQuarters, type LeagueStatus } from "@/lib/snapshots";
 import { notifyResultChanges } from "@/lib/push";
 
@@ -48,9 +46,9 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
   const knownQuarters = readKnownQuarters(["15751", "15752", "15753"]);
 
   const [
-    il15751S, il15751G, il15751R,
-    il15752S, il15752G, il15752R,
-    il15753S, il15753G, il15753R,
+    il15751S, il15751G,
+    il15752S, il15752G,
+    il15753S, il15753G,
     esFull,
     itFull,
     deFull,
@@ -59,13 +57,10 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
   ] = await Promise.all([
     fetchLogligStandings("15751", fresh),
     fetchLogligGames("15751", fresh, knownQuarters),
-    fetchLogligTeamRosters("15751"),
     fetchLogligStandings("15752", fresh),
     fetchLogligGames("15752", fresh, knownQuarters),
-    fetchLogligTeamRosters("15752"),
     fetchLogligStandings("15753", fresh),
     fetchLogligGames("15753", fresh, knownQuarters),
-    fetchLogligTeamRosters("15753"),
     fetchSpainFullSync(),
     fetchFipicItalyFullSync(),
     fetchGermanyFullSync(),
@@ -84,20 +79,8 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
   for (const [k, pls] of Object.entries(rostersData as Record<string, RosterPlayer[]>)) {
     teamRosters[k] = pls;
   }
-  const mergeScraped = (lid: string, scraped: Record<string, RosterPlayer[]>) => {
-    for (const [team, pls] of Object.entries(scraped || {})) {
-      const k = `${lid}::${team}`;
-      const existing = teamRosters[k] || [];
-      const byName = new Map(existing.map(p => [p.name, p]));
-      for (const p of pls) {
-        if (!byName.has(p.name)) byName.set(p.name, p);
-      }
-      teamRosters[k] = Array.from(byName.values());
-    }
-  };
-  mergeScraped("15751", il15751R);
-  mergeScraped("15752", il15752R);
-  mergeScraped("15753", il15753R);
+  // סגלים: רק הסגל המובנה (data/rosters.json) והסגלים שהמנהל ערך. סריקת עמודי הקבוצות ב-Loglig בוטלה (דצמבר 2026):
+  // כ-30 עמודים בבת אחת בכל יום, בשביל שמות של שחקנים חדשים בלבד.
 
   // קישורי שידור למשחקים קרובים נתלים רק בליגות אירופה, שערוצי היוטיוב שלהן נסרקים.
   const EUROPEAN_LEAGUE_KEYS = new Set(["ES_SL", "IT_SA", "DE_RBBL1"]);
@@ -161,27 +144,13 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
   }
 
 
-  let debugSample: unknown = undefined;
-  if (debug) {
-    try {
-      const r = await fetch(`https://www.loglig.com:2053/LeagueTable/Schedules/15751?${logligQuery()}`, {
-        cache: "no-store",
-        signal: AbortSignal.timeout(12000)
-      });
-      const html = await r.text();
-      const rows = html.match(/<tr[\s\S]*?<\/tr>/gi) || [];
-      const quarterCoverage = (g: { results: { qHome: number[] | null }[] } | null) =>
-        g ? { results: g.results.length, withQuarters: g.results.filter(x => Array.isArray(x.qHome) && x.qHome.length >= 4).length } : null;
-      debugSample = {
-        status: r.status,
-        totalTr: rows.length,
-        sampleTr: rows.slice(0, 4),
-        quarterCoverage: { "15751": quarterCoverage(il15751G), "15752": quarterCoverage(il15752G), "15753": quarterCoverage(il15753G) }
-      };
-    } catch (e) {
-      debugSample = { error: String(e) };
-    }
-  }
+  // debug: כיסוי הרבעים לכל ליגה (בלי פנייה נוספת ל-Loglig)
+  const quarterCoverage = (g: { results: { qHome: number[] | null }[] } | null) =>
+    g ? { results: g.results.length, withQuarters: g.results.filter(x => Array.isArray(x.qHome) && x.qHome.length >= 4).length } : null;
+  const debugSample: unknown = debug
+    ? { quarterCoverage: { "15751": quarterCoverage(il15751G), "15752": quarterCoverage(il15752G), "15753": quarterCoverage(il15753G) } }
+    : undefined;
+
 
   // תוצאה חדשה בליגה שהשתנתה: התראה למנויים של שתי הקבוצות (lib/push.ts)
   const sources = await applySnapshots(leagues as Record<string, LeagueSyncPayload & Record<string, unknown>>, ALL_LEAGUE_IDS, {

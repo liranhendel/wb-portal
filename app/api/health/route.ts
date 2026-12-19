@@ -3,6 +3,7 @@ import { isCentralStoreConfigured } from "@/lib/centralStore";
 import { ALL_LEAGUE_IDS } from "@/lib/leaguesPayload";
 import { readSnapshotMeta } from "@/lib/snapshots";
 import { SEASON } from "@/lib/season";
+import { logligBlockedUntil } from "@/lib/syncSources";
 
 export const dynamic = "force-dynamic";
 
@@ -44,9 +45,12 @@ export async function GET() {
       lastFailReason: m?.lastFailReason ?? null
     };
   });
+  const blockedUntil = await logligBlockedUntil();
   return NextResponse.json(
     {
       ok: configured && leagues.every(l => l.ok),
+      // כש-Loglig חוסם, השרת לא פונה אליו עד הזמן הזה (lib/syncSources.ts)
+      logligPausedUntil: blockedUntil > now ? new Date(blockedUntil).toISOString() : null,
       configured,
       season: SEASON.label,
       checkedAt: new Date(now).toISOString(),
