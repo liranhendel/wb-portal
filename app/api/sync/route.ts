@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * סנכרון יומי (Vercel Cron, 06:00 UTC): בונה את כל הליגות מהמקורות בלי מטמון נתונים,
+ * סנכרון יומי (Vercel Cron, 21:30 UTC, כלומר 23:30 בישראל בחורף): בונה את כל הליגות מהמקורות בלי מטמון נתונים,
  * ושומר עותק אחרון תקין לכל ליגה ומצב מקורות (lib/snapshots.ts), גם כשאף גולש לא נכנס.
  */
 export async function GET(req: NextRequest) {

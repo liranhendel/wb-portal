@@ -27,7 +27,8 @@ t("nothing is shown before the first load attempt finishes (no flash of a warnin
 });
 t("live league: 'updated N minutes ago'", () => {
   F.settle();
-  assert.equal(F.leagueFreshnessHtml({ live: true, updatedAt: "2026-12-10T18:22:00Z" }, now), '<span class="text-slate-500">עודכן לפני 8 דק׳</span>');
+  assert.equal(F.leagueFreshnessHtml({ live: true, country: "DE", updatedAt: "2026-12-10T18:22:00Z" }, now), '<span class="text-slate-500">עודכן לפני 8 דק׳</span>');
+  assert.equal(F.leagueFreshnessHtml({ live: true, updatedAt: "2026-12-10T18:22:00Z" }, now), '<span class="text-slate-500">עודכן לפני 8 דק׳ · מתעדכן פעם ביום, בלילה</span>', "Israeli leagues say they update once a day");
 });
 t("stale league from the server: warning with the time of the last good copy", () => {
   const h = F.leagueFreshnessHtml({ live: true, stale: true, updatedAt: "2026-12-10T06:00:00Z" }, now);

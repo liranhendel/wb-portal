@@ -42,8 +42,14 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
   const debug = Boolean(opts.debug);
   const nowStr = israelDate(new Date());
 
+  // Loglig נבדק פעם ביום בלבד: בסנכרון היומי (/api/sync) או ברענון ידני של מנהל (fresh). בכל שאר הפניות
+  // (גולשים, דרך ה-CDN) ליגות ישראל מוגשות מהעותק השמור, בלי לפנות ל-Loglig. החלטה של לירן, דצמבר 2026.
+  const fetchLoglig = fresh;
+  const IL_IDS = ["15751", "15752", "15753"];
+  const none = Promise.resolve(null);
+
   // רבעים שכבר ידועים מהעותק האחרון, כדי למשוך מ-Loglig רק משחקים שעוד אין להם פירוט
-  const knownQuarters = readKnownQuarters(["15751", "15752", "15753"]);
+  const knownQuarters = fetchLoglig ? readKnownQuarters(IL_IDS) : Promise.resolve({});
 
   const [
     il15751S, il15751G,
@@ -55,12 +61,12 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
     discoveredVideos,
     spainLogos
   ] = await Promise.all([
-    fetchLogligStandings("15751", fresh),
-    fetchLogligGames("15751", fresh, knownQuarters),
-    fetchLogligStandings("15752", fresh),
-    fetchLogligGames("15752", fresh, knownQuarters),
-    fetchLogligStandings("15753", fresh),
-    fetchLogligGames("15753", fresh, knownQuarters),
+    fetchLoglig ? fetchLogligStandings("15751", fresh) : none,
+    fetchLoglig ? fetchLogligGames("15751", fresh, knownQuarters) : none,
+    fetchLoglig ? fetchLogligStandings("15752", fresh) : none,
+    fetchLoglig ? fetchLogligGames("15752", fresh, knownQuarters) : none,
+    fetchLoglig ? fetchLogligStandings("15753", fresh) : none,
+    fetchLoglig ? fetchLogligGames("15753", fresh, knownQuarters) : none,
     fetchSpainFullSync(),
     fetchFipicItalyFullSync(),
     fetchGermanyFullSync(),
@@ -155,6 +161,7 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
   // תוצאה חדשה בליגה שהשתנתה: התראה למנויים של שתי הקבוצות (lib/push.ts)
   const sources = await applySnapshots(leagues as Record<string, LeagueSyncPayload & Record<string, unknown>>, ALL_LEAGUE_IDS, {
     trustFresh: opts.trustFresh,
+    fromSnapshot: fetchLoglig ? [] : IL_IDS,
     onChanged: async changes => { await notifyResultChanges(changes); }
   });
   for (const st of sources) {
@@ -166,7 +173,7 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
     sources,
     body: {
       syncedAt: new Date().toISOString(),
-      schedule: "daily (06:00 UTC)",
+      schedule: "daily (21:30 UTC)",
       autoVideosDiscovered: discoveredVideos.length,
       leagues,
       sources,
