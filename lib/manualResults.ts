@@ -41,7 +41,7 @@ export function applyManualResults(leagueId: string, lg: League, manual: ManualR
       id,
       homeScore: m.homeScore,
       awayScore: m.awayScore,
-      source: `הוזן ידנית · מחזור ${u.round ?? ""}`.trim(),
+      source: `Loglig · מחזור ${u.round ?? ""}`.trim(),
       qHome: null,
       qAway: null,
       manual: true
