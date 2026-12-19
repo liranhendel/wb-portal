@@ -387,15 +387,10 @@
       if (!Number.isFinite(t)) return '';
       return new Date(t).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
     }
+    // שורת עדכון פשוטה: מתי הנתונים עודכנו. בלי הערות על מקור לא זמין או על הזנה ידנית (החלטה של לירן, דצמבר 2026).
     function leagueFreshnessHtml(l, now = Date.now()) {
-      if (!l || !hydrateSettled) return '';
-      const warn = txt => `<span class="inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">⚠️ ${esc(txt)}</span>`;
-      const manual = l.manualResults ? ` · כולל ${l.manualResults === 1 ? 'תוצאה אחת שהוזנה' : `${l.manualResults} תוצאות שהוזנו`} ידנית` : '';
-      if (l.live && l.stale) return warn(`המקור לא זמין כרגע. מוצגים הנתונים האחרונים${l.updatedAt ? ` מ-${dateTimeHe(l.updatedAt)}` : ''}${manual}`);
-      // ליגות ישראל (בלי country) נבדקות ב-Loglig פעם ביום, בלילה
-      if (l.live && l.updatedAt) return `<span class="text-slate-500">עודכן ${esc(relativeTimeHe(l.updatedAt, now))}${l.country ? '' : ' · מתעדכן פעם ביום, בלילה'}</span>`;
-      if (!l.live) return warn(`אין חיבור למקור כרגע. מוצגים נתונים שמורים${l.lastSync ? ` מ-${l.lastSync}` : ''}`);
-      return '';
+      if (!l || !hydrateSettled || !l.live || !l.updatedAt) return '';
+      return `<span class="text-slate-500">עודכן ${esc(relativeTimeHe(l.updatedAt, now))}</span>`;
     }
     function renderFreshness() {
       const html = leagueFreshnessHtml(getLeague());
