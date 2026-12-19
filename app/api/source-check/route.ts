@@ -46,7 +46,6 @@ async function probe(name: string, url: string, marker: RegExp) {
 export async function GET() {
   const results = await Promise.all([
     probe("Loglig חדש (ליגת העל)", `https://loglig.com:2053/TeamSports/Games/15751?seasonId=${SEASON.logligSeasonId}`, /id=["']tsp-data["']/),
-    probe("Loglig ישן (ליגת העל)", `https://www.loglig.com:2053/LeagueTable/Index?id=15751&seasonId=${SEASON.logligSeasonId}&union=${SEASON.logligUnion}`, /<table/i),
     probe("ספרד (bilbaobsr)", SEASON.spainCalendarUrl, /Jornada/i)
   ]);
   return NextResponse.json(

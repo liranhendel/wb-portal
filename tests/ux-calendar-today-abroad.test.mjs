@@ -172,6 +172,6 @@ t("markup and wiring", () => {
   assert.ok(js.includes("document.getElementById('mcShareBtn')?.addEventListener('click', () => shareMatchResult(g, l));"));
   const v = JSON.parse(fs.readFileSync(`${ROOT}/data/videos.json`, "utf8"));
   assert.deepEqual(Object.keys(v), ["_comment"]);
-  assert.ok(fs.readFileSync(`${ROOT}/lib/syncSources.ts`, "utf8").includes('const shared = (cells[0] || "").trim() === "-";'));
+  assert.ok(fs.readFileSync(`${ROOT}/lib/leaguesPayload.ts`, "utf8").includes("applyIsraeliTiebreak(s, g.results)"), "shared ranks come from the server tiebreak");
 });
 console.log(n + " passed");

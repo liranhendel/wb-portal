@@ -21,7 +21,7 @@ t("Saturday and Sunday of the same weekend share a round; across a year boundary
 });
 t("ignores bad dates", () => { assert.equal(roundsByGameDays(["", "x", "1/2/2026"]).size, 1); });
 t("source: Loglig tech column is read by header, Spain has no fake 18:00, Italy rounds use game days", () => {
-  assert.ok(ts.includes('headers.findIndex(h => h === "טכני")'));
+  assert.ok(ts.includes('iTech = col("טכני")'), "tech column read by its header in the TeamSports table");
   assert.ok(!/time: "18:00",\n\s*home,\n\s*away,/.test(ts));
   assert.ok(ts.includes("roundsByGameDays([...results, ...upcoming]"));
   assert.ok(!ts.includes("Math.ceil(results.length / 5)"));

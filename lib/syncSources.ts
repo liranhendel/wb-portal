@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
-import { SEASON, logligQuery } from "@/lib/season";
+import { SEASON } from "@/lib/season";
+import { isCentralStoreConfigured, redisCommand } from "@/lib/centralStore";
 
 export interface StandingRow {
   id: string;
@@ -651,6 +652,41 @@ export function parseTeamSportsHtml(html: string): TeamSportsPage | null {
 }
 
 const LOGLIG_TS_ORIGIN = "https://loglig.com:2053";
+
+/* ---------- השהיה כש-Loglig חוסם ----------
+   מאז 17/12/2026 ה-Cloudflare של Loglig עונה לשרת שלנו 429 "גישה אוטומטית חסומה". כשמתקבלת חסימה (429/403),
+   לא פונים ל-Loglig בכלל במשך LOGLIG_BLOCK_PAUSE_MS: לא לעמודי הליגה ולא לעמודי המשחקים. בזמן הזה מוצג העותק
+   השמור. הזמן נשמר במאגר המרכזי, כדי שגם הפעלות אחרות של השרת יכבדו אותו, ובזיכרון למקרה שהמאגר לא זמין. */
+const LOGLIG_BLOCK_KEY = "wb_portal:loglig_block_until";
+const LOGLIG_BLOCK_PAUSE_MS = 6 * 60 * 60 * 1000;
+let logligBlockedUntilMem = 0;
+let logligBlockCheck: { at: number; until: number } | null = null;
+
+export async function logligBlockedUntil(): Promise<number> {
+  if (logligBlockCheck && Date.now() - logligBlockCheck.at < 30_000) return Math.max(logligBlockCheck.until, logligBlockedUntilMem);
+  let until = 0;
+  if (isCentralStoreConfigured()) {
+    try { until = Number(await redisCommand<string>(["GET", LOGLIG_BLOCK_KEY])) || 0; } catch {}
+  }
+  logligBlockCheck = { at: Date.now(), until };
+  return Math.max(until, logligBlockedUntilMem);
+}
+
+async function markLogligBlocked(status: number): Promise<void> {
+  const until = Date.now() + LOGLIG_BLOCK_PAUSE_MS;
+  logligBlockedUntilMem = until;
+  logligBlockCheck = { at: Date.now(), until };
+  if (isCentralStoreConfigured()) {
+    try { await redisCommand(["SET", LOGLIG_BLOCK_KEY, String(until), "PX", LOGLIG_BLOCK_PAUSE_MS]); } catch {}
+  }
+  console.warn(`Loglig answered ${status}; pausing Loglig requests until ${new Date(until).toISOString()}`);
+}
+
+/** האם התשובה היא חסימה של Loglig (ולא סתם שגיאה). */
+function isLogligBlock(status: number): boolean {
+  return status === 429 || status === 403;
+}
+
 const teamSportsCache = new Map<string, { at: number; p: Promise<TeamSportsPage | null> }>();
 const TEAM_SPORTS_MEMO_MS = 30_000;
 
@@ -661,8 +697,10 @@ export function fetchLogligTeamSports(leagueId: string, fresh = false): Promise<
   if (hit && Date.now() - hit.at < TEAM_SPORTS_MEMO_MS) return hit.p;
   const p = (async () => {
     try {
+      if ((await logligBlockedUntil()) > Date.now()) return null;
       const url = `${LOGLIG_TS_ORIGIN}/TeamSports/Games/${leagueId}?seasonId=${SEASON.logligSeasonId}`;
       const res = await fetchT(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
+      if (isLogligBlock(res.status)) { await markLogligBlocked(res.status); return null; }
       if (!res.ok) return null;
       return parseTeamSportsHtml(await res.text());
     } catch {
@@ -802,54 +840,12 @@ export function parseTeamSportsQuarters(body: string, homeScore: number, awaySco
 }
 
 export async function fetchLogligStandings(leagueId: string, fresh = false): Promise<StandingRow[] | null> {
+  // רק העמוד החדש. הגיבוי לעמודים הישנים בוטל (דצמבר 2026): הוא הכפיל את מספר הפניות ל-Loglig בדיוק כשיש תקלה,
+  // והעמוד החדש כולל את כל מה שצריך. כשהוא לא זמין מוצג העותק השמור.
   const page = await fetchLogligTeamSports(leagueId, fresh);
-  const fromNew = page ? mapTeamSportsStandings(page, leagueId) : null;
-  if (fromNew) return fromNew;
-  return fetchLogligStandingsLegacy(leagueId, fresh);
+  return page ? mapTeamSportsStandings(page, leagueId) : null;
 }
 
-/** העמוד הישן (LeagueTable/Index). משמש גיבוי כשהעמוד החדש לא זמין או לא נקרא. */
-async function fetchLogligStandingsLegacy(leagueId: string, fresh = false): Promise<StandingRow[] | null> {
-  try {
-    const url = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&${logligQuery()}`;
-    const res = await fetchT(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
-    if (!res.ok) return null;
-    const $ = cheerio.load(await res.text());
-    const rows: StandingRow[] = [];
-    // עמודת "טכני" מזוהה לפי הכותרת שלה. בטבלה של Loglig יש 9 עמודות, והמיקום לבדו לא מספיק כדי לדעת אם היא קיימת.
-    const headers = $("table thead th").map((_, th) => $(th).text().replace(/\s+/g, " ").trim()).get();
-    const techCol = headers.findIndex(h => h === "טכני");
-
-    $("table tbody tr").each((idx, tr) => {
-      const cells = $(tr).find("td").map((_, td) => $(td).text().trim()).get();
-      if (cells.length < 8) return;
-      const name = normalizeIlTeam(cells[1] || "");
-      const gp = parseInt(cells[2], 10);
-      const w = parseInt(cells[3], 10);
-      const l = parseInt(cells[4], 10);
-      if (!name || Number.isNaN(gp)) return;
-      const tech = techCol >= 0 && cells.length === headers.length
-        ? parseInt(cells[techCol], 10) || 0
-        : (cells.length >= 10 ? parseInt(cells[5], 10) || 0 : 0);
-      const pts = parseInt(cells[cells.length - 1], 10) || 0;
-      let pf = 0, pa = 0;
-      const ratioCell = cells.find(c => /^\d{2,4}\s*[-:]\s*\d{2,4}$/.test(c));
-      if (ratioCell) {
-        const parts = ratioCell.split(/[-:]/).map(x => parseInt(x.trim(), 10));
-        pf = parts[0] || 0;
-        pa = parts[1] || 0;
-      } else {
-        const bigNums = cells.slice(5, cells.length - 1).map(c => parseInt(c, 10)).filter(n => !Number.isNaN(n) && n >= 40);
-        if (bigNums.length >= 2) { pf = bigNums[0]; pa = bigNums[1]; }
-      }
-      const shared = (cells[0] || "").trim() === "-";
-      rows.push({ id: `${leagueId}_${idx}`, name, gp, w, l, tech, pf, pa, pts, ...(shared ? { shared } : {}) });
-    });
-    return rows.length >= 6 ? rows : null;
-  } catch {
-    return null;
-  }
-}
 
 /* ---------- Loglig: תוצאות רבעים מעמוד המשחק ----------
    בלוח המשחקים של Loglig מופיעה רק התוצאה הסופית. הרבעים נמצאים בעמוד של כל משחק (הכפתור "למשחק",
@@ -929,8 +925,9 @@ async function attachLogligQuarters(
   const todo = [...pages].sort((a, b) => dateKey(results[b.idx].date).localeCompare(dateKey(results[a.idx].date)));
   if (quarterCache.size > 2000) quarterCache.clear();
 
+  if ((await logligBlockedUntil()) > Date.now()) return;
   await Promise.all(todo.map(p => withQuarterSlot(async () => {
-    if (Date.now() > deadline) return;
+    if (Date.now() > deadline || logligBlockedUntilMem > Date.now()) return;
     const g = results[p.idx];
     const apply = (q: LogligQuarters | null) => {
       if (!q) return;
@@ -954,6 +951,7 @@ async function attachLogligQuarters(
         ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: LOGLIG_REVALIDATE } }),
         signal: AbortSignal.timeout(QUARTER_TIMEOUT_MS)
       });
+      if (isLogligBlock(res.status)) { await markLogligBlocked(res.status); return; }
       if (!res.ok) return;
       const body = await res.text();
       const q = jsonId
@@ -1002,113 +1000,9 @@ export async function fetchLogligGames(
     if (todo.length) await attachLogligQuarters(leagueId, fromNew.results, todo, fresh);
     return { results: fromNew.results, upcoming: fromNew.upcoming };
   }
-  return fetchLogligGamesLegacy(leagueId, fresh);
+  return null;   // בלי גיבוי לעמודים הישנים (ראו fetchLogligStandings)
 }
 
-/** העמוד הישן (LeagueTable/Schedules). משמש גיבוי כשהעמוד החדש לא זמין או לא נקרא. */
-async function fetchLogligGamesLegacy(leagueId: string, fresh = false): Promise<{ results: GameResult[]; upcoming: UpcomingGame[] } | null> {
-  const urls = [
-    `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?${logligQuery()}`,
-    `https://www.loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=${SEASON.logligSeasonId}`,
-    `https://loglig.com:2053/LeagueTable/Schedules/${leagueId}?seasonId=${SEASON.logligSeasonId}`
-  ];
-  for (const url of urls) {
-    try {
-      const res = await fetchT(url, fresh ? { cache: "no-store", headers: FETCH_HEADERS } : { next: { revalidate: LOGLIG_REVALIDATE }, headers: FETCH_HEADERS });
-      if (!res.ok) continue;
-      const $ = cheerio.load(await res.text());
-      const results: GameResult[] = [];
-      const upcoming: UpcomingGame[] = [];
-      const gamePages: Array<{ idx: number; href: string }> = [];
-      let currentRound = 1;
-
-      $("table tr").each((_, tr) => {
-        const rowText = $(tr).text().replace(/\s+/g, " ").trim();
-        const roundHeader = rowText.match(/^מחזור\s*(\d+)$/);
-        if (roundHeader) {
-          currentRound = parseInt(roundHeader[1], 10);
-          return;
-        }
-
-        const cells = $(tr).find("td").map((__, td) => $(td).text().replace(/\s+/g, " ").trim()).get();
-        if (cells.length < 4) return;
-
-        const dateIdx = cells.findIndex(c => /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(c));
-        if (dateIdx < 0) return;
-
-        const dateMatch = cells[dateIdx].match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
-        const timeMatch = (cells[dateIdx] + " " + (cells[dateIdx + 1] || "")).match(/(\d{1,2}:\d{2})/);
-        const date = dateMatch
-          ? `${dateMatch[1].padStart(2, "0")}/${dateMatch[2].padStart(2, "0")}/${dateMatch[3].length === 2 ? "20" + dateMatch[3] : dateMatch[3]}`
-          : "";
-        const time = timeMatch ? timeMatch[1] : "19:30";
-        if (!date) return;
-
-        const statusText = cells[0] || "";
-        const isFinished = /נגמר|סיום|טכני/.test(statusText);
-        const venueLink = $(tr).find('a[href*="AuditoriumSchedules"]').text().replace(/\s+/g, " ").trim();
-        const venue = venueLink || (dateIdx >= 2 ? cells[1] : "") || "";
-
-        // All team names & score cells in Loglig Schedules appear AFTER the date/time column
-        const afterDate = cells.slice(dateIdx + 1).filter(x => x.length > 0 && !/^\d{1,2}:\d{2}$/.test(x));
-        const teamNames = afterDate.filter(x =>
-          /[\u0590-\u05ffA-Za-z]{2,}/.test(x) &&
-          !/^(vs|נגד|נגמר|סיום|טכני|למשחק|לפרטים|פרטים|צפייה|סטטיסטיקה)$/i.test(x)
-        );
-        if (teamNames.length < 2) return;
-
-        const home = normalizeIlTeam(teamNames[0]);
-        const away = normalizeIlTeam(teamNames[1]);
-        if (!home || !away || home === away) return;
-
-        let hs = NaN;
-        let as = NaN;
-        const combinedScore = afterDate.find(x => /^(\d{1,3})\s*[-–:]\s*(\d{1,3})$/.test(x));
-        if (combinedScore) {
-          const sm = combinedScore.match(/^(\d{1,3})\s*[-–:]\s*(\d{1,3})$/);
-          if (sm) { hs = parseInt(sm[1], 10); as = parseInt(sm[2], 10); }
-        } else {
-          const nums = afterDate.filter(x => /^\d{1,3}$/.test(x)).map(x => parseInt(x, 10));
-          if (nums.length >= 2) {
-            hs = nums[0];
-            as = nums[1];
-          }
-        }
-
-        const hasValidScore = !Number.isNaN(hs) && !Number.isNaN(as) && (isFinished || hs > 0 || as > 0);
-        if (hasValidScore) {
-          results.push({
-            id: slugId(`il${leagueId}`, home, away, date),
-            round: currentRound,
-            date,
-            time,
-            home,
-            away,
-            homeScore: hs,
-            awayScore: as,
-            venue,
-            source: `Loglig · מחזור ${currentRound}`,
-            qHome: null,
-            qAway: null
-          });
-          // הרבעים לא מופיעים בלוח המשחקים, רק בעמוד המשחק שמאחורי הכפתור "למשחק".
-          const gameHref = $(tr).find('a[href*="GameSet"]').first().attr("href");
-          if (isFinished && gameHref) gamePages.push({ idx: results.length - 1, href: gameHref });
-        } else {
-          upcoming.push({ round: currentRound, date, time, home, away, venue });
-        }
-      });
-
-      if (results.length + upcoming.length >= 3) {
-        if (gamePages.length) await attachLogligQuarters(leagueId, results, gamePages, fresh);
-        return { results, upcoming };
-      }
-    } catch {
-      // try next URL
-    }
-  }
-  return null;
-}
 
 /* ===========================
    2. SPAIN — SUPERLIGA BSR (FULL)
@@ -1716,75 +1610,3 @@ export async function fetchSpainTeamLogos(): Promise<Record<string, string>> {
 }
 
 
-/* ==========================================
-   LOGLIG TEAM ROSTERS SCRAPER
-   ========================================== */
-export async function fetchLogligTeamRosters(leagueId: string): Promise<Record<string, RosterPlayer[]>> {
-  const rosters: Record<string, RosterPlayer[]> = {};
-  try {
-    const indexUrl = `https://www.loglig.com:2053/LeagueTable/Index?id=${leagueId}&${logligQuery()}`;
-    const res = await fetchT(indexUrl, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
-    if (!res.ok) return rosters;
-    const $ = cheerio.load(await res.text());
-
-    const teamLinks: { name: string; url: string }[] = [];
-    const seenUrls = new Set<string>();
-    $('a[href*="TeamSchedulesLink"], a[href*="Team/"]').each((_, el) => {
-      const href = ($(el).attr("href") || "").trim();
-      const rawName = $(el).text().replace(/\s+/g, " ").trim();
-      if (!href || !rawName || rawName.length < 2) return;
-      try {
-        const absUrl = new URL(href, "https://www.loglig.com:2053/").toString();
-        if (!seenUrls.has(absUrl)) {
-          seenUrls.add(absUrl);
-          teamLinks.push({ name: normalizeIlTeam(rawName), url: absUrl });
-        }
-      } catch {}
-    });
-
-    const teamPages = await Promise.allSettled(
-      teamLinks.slice(0, 16).map(async (t) => {
-        const tRes = await fetchT(t.url, { next: { revalidate: DAILY_REVALIDATE }, headers: FETCH_HEADERS });
-        if (!tRes.ok) return null;
-        const $$ = cheerio.load(await tRes.text());
-        const players: RosterPlayer[] = [];
-        const seenNames = new Set<string>();
-
-        $$("table tbody tr, .players-list tr, #players-table tr").each((__, tr) => {
-          const cells = $$(tr).find("td").map((___, td) => $$(td).text().replace(/\s+/g, " ").trim()).get();
-          if (cells.length < 2) return;
-          // Skip schedule/game rows (which have dates like dd/mm/yyyy or scores like 71-60)
-          const joined = cells.join(" ");
-          if (/\d{2}\/\d{2}\/\d{4}/.test(joined) || /^\d{1,3}\s*[-:]\s*\d{1,3}$/.test(joined)) return;
-
-          const numCell = cells.find(c => /^#?\d{1,2}$/.test(c));
-          const nameCell = cells.find(c =>
-            c.length >= 4 &&
-            c.length <= 40 &&
-            /[\u0590-\u05ffA-Za-z]{2,}/.test(c) &&
-            !/\d{2,}/.test(c) &&
-            !/^(שם|שחקן|מס|תפקיד|גיל|גובה|נק|סיווג)$/i.test(c)
-          );
-          if (nameCell && !seenNames.has(nameCell)) {
-            seenNames.add(nameCell);
-            players.push({
-              number: numCell ? numCell.replace("#", "") : undefined,
-              name: nameCell
-            });
-          }
-        });
-
-        return players.length ? { team: t.name, players } : null;
-      })
-    );
-
-    for (const r of teamPages) {
-      if (r.status === "fulfilled" && r.value) {
-        rosters[r.value.team] = r.value.players;
-      }
-    }
-  } catch {
-    // Graceful fallback if Loglig team pages are unavailable
-  }
-  return rosters;
-}
