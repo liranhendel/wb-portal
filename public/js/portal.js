@@ -390,7 +390,8 @@
     function leagueFreshnessHtml(l, now = Date.now()) {
       if (!l || !hydrateSettled) return '';
       const warn = txt => `<span class="inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">⚠️ ${esc(txt)}</span>`;
-      if (l.live && l.stale) return warn(`המקור לא זמין כרגע. מוצגים הנתונים האחרונים${l.updatedAt ? ` מ-${dateTimeHe(l.updatedAt)}` : ''}`);
+      const manual = l.manualResults ? ` · כולל ${l.manualResults === 1 ? 'תוצאה אחת שהוזנה' : `${l.manualResults} תוצאות שהוזנו`} ידנית` : '';
+      if (l.live && l.stale) return warn(`המקור לא זמין כרגע. מוצגים הנתונים האחרונים${l.updatedAt ? ` מ-${dateTimeHe(l.updatedAt)}` : ''}${manual}`);
       // ליגות ישראל (בלי country) נבדקות ב-Loglig פעם ביום, בלילה
       if (l.live && l.updatedAt) return `<span class="text-slate-500">עודכן ${esc(relativeTimeHe(l.updatedAt, now))}${l.country ? '' : ' · מתעדכן פעם ביום, בלילה'}</span>`;
       if (!l.live) return warn(`אין חיבור למקור כרגע. מוצגים נתונים שמורים${l.lastSync ? ` מ-${l.lastSync}` : ''}`);
@@ -6446,6 +6447,7 @@
               LEAGUES[id].live = true;
               LEAGUES[id].updatedAt = liveLg.updatedAt || payload.syncedAt || null;
               LEAGUES[id].stale = !!liveLg.stale;
+              LEAGUES[id].manualResults = liveLg.manualResults || 0;
             });
           }
           if (payload.teamRosters && typeof payload.teamRosters === 'object') {

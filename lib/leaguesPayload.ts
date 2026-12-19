@@ -16,6 +16,8 @@ import {
   type GameResult
 } from "@/lib/syncSources";
 import { applyIsraeliTiebreak } from "@/lib/ilTiebreak";
+import { applyManualResults, type ManualResult } from "@/lib/manualResults";
+import manualResultsData from "@/data/il-manual-results.json";
 import { applySnapshots, readKnownQuarters, type LeagueStatus } from "@/lib/snapshots";
 import { notifyResultChanges } from "@/lib/push";
 
@@ -167,6 +169,13 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
   for (const st of sources) {
     const lg = leagues[st.id];
     if (lg && st.updatedAt) lg.lastSync = israelDate(new Date(st.updatedAt));
+  }
+
+  // תוצאות שהוזנו ידנית (data/il-manual-results.json): רק על משחקים שעוד לא קיבלו תוצאה מ-Loglig.
+  // חלות על מה שמוגש לגולשים ולא נשמרות בעותק, כך שהעותק נשאר נתוני Loglig בלבד.
+  const manual = ((manualResultsData as { results?: ManualResult[] }).results) || [];
+  for (const id of ["15751", "15752", "15753"]) {
+    if (leagues[id]) applyManualResults(id, leagues[id] as unknown as Parameters<typeof applyManualResults>[1], manual);
   }
 
   return {
