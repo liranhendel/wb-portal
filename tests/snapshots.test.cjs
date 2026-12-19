@@ -91,5 +91,22 @@ let n = 0; const t = async (name, f) => { await f(); n++; console.log("ok  " + n
     r.mod.redisCommand = async () => { throw new Error("down"); };
     assert.deepEqual(await mk(r).readKnownQuarters(["15751"]), {});
   });
+  await t("leagues not fetched on purpose (Loglig once a day) are served from the copy, stale only if the last daily check failed", async () => {
+    const r = makeRedis(); const S = mk(r);
+    const body = { standings: [{ name: "a", pts: 1 }], results: [{ id: "g1" }], upcoming: [] };
+    r.hashes["wb_portal:league_snap_data:2026_27"] = { "15751": JSON.stringify(body), "15752": JSON.stringify(body) };
+    r.hashes["wb_portal:league_snap_meta:2026_27"] = {
+      "15751": JSON.stringify({ lastOkAt: "2026-12-19T21:30:00Z", changedAt: "2026-12-19T21:30:00Z", hash: "x", standings: 1, results: 1, upcoming: 0 }),
+      "15752": JSON.stringify({ lastOkAt: "2026-12-17T21:30:00Z", changedAt: "2026-12-17T21:30:00Z", hash: "x", standings: 1, results: 1, upcoming: 0, lastFailAt: "2026-12-19T21:30:00Z", lastFailReason: "המקור לא החזיר נתונים" })
+    };
+    const leagues = {};
+    const before = r.calls;
+    const st = await S.applySnapshots(leagues, ["15751", "15752"], { fromSnapshot: ["15751", "15752"], now: new Date("2026-12-20T10:00:00Z") });
+    assert.equal(leagues["15751"].stale, undefined);
+    assert.equal(leagues["15751"].updatedAt, "2026-12-19T21:30:00Z");
+    assert.equal(leagues["15752"].stale, true, "last daily check failed");
+    assert.deepEqual(st.map(x => x.state), ["live", "stale"]);
+    assert.equal(r.calls - before, 2, "only reads (meta + copies), nothing written for leagues that were not fetched");
+  });
   console.log(n + " passed");
 })().catch(e => { console.error(e); process.exit(1); });

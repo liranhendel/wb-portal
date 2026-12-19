@@ -129,7 +129,13 @@ export async function readSnapshotMeta(): Promise<Record<string, LeagueMeta>> {
 export async function applySnapshots(
   leagues: Record<string, LeagueSyncPayload & Record<string, unknown>>,
   expectedIds: string[],
-  opts: { trustFresh?: boolean; now?: Date; onChanged?: (changes: LeagueChange[]) => Promise<void> | void } = {}
+  opts: {
+    trustFresh?: boolean;
+    now?: Date;
+    onChanged?: (changes: LeagueChange[]) => Promise<void> | void;
+    /** ליגות שבכוונה לא נמשכו עכשיו (Loglig נבדק פעם ביום): מוצג העותק האחרון כרגיל, בלי סימון "לא עדכני" ובלי רישום כשל */
+    fromSnapshot?: string[];
+  } = {}
 ): Promise<LeagueStatus[]> {
   const now = opts.now ?? new Date();
   const nowIso = now.toISOString();
@@ -139,10 +145,12 @@ export async function applySnapshots(
   const statuses: LeagueStatus[] = [];
   const dataWrites: string[] = [];
   const metaWrites: string[] = [];
-  const needSnapshot: { id: string; reason: string }[] = [];
+  const needSnapshot: { id: string; reason: string; quiet?: boolean }[] = [];
+  const skip = new Set(opts.fromSnapshot || []);
   const changedLeagues: { id: string; after: LeagueBody; hadCopy: boolean }[] = [];
 
   for (const id of expectedIds) {
+    if (skip.has(id)) { needSnapshot.push({ id, reason: "", quiet: true }); continue; }
     const current = leagues[id];
     const fresh = current ? leagueBody(current) : undefined;
     const m = meta[id];
@@ -183,7 +191,7 @@ export async function applySnapshots(
         snaps = [];
       }
     }
-    needSnapshot.forEach(({ id, reason }, i) => {
+    needSnapshot.forEach(({ id, reason, quiet }, i) => {
       let body: LeagueBody | null = null;
       try {
         body = snaps[i] ? (JSON.parse(snaps[i] as string) as LeagueBody) : null;
@@ -191,7 +199,18 @@ export async function applySnapshots(
         body = null;
       }
       const m = meta[id];
-      if (body && body.standings?.length) {
+      // ליגה שלא נמשכה עכשיו בכוונה: "לא עדכני" רק אם הבדיקה האחרונה שלה (בסנכרון היומי) נכשלה
+      const lastCheckFailed = Boolean(m?.lastFailAt && (!m.lastOkAt || Date.parse(m.lastFailAt) > Date.parse(m.lastOkAt)));
+      if (body && body.standings?.length && quiet && !lastCheckFailed) {
+        const updatedAt = m?.lastOkAt || m?.changedAt || null;
+        leagues[id] = { ...body, lastSync: leagues[id]?.lastSync ?? "", updatedAt } as LeagueSyncPayload & Record<string, unknown>;
+        statuses.push({ id, state: "live", updatedAt, standings: body.standings?.length ?? 0, results: body.results?.length ?? 0, upcoming: body.upcoming?.length ?? 0 });
+      } else if (body && body.standings?.length && quiet) {
+        const updatedAt = m?.lastOkAt || m?.changedAt || null;
+        const why = m?.lastFailReason || "המקור לא החזיר נתונים";
+        leagues[id] = { ...body, lastSync: leagues[id]?.lastSync ?? "", stale: true, staleReason: why, updatedAt } as LeagueSyncPayload & Record<string, unknown>;
+        statuses.push({ id, state: "stale", updatedAt, reason: why, standings: body.standings?.length ?? 0, results: body.results?.length ?? 0, upcoming: body.upcoming?.length ?? 0 });
+      } else if (body && body.standings?.length) {
         const updatedAt = m?.lastOkAt || m?.changedAt || null;
         leagues[id] = { ...body, lastSync: leagues[id]?.lastSync ?? "", stale: true, staleReason: reason, updatedAt } as LeagueSyncPayload & Record<string, unknown>;
         statuses.push({ id, state: "stale", updatedAt, reason, standings: body.standings?.length ?? 0, results: body.results?.length ?? 0, upcoming: body.upcoming?.length ?? 0 });

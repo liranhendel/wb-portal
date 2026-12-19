@@ -391,7 +391,8 @@
       if (!l || !hydrateSettled) return '';
       const warn = txt => `<span class="inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">⚠️ ${esc(txt)}</span>`;
       if (l.live && l.stale) return warn(`המקור לא זמין כרגע. מוצגים הנתונים האחרונים${l.updatedAt ? ` מ-${dateTimeHe(l.updatedAt)}` : ''}`);
-      if (l.live && l.updatedAt) return `<span class="text-slate-500">עודכן ${esc(relativeTimeHe(l.updatedAt, now))}</span>`;
+      // ליגות ישראל (בלי country) נבדקות ב-Loglig פעם ביום, בלילה
+      if (l.live && l.updatedAt) return `<span class="text-slate-500">עודכן ${esc(relativeTimeHe(l.updatedAt, now))}${l.country ? '' : ' · מתעדכן פעם ביום, בלילה'}</span>`;
       if (!l.live) return warn(`אין חיבור למקור כרגע. מוצגים נתונים שמורים${l.lastSync ? ` מ-${l.lastSync}` : ''}`);
       return '';
     }
@@ -6598,7 +6599,7 @@
         .then(() => {
           // ה-CDN הגיש עותק ישן (אחרי תקופה בלי כניסות) ומרענן אותו ברקע: בקשה אחת נוספת בעוד כמה שניות
           if (fresh || staleRecheckDone) return;
-          const ages = Object.values(LEAGUES).filter(l => l.live && l.updatedAt && !l.stale).map(l => Date.now() - Date.parse(l.updatedAt));
+          const ages = Object.values(LEAGUES).filter(l => l.live && l.updatedAt && !l.stale && l.country).map(l => Date.now() - Date.parse(l.updatedAt));
           if (ages.length && Math.max(...ages) > STALE_RECHECK_AFTER_MS) {
             staleRecheckDone = true;
             setTimeout(() => hydrateFromApi(false), STALE_RECHECK_DELAY_MS);
