@@ -28,7 +28,9 @@ async function probe(name: string, url: string, marker: RegExp) {
       server: res.headers.get("server") || "",
       bytes: body.length,
       title: (body.match(/<title[^>]*>([^<]{0,120})/i)?.[1] || "").trim(),
-      hasData: marker.test(body)
+      hasData: marker.test(body),
+      // כשהמקור חוסם או מחזיר שגיאה: הטקסט הגלוי של העמוד (בלי תגיות), כדי לדעת מה כתוב בו
+      ...(res.ok ? {} : { text: body.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 600) })
     };
   } catch (e) {
     const err = e as { name?: string; message?: string; cause?: { code?: string; message?: string } };
