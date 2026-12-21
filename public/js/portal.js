@@ -420,7 +420,8 @@
         title: `גביע המדינה — ליגה לאומית א׳ (${SEASON.label})`,
         formatNote: 'שני משחקי מוקדמות ומשחק נוק-אאוט אחד בכל שלב.',
         prelims: [
-          { num: 1, teamA: 'בית הלוחם ירושלים', teamB: '(עתודה) אלון ספיבק ר״ג', dates: ['03/01/2027 · 20:15'] },
+          // הוקדם ל-20/12/2026 (במקום 03/01/2027 בהגרלה). תוצאה: העתודה ניצחה 57:45 (מסר לירן)
+          { num: 1, teamA: 'בית הלוחם ירושלים', teamB: '(עתודה) אלון ספיבק ר״ג', dates: ['20/12/2026'], result: { legs: [[45, 57]] } },
           { num: 2, teamA: 'צעירים לאומית א', teamB: 'כאבול', dates: ['06/01/2027 · 18:30'] }
         ],
         quarters: [
@@ -451,8 +452,15 @@
     // ההכרעה הידנית (winner). חצי הגמר: מנצחת רבע 1 מול 2, ומנצחת 3 מול 4; הגמר: מנצחות חצי הגמר.
     let CUP_RESULTS = {};
     const cupKey = (lid, stage, num) => `${lid}|${stage}|${num}`;
+    // תוצאה מובנית בנתוני ההגרלה (CUP_DATA), למשחק שהתוצאה שלו ידועה מראש. תוצאה שהמנהל הזין גוברת עליה.
+    function builtinCupResult(lid, stage, num) {
+      const d = CUP_DATA[lid];
+      const list = d && (stage === 'prelims' ? d.prelims : stage === 'quarters' ? d.quarters : null);
+      const t = list && list.find(x => x.num === num);
+      return (t && t.result) || null;
+    }
     function cupTieOutcome(lid, stage, num) {
-      const r = CUP_RESULTS[cupKey(lid, stage, num)];
+      const r = CUP_RESULTS[cupKey(lid, stage, num)] || builtinCupResult(lid, stage, num);
       if (!r || !Array.isArray(r.legs) || !r.legs.length) return null;
       const a = r.legs.reduce((n, l) => n + Number(l[0] || 0), 0);
       const b = r.legs.reduce((n, l) => n + Number(l[1] || 0), 0);
