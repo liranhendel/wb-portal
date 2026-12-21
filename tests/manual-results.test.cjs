@@ -45,8 +45,14 @@ t("a result already in the Loglig data is not applied twice; other leagues are u
   assert.equal(M.applyManualResults("15751", mk(), data.results), 0);
 });
 
-t("the entered names match the site's team names (all three results apply to the real data shape)", () => {
-  for (const r of data.results) assert.ok(r.home && r.away && r.date === "17/12/2026" && r.homeScore !== r.awayScore);
+t("every entry is well-formed and unique", () => {
+  for (const r of data.results) {
+    assert.ok(r.home && r.away && r.homeScore !== r.awayScore, `${r.home}-${r.away}`);
+    assert.match(r.date, /^\d{2}\/\d{2}\/\d{4}$/, "dd/mm/yyyy, like the schedule");
+    assert.ok(["15751", "15752", "15753"].includes(r.league));
+  }
+  const keys = data.results.map(r => `${r.league}|${r.date}|${r.home}|${r.away}`);
+  assert.equal(new Set(keys).size, keys.length, "no duplicates");
   assert.ok(data.results.some(r => r.league === "15753" && r.home === "ב.הלוחם ים -שומר החומות" && r.homeScore === 61 && r.awayScore === 16));
 });
 console.log(n + " passed");
