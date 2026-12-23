@@ -55,4 +55,15 @@ t("every entry is well-formed and unique", () => {
   assert.equal(new Set(keys).size, keys.length, "no duplicates");
   assert.ok(data.results.some(r => r.league === "15753" && r.home === "ב.הלוחם ים -שומר החומות" && r.homeScore === 61 && r.awayScore === 16));
 });
+t("quarters are kept only when they add up to the final score", () => {
+  const base = { league: "15752", date: "17/12/2026", home: "אילן חיפה", away: "עדי נגב - נחלת ערן", homeScore: 53, awayScore: 51 };
+  const good = mk(); M.applyManualResults("15752", good, [{ ...base, qHome: [10, 15, 14, 14], qAway: [12, 13, 13, 13] }]);
+  assert.deepEqual(good.results[0].qHome, [10, 15, 14, 14]);
+  const bad = mk(); M.applyManualResults("15752", bad, [{ ...base, qHome: [10, 15, 14, 15], qAway: [12, 13, 13, 13] }]);
+  assert.equal(bad.results[0].qHome, null);
+  for (const r of data.results.filter(x => x.qHome)) {
+    assert.equal(r.qHome.reduce((a, b) => a + b, 0), r.homeScore, r.home);
+    assert.equal(r.qAway.reduce((a, b) => a + b, 0), r.awayScore, r.away);
+  }
+});
 console.log(n + " passed");

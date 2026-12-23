@@ -11,6 +11,16 @@ export interface ManualResult {
   away: string;
   homeScore: number;
   awayScore: number;
+  /** תוצאות הרבעים, אם ידועות. נלקחות רק אם הסכום שווה לתוצאה הסופית. */
+  qHome?: number[];
+  qAway?: number[];
+}
+
+function validQuarters(m: ManualResult): boolean {
+  const ok = (q: unknown): q is number[] => Array.isArray(q) && q.length >= 4 && q.length <= 8 && q.every(n => Number.isInteger(n) && n >= 0);
+  if (!ok(m.qHome) || !ok(m.qAway) || m.qHome.length !== m.qAway.length) return false;
+  const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+  return sum(m.qHome) === m.homeScore && sum(m.qAway) === m.awayScore;
 }
 
 interface Row { name: string; gp: number; w: number; l: number; pts: number; pf?: number | null; pa?: number | null; shared?: boolean }
@@ -42,8 +52,8 @@ export function applyManualResults(leagueId: string, lg: League, manual: ManualR
       homeScore: m.homeScore,
       awayScore: m.awayScore,
       source: `Loglig · מחזור ${u.round ?? ""}`.trim(),
-      qHome: null,
-      qAway: null,
+      qHome: validQuarters(m) ? [...m.qHome!] : null,
+      qAway: validQuarters(m) ? [...m.qAway!] : null,
       manual: true
     });
     const homeWon = m.homeScore > m.awayScore;
