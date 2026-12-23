@@ -72,6 +72,30 @@
       "away": "צעירים ב ביה״ל ת״א",
       "homeScore": 64,
       "awayScore": 37
+    },
+    {
+      "league": "15751",
+      "date": "22/12/2026",
+      "home": "אילן ספיבק רמת גן",
+      "away": "כרישי חדרה",
+      "homeScore": 79,
+      "awayScore": 42
+    },
+    {
+      "league": "15751",
+      "date": "22/12/2026",
+      "home": "אריות חיפה",
+      "away": "צה״ל תל אביב",
+      "homeScore": 47,
+      "awayScore": 76
+    },
+    {
+      "league": "15752",
+      "date": "22/12/2026",
+      "home": "כאבול",
+      "away": "צה״ל ת״א -א",
+      "homeScore": 49,
+      "awayScore": 59
     }
   ]
 }
