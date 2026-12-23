@@ -31,10 +31,13 @@ jobs:
             git switch --orphan backups
           fi
           mkdir -p data-backups
+          # ענף הגיבויים מכיל רק נתונים, בלי האתר, אז Vercel לא אמור לבנות אותו.
+          # בלי הקובץ הזה כל גיבוי יוצר תצוגה מקדימה שנכשלת ("No Next.js version detected").
+          echo '{"git":{"deploymentEnabled":false}}' > vercel.json
           day=$(date -u +%Y-%m-%d)
           cp /tmp/portal-data.json "data-backups/portal-data-$day.json"
           cp /tmp/portal-data.json data-backups/latest.json
-          git add data-backups
+          git add data-backups vercel.json
           if git diff --cached --quiet; then echo "אין שינוי מאז הגיבוי הקודם"; exit 0; fi
           git commit -q -m "גיבוי נתונים ידניים $day"
           git push -q origin backups
