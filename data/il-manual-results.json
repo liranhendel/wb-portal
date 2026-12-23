@@ -79,7 +79,9 @@
       "home": "אילן ספיבק רמת גן",
       "away": "כרישי חדרה",
       "homeScore": 79,
-      "awayScore": 42
+      "awayScore": 42,
+      "qHome": [29, 20, 14, 16],
+      "qAway": [3, 11, 18, 10]
     },
     {
       "league": "15751",
@@ -87,7 +89,9 @@
       "home": "אריות חיפה",
       "away": "צה״ל תל אביב",
       "homeScore": 47,
-      "awayScore": 76
+      "awayScore": 76,
+      "qHome": [12, 12, 12, 11],
+      "qAway": [24, 16, 18, 18]
     },
     {
       "league": "15752",
@@ -95,7 +99,9 @@
       "home": "כאבול",
       "away": "צה״ל ת״א -א",
       "homeScore": 49,
-      "awayScore": 59
+      "awayScore": 59,
+      "qHome": [14, 12, 11, 12],
+      "qAway": [15, 14, 18, 12]
     }
   ]
 }
