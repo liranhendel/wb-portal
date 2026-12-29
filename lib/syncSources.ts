@@ -64,7 +64,11 @@ export interface DiscoveredVideo {
   url: string;
   publishedAt?: string;
   source: string;
-  /** אורך הסרטון בשניות, אם ידוע (רק מערוץ שנקרא עם lockups). משמש כדי לא להעדיף קטע קצר על השידור המלא. */
+  /** הזמן המוקדם ביותר האפשרי, כש-publishedAt הוא הערכה גסה ("לפני חודשיים") והוא הזמן המאוחר ביותר האפשרי */
+  publishedFrom?: string;
+  /** שידור מתוזמן או שידור חי: publishedAt הוא מועד השידור עצמו (ב-RSS מופיע מועד יצירת הקישור, לפעמים חודשים קודם) */
+  start?: "scheduled" | "live";
+  /** אורך הסרטון בשניות, אם ידוע (מדף /streams). משמש כדי לא להעדיף קטע קצר על השידור המלא. */
   durationSec?: number;
 }
 
@@ -123,8 +127,6 @@ interface VideoChannel {
   label: string;
   handle?: string;
   channelId?: string;
-  /** לקרוא מדף /streams גם את המבנה החדש של יוטיוב (lockupViewModel), עם אורך הסרטון וזמן השידור */
-  lockups?: boolean;
 }
 export const AUTO_VIDEO_CHANNELS: VideoChannel[] = [
   // Spain & Europe
@@ -156,7 +158,7 @@ export const AUTO_VIDEO_CHANNELS: VideoChannel[] = [
   { label: "FIPIC Official (Serie A)", handle: "@federazioneitalianapallaca5456" },
   { label: "DINAMO TV · Sassari (Serie A)", handle: "@dinamosassaritv", channelId: "UCvrE_CVvoh--qoB_1rrOZgA" },
   // Turkey Süper Lig: ערוץ ההתאחדות. משדר גם כדורגל קטועים (נפסל ב-isFullMatchVideoTitle), ולכן ה-RSS (15 סרטונים) לא מספיק
-  { label: "TBESF (Türkiye Süper Lig)", handle: "@bedenselengelliler", channelId: "UCfDEs930Z9khHaS2Ifd31Ww", lockups: true }
+  { label: "TBESF (Türkiye Süper Lig)", handle: "@bedenselengelliler", channelId: "UCfDEs930Z9khHaS2Ifd31Ww" }
 ];
 
 const IL_NAME_NORMALIZE: Record<string, string> = {
@@ -332,7 +334,8 @@ function durationToSec(text: string): number | undefined {
 
 /**
  * סרטונים מדף /streams במבנה lockupViewModel. זמן השידור מוצג שם רק ביחס לעכשיו ("Streamed 9d ago"), מעוגל כלפי מטה,
- * ולכן התאריך המחושב לעולם לא מוקדם מהאמיתי. חודשים ושנים לא מדויקים מספיק ונשארים בלי תאריך.
+ * ולכן התאריך המחושב לעולם לא מוקדם מהאמיתי. בחודשים ובשנים ההערכה גסה, ולכן נשמר גם הזמן המוקדם ביותר האפשרי.
+ * שידור מתוזמן ("Scheduled for 1/23/27, 7:30 AM") מקבל את מועד השידור, ושידור חי את הזמן הנוכחי.
  */
 export function parseStreamLockups(html: string, source: string, now: Date = new Date()): DiscoveredVideo[] {
   const m = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
@@ -348,11 +351,27 @@ export function parseStreamLockups(html: string, source: string, now: Date = new
     const durationSec = durationToSec(raw.match(/"thumbnailBadgeViewModel":\{"text":"([\d:]+)"/)?.[1] || "");
     const ago = raw.match(/"content":"[^"]*?(\d+)\s*(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|wks?|w) ago"/i);
     const unitH = ago ? ({ m: 1 / 60, h: 1, d: 24, w: 168 } as Record<string, number>)[ago[2][0].toLowerCase()] : 0;
+    const old = raw.match(/"content":"[^"]*?(\d+)\s*(months?|mos?|years?|yrs?|y) ago"/i);
+    const sched = raw.match(/"content":"Scheduled for (\d{1,2})\/(\d{1,2})\/(\d{2,4}), (\d{1,2}):(\d{2})\s*([AP])M"/i);
+    const daysAgo = (d: number) => new Date(now.getTime() - d * MS_DAY).toISOString();
+    let when: Pick<DiscoveredVideo, "publishedAt" | "publishedFrom" | "start"> = {};
+    if (ago) when = { publishedAt: daysAgo(Number(ago[1]) * unitH / 24) };
+    else if (old) {
+      const k = Number(old[1]);
+      const [min, max] = old[2][0].toLowerCase() === "m" ? [28, 31] : [365, 366];
+      when = { publishedAt: daysAgo(k * min), publishedFrom: daysAgo((k + 1) * max) };
+    } else if (sched) {
+      // בלי חשבון יוטיוב מציג את השעה לפי שעון החוף המערבי של ארה"ב (UTC-8). ההתאמה למשחק היא ברמת היום, עם מרווח של יום
+      const year = Number(sched[3]) + (sched[3].length === 2 ? 2000 : 0);
+      const hour = (Number(sched[4]) % 12) + (sched[6].toUpperCase() === "P" ? 12 : 0);
+      const at = new Date(Date.UTC(year, Number(sched[1]) - 1, Number(sched[2]), hour + 8, Number(sched[5])));
+      when = { publishedAt: at.toISOString(), start: "scheduled" };
+    } else if (/"content":"[^"]*\bwatching"/.test(raw)) when = { publishedAt: now.toISOString(), start: "live" };
     out.push({
       title: title.replace(/\s+/g, " ").trim(),
       url: `https://www.youtube.com/watch?v=${l.contentId}`,
       source,
-      ...(ago ? { publishedAt: new Date(now.getTime() - Number(ago[1]) * unitH * 36e5).toISOString() } : {}),
+      ...when,
       ...(durationSec !== undefined ? { durationSec } : {})
     });
   };
@@ -374,7 +393,7 @@ async function fetchChannelVideos(ch: VideoChannel): Promise<DiscoveredVideo[]> 
         headers: {
           ...FETCH_HEADERS,
           // parseStreamLockups קורא את זמן השידור מהטקסט ("Streamed 9d ago"), ולכן הדף צריך להגיע באנגלית
-          ...(ch.lockups ? { "Accept-Language": "en-US,en;q=0.9" } : {}),
+          "Accept-Language": "en-US,en;q=0.9",
           Cookie: "SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg"
         }
       });
@@ -399,14 +418,13 @@ async function fetchChannelVideos(ch: VideoChannel): Promise<DiscoveredVideo[]> 
             found.push(item);
           }
         }
-        if (ch.lockups) {
-          for (const item of parseStreamLockups(html, ch.label)) {
-            const vid = item.url.slice(-11);
-            if (seenIds.has(vid) || !isFullMatchVideoTitle(item.title)) continue;
-            seenIds.add(vid);
-            byId.set(vid, item);
-            found.push(item);
-          }
+        for (const item of parseStreamLockups(html, ch.label)) {
+          const vid = item.url.slice(-11);
+          // בלי תאריך אין דרך לדעת אם זה שידור מעונה קודמת. אם הסרטון חדש, ה-RSS יוסיף אותו עם תאריך מדויק
+          if (!item.publishedAt || seenIds.has(vid) || !isFullMatchVideoTitle(item.title)) continue;
+          seenIds.add(vid);
+          byId.set(vid, item);
+          found.push(item);
         }
       }
     } catch {
@@ -430,8 +448,11 @@ async function fetchChannelVideos(ch: VideoChannel): Promise<DiscoveredVideo[]> 
           const publishedAt = $(el).find("published").first().text().trim();
           // סרטון שכבר נמצא בדף /streams מקבל כאן תאריך פרסום (הוא נחוץ כדי לא לחבר שידור ישן למשחק קרוב).
           const known = byId.get(vid);
-          // בערוץ עם lockups התאריך מהדף הוא הערכה בלבד, וה-RSS מדויק ולכן מחליף אותו.
-          if (known && publishedAt && (ch.lockups || !known.publishedAt)) known.publishedAt = publishedAt;
+          // התאריך מהדף הוא הערכה בלבד, וה-RSS מדויק ולכן מחליף אותו. בשידור מתוזמן או חי ה-RSS נותן את מועד יצירת הקישור, ולכן לא.
+          if (known && publishedAt && !known.start) {
+            known.publishedAt = publishedAt;
+            delete known.publishedFrom;
+          }
           if (vid && title && !seenIds.has(vid) && isFullMatchVideoTitle(title)) {
             seenIds.add(vid);
             found.push({ title, url: `https://www.youtube.com/watch?v=${vid}`, publishedAt, source: ch.label });
@@ -594,8 +615,11 @@ export function attachAutoVideosToResults(
         const pub = Date.parse(v.publishedAt);
         if (Number.isNaN(pub)) return;
         const lag = (Math.floor(pub / MS_DAY) * MS_DAY - gameDay) / MS_DAY;
-        if (lag < -1 || lag > RESULT_VIDEO_MAX_LAG_DAYS) return;
-        score = 500 - Math.abs(lag);
+        // תאריך גס ("לפני חודשיים") הוא טווח: מספיק שחלק ממנו נופל בחלון של המשחק, ותאריך מדויק יותר קודם לו
+        const from = v.publishedFrom ? Date.parse(v.publishedFrom) : pub;
+        const minLag = (Math.floor(from / MS_DAY) * MS_DAY - gameDay) / MS_DAY;
+        if (lag < -1 || minLag > RESULT_VIDEO_MAX_LAG_DAYS) return;
+        score = v.publishedFrom ? 100 : 500 - Math.abs(lag);
       } else {
         if (twice) return;
         score = 1;

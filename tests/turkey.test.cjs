@@ -114,9 +114,9 @@ const data = () => ({
     const item = (id, title, len, ago) => ({ lockupViewModel: { contentId: id, contentImage: { o: [{ thumbnailBadgeViewModel: { text: len } }] }, metadata: { lockupMetadataViewModel: { title: { content: title }, metadata: { rows: [{ text: { content: "1K views" } }, { text: { content: ago } }] } } } } });
     const html = `<script>var ytInitialData = ${JSON.stringify({ c: [item("aaaaaaaaaaa", "A\nVS B", "1:30:29", "Streamed 9d ago"), item("bbbbbbbbbbb", "C", "46:52", "Streamed 2 weeks ago"), item("ccccccccccc", "D", "LIVE", "Streamed 2mo ago"), item("bad", "E", "1:00", "")] })};</script>`;
     const v = S.parseStreamLockups(html, "s", new Date("2026-12-29T00:00:00Z"));
-    assert.deepEqual(v.map(x => [x.title, x.durationSec, x.publishedAt?.slice(0, 10)]), [["A VS B", 5429, "2026-12-20"], ["C", 2812, "2026-12-15"], ["D", undefined, undefined]]);
+    assert.deepEqual(v.map(x => [x.title, x.durationSec, x.publishedAt?.slice(0, 10)]), [["A VS B", 5429, "2026-12-20"], ["C", 2812, "2026-12-15"], ["D", undefined, "2026-11-03"]]);
     assert.deepEqual(S.parseStreamLockups("<html>", "s"), []);
-    assert.ok(/ch\.lockups \? \{ "Accept-Language": "en-US/.test(read("lib/syncSources.ts")), "the relative time is parsed from English text");
+    assert.ok(/\/streams`, \{[\s\S]{0,300}"Accept-Language": "en-US/.test(read("lib/syncSources.ts")), "the relative time is parsed from English text");
   });
 
   await t("the league is registered everywhere a European league is listed", () => {
