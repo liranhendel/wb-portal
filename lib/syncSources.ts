@@ -659,6 +659,8 @@ const LOGLIG_TS_ORIGIN = "https://loglig.com:2053";
    השמור. הזמן נשמר במאגר המרכזי, כדי שגם הפעלות אחרות של השרת יכבדו אותו, ובזיכרון למקרה שהמאגר לא זמין. */
 const LOGLIG_BLOCK_KEY = "wb_portal:loglig_block_until";
 const LOGLIG_BLOCK_PAUSE_MS = 6 * 60 * 60 * 1000;
+/** הסימון נשמר יותר מההשהיה עצמה, כדי שהבדיקה היומית (שעות אחרי הסנכרון) תדע שהכשל היה חסימה. ההשהיה נקבעת לפי הערך, לא לפי התפוגה. */
+const LOGLIG_BLOCK_KEEP_MS = 48 * 60 * 60 * 1000;
 let logligBlockedUntilMem = 0;
 let logligBlockCheck: { at: number; until: number } | null = null;
 
@@ -672,12 +674,18 @@ export async function logligBlockedUntil(): Promise<number> {
   return Math.max(until, logligBlockedUntilMem);
 }
 
+/** מתי Loglig חסם אותנו לאחרונה (ms), או 0 אם לא ידוע על חסימה ביומיים האחרונים. */
+export async function logligLastBlockedAt(): Promise<number> {
+  const until = await logligBlockedUntil();
+  return until ? until - LOGLIG_BLOCK_PAUSE_MS : 0;
+}
+
 async function markLogligBlocked(status: number): Promise<void> {
   const until = Date.now() + LOGLIG_BLOCK_PAUSE_MS;
   logligBlockedUntilMem = until;
   logligBlockCheck = { at: Date.now(), until };
   if (isCentralStoreConfigured()) {
-    try { await redisCommand(["SET", LOGLIG_BLOCK_KEY, String(until), "PX", LOGLIG_BLOCK_PAUSE_MS]); } catch {}
+    try { await redisCommand(["SET", LOGLIG_BLOCK_KEY, String(until), "PX", LOGLIG_BLOCK_KEEP_MS]); } catch {}
   }
   console.warn(`Loglig answered ${status}; pausing Loglig requests until ${new Date(until).toISOString()}`);
 }

@@ -223,6 +223,7 @@ t("a subgroup still tied inside a bigger tie is re-ranked on its own games", () 
     assert.equal(await S2.fetchLogligGames("15753", true), null);
     assert.equal(calls, 1, "no further requests to Loglig while blocked, and no fallback to the old pages");
     assert.ok((await S2.logligBlockedUntil()) > Date.now());
+    assert.ok(Math.abs(Date.now() - (await S2.logligLastBlockedAt())) < 60_000, "the time of the block is known");
     console.log("ok  a Loglig block (429) pauses all Loglig requests and is shared through the central store");
     n++;
   } finally {
