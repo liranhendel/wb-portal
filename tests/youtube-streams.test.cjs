@@ -1,10 +1,17 @@
 // דף /streams של יוטיוב במבנה lockupViewModel, בכל הערוצים: תאריכים גסים, שידורים מתוזמנים וחיים, ומיזוג עם ה-RSS
 const assert = require("node:assert/strict");
 const load = require("./helpers/load.cjs");
+// ב-CI מותקן רק TypeScript, ולכן במקום cheerio יש כאן קורא מינימלי של ה-RSS (entry ושדות הטקסט שלו)
+const cheerio = { load: xml => {
+  const text = t => { const o = { text: () => t, first: () => o }; return o; };
+  return sel => typeof sel === "string"
+    ? { each: f => (sel === "entry" ? xml.match(/<entry>[\s\S]*?<\/entry>/g) || [] : []).forEach((e, i) => f(i, { e })) }
+    : { find: q => text(new RegExp("<(?:yt:)?" + q.split(/[, ]+/).pop() + ">([^<]*)<").exec(sel.e)?.[1] || "") };
+} };
 const S = load("lib/syncSources.ts", {
   "@/lib/season": { SEASON: {} },
   "@/lib/centralStore": { isCentralStoreConfigured: () => false, redisCommand: async () => null },
-  cheerio: require("cheerio")
+  cheerio
 });
 let n = 0; const t = async (name, f) => { await f(); n++; console.log("ok  " + name); };
 
