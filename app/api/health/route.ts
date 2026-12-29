@@ -20,7 +20,8 @@ const NAMES: Record<string, string> = {
   "15753": "לאומית ב׳",
   ES_SL: "ספרד",
   IT_SA: "איטליה",
-  DE_RBBL1: "גרמניה"
+  DE_RBBL1: "גרמניה",
+  TR_SL: "טורקיה"
 };
 
 /**

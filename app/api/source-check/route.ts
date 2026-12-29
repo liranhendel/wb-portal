@@ -56,7 +56,7 @@ const SOURCES: Record<string, () => ReturnType<typeof probe>> = {
   ES: () => probe("ספרד (bilbaobsr)", SEASON.spainCalendarUrl, /Jornada/i),
   // ה-endpoint שדף הליגה של ההתאחדות הטורקית קורא לו בעצמו. לא API מתועד, ולכן המבנה יכול להשתנות.
   TR: () => probe("טורקיה (TBESF)", "https://www.tbesf.org.tr/tbesf-api/webservis.php", /"puanTablosu"/, {
-    "data[link]": "2026--2027-2-tsb-super-lig",
+    "data[link]": SEASON.turkeyLeagueLink,
     serviceName: "takim",
     methodName: "ligSezonBilgileri"
   }),

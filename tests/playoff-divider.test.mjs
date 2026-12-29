@@ -15,7 +15,7 @@ function run({ country = "IL", sortCol = "pts", sortDir = "desc", n = 9 } = {}) 
   const teams = Array.from({ length: n }, (_, i) => ({ name: "קבוצה " + (i + 1), pts: 20 - i, gp: 5, w: 3, l: 2, winPct: 60, tech: 0, hasPF: true, pf: 1, pa: 1, ppg: 1, papg: 1, diff: 0, form: [] }));
   const tbody = { innerHTML: "", querySelectorAll: () => [] };
   const ctx = vm.createContext({ isFavTeam: () => false, l: { id: "15751" }, displayRanks: teams.map((_, i) => i + 1),
-    COUNTRIES: { IL: { playoffSplit: 5 }, ES: {}, IT: {}, DE: {} },
+    COUNTRIES: { IL: { playoffSplit: 5 }, ES: {}, IT: {}, DE: {}, TR: { playoffSplit: 8 } },
     state: { country, sortCol, sortDir }, enriched: teams, esc: v => String(v), getTeamColor: () => "#000", renderTeamBadge: () => "", tbody,
     Number, Object, console,
   });
@@ -48,6 +48,10 @@ t("no divider when the user sorts by another column or ascending", () => {
 });
 t("no divider in leagues of other countries", () => {
   for (const country of ["ES", "IT", "DE"]) assert.equal(run({ country }).order.includes("DIVIDER"), false, country);
+});
+t("Turkey: the divider is after the eighth team (top 8 reach the playoffs)", () => {
+  assert.ok(/TR: \{[^}]*playoffSplit: 8/.test(src));
+  assert.equal(run({ country: "TR", n: 14 }).order.indexOf("DIVIDER"), 8);
 });
 t("no divider when there are 5 teams or fewer (nothing below the line)", () => {
   for (const n of [0, 1, 5]) assert.equal(run({ n }).order.includes("DIVIDER"), false, String(n));

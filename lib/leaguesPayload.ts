@@ -6,6 +6,7 @@ import {
   fetchSpainFullSync,
   fetchFipicItalyFullSync,
   fetchGermanyFullSync,
+  fetchTurkeyFullSync,
   fetchSpainTeamLogos,
   discoverAutoVideos,
   attachAutoVideosToResults,
@@ -25,7 +26,7 @@ import { notifyResultChanges } from "@/lib/push";
 /** כמה זמן אחורה נשלחים סרטונים מתוארכים לדפדפן (discoveredFeed) */
 const FEED_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 
-export const ALL_LEAGUE_IDS = ["15751", "15752", "15753", "ES_SL", "IT_SA", "DE_RBBL1"];
+export const ALL_LEAGUE_IDS = ["15751", "15752", "15753", "ES_SL", "IT_SA", "DE_RBBL1", "TR_SL"];
 
 /** תאריך dd/mm/yyyy בשעון ישראל, אותו פורמט כמו בנתונים המובנים בדף. */
 export function israelDate(d: Date): string {
@@ -71,6 +72,7 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
     esFull,
     itFull,
     deFull,
+    trFull,
     discoveredVideos,
     spainLogos
   ] = await Promise.all([
@@ -83,6 +85,7 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
     fetchSpainFullSync(),
     fetchFipicItalyFullSync(),
     fetchGermanyFullSync(),
+    fetchTurkeyFullSync(),
     discoverAutoVideos(),
     fetchSpainTeamLogos()
   ]);
@@ -91,7 +94,8 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
   const videosByMatchKey: Record<string, string> = {};
   const teamLogos: Record<string, string> = {
     ...(spainLogos || {}),
-    ...(itFull?.teamLogos || {})
+    ...(itFull?.teamLogos || {}),
+    ...(trFull?.teamLogos || {})
   };
 
   const teamRosters: Record<string, RosterPlayer[]> = {};
@@ -102,7 +106,7 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
   // כ-30 עמודים בבת אחת בכל יום, בשביל שמות של שחקנים חדשים בלבד.
 
   // קישורי שידור למשחקים קרובים נתלים רק בליגות אירופה, שערוצי היוטיוב שלהן נסרקים.
-  const EUROPEAN_LEAGUE_KEYS = new Set(["ES_SL", "IT_SA", "DE_RBBL1"]);
+  const EUROPEAN_LEAGUE_KEYS = new Set(["ES_SL", "IT_SA", "DE_RBBL1", "TR_SL"]);
 
   const attach = (lg: Omit<LeagueSyncPayload, "lastSync"> | null, key: string) => {
     if (!lg) return;
@@ -156,6 +160,7 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
   attach(esFull, "ES_SL");
   attach(itFull, "IT_SA");
   attach(deFull, "DE_RBBL1");
+  attach(trFull, "TR_SL");
 
   const videos: Record<string, string> = {};
   for (const [k, v] of Object.entries(videosData)) {

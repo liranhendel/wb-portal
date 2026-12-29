@@ -10,7 +10,9 @@ export const SEASON = {
   logligSeasonId: "1795",
   logligUnion: "31",
   /** ספרד: עמוד התוצאות של BBK Bilbao BSR. המועדון ממחזר את אותו עמוד גם בעונה החדשה, ולכן הכתובת עדיין 2025-26. */
-  spainCalendarUrl: "https://www.bilbaobsr.com/calendar-2025-26-2/"
+  spainCalendarUrl: "https://www.bilbaobsr.com/calendar-2025-26-2/",
+  /** טורקיה: מזהה הליגה והעונה באתר ההתאחדות, סוף הכתובת של https://www.tbesf.org.tr/tr/<link> */
+  turkeyLeagueLink: "2026--2027-2-tsb-super-lig"
 } as const;
 
 export const logligQuery = (): string => `seasonId=${SEASON.logligSeasonId}&union=${SEASON.logligUnion}`;

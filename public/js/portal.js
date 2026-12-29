@@ -319,12 +319,130 @@
       ]
     };
 
+    LEAGUES['TR_SL'] = {
+      id: 'TR_SL',
+      country: 'TR',
+      name: 'Süper Lig — טורקיה',
+      seasonId: SEASON.label,
+      synced: true,
+      lastSync: '29/12/2026',
+      sourceName: 'TBESF',
+      tableUrl: 'https://www.tbesf.org.tr/tr/2026--2027-2-tsb-super-lig',
+      scheduleUrl: 'https://www.tbesf.org.tr/tr/2026--2027-2-tsb-super-lig',
+      israeliPlayers: [],
+      // כל השעות כאן כבר בשעון ישראל, כמו בנתונים שמגיעים מהשרת
+      standings: [
+        { id: 'tr_95', name: 'Galatasaray', gp: 10, w: 10, l: 0, pf: 849, pa: 539, diff: 310, pts: 20 },
+        { id: 'tr_94', name: 'Fenerbahçe', gp: 10, w: 9, l: 1, pf: 911, pa: 592, diff: 319, pts: 19 },
+        { id: 'tr_93', name: 'Beşiktaş', gp: 10, w: 8, l: 2, pf: 833, pa: 636, diff: 197, pts: 18 },
+        { id: 'tr_32', name: 'Amedspor', gp: 10, w: 7, l: 3, pf: 833, pa: 737, diff: 96, pts: 17 },
+        { id: 'tr_39', name: 'Pamukkale', gp: 10, w: 7, l: 3, pf: 733, pa: 672, diff: 61, pts: 17 },
+        { id: 'tr_42', name: 'KKTC Vakıflar', gp: 10, w: 5, l: 5, pf: 737, pa: 702, diff: 35, pts: 15 },
+        { id: 'tr_19', name: 'Bağcılar', gp: 10, w: 4, l: 6, pf: 662, pa: 699, diff: -37, pts: 14 },
+        { id: 'tr_22', name: 'İskenderun', gp: 10, w: 4, l: 6, pf: 682, pa: 735, diff: -53, pts: 14 },
+        { id: 'tr_29', name: 'Şanlıurfa', gp: 10, w: 4, l: 6, pf: 688, pa: 752, diff: -64, pts: 14 },
+        { id: 'tr_96', name: 'Gazişehir Gaziantep', gp: 10, w: 4, l: 6, pf: 618, pa: 684, diff: -66, pts: 14 },
+        { id: 'tr_27', name: 'Ordu', gp: 10, w: 4, l: 6, pf: 635, pa: 779, diff: -144, pts: 14 },
+        { id: 'tr_23', name: 'İzmir BŞB', gp: 10, w: 3, l: 7, pf: 606, pa: 705, diff: -99, pts: 13 },
+        { id: 'tr_26', name: 'Karabük Demir Kartal', gp: 10, w: 1, l: 9, pf: 462, pa: 779, diff: -317, pts: 11 },
+        { id: 'tr_31', name: 'TSK Rehabilitasyon', gp: 10, w: 0, l: 10, pf: 455, pa: 693, diff: -238, pts: 10 }
+      ],
+      results: [
+        { id: 'tr_858', round: 10, date: '27/12/2026', time: '13:00', home: 'Karabük Demir Kartal', away: 'Ordu', venue: '2500 Kişilik Ana salon', homeScore: 44, awayScore: 65, source: 'TBESF · מחזור 10', qHome: null, qAway: null },
+        { id: 'tr_856', round: 10, date: '27/12/2026', time: '12:00', home: 'Pamukkale', away: 'Beşiktaş', venue: 'Engelsiz Spor ve Yaşam Merkesi', homeScore: 72, awayScore: 100, source: 'TBESF · מחזור 10', qHome: null, qAway: null },
+        { id: 'tr_855', round: 10, date: '26/12/2026', time: '14:00', home: 'Galatasaray', away: 'Fenerbahçe', venue: 'Bahçelievler Spor Salonu', homeScore: 81, awayScore: 77, source: 'TBESF · מחזור 10', qHome: null, qAway: null },
+        { id: 'tr_860', round: 10, date: '26/12/2026', time: '13:00', home: 'Bağcılar', away: 'TSK Rehabilitasyon', venue: 'Göztepe Spor Kompleksi', homeScore: 80, awayScore: 56, source: 'TBESF · מחזור 10', qHome: null, qAway: null },
+        { id: 'tr_861', round: 10, date: '26/12/2026', time: '12:00', home: 'Şanlıurfa', away: 'İskenderun', venue: 'Karşıyaka Spor Salonu', homeScore: 73, awayScore: 65, source: 'TBESF · מחזור 10', qHome: null, qAway: null },
+        { id: 'tr_859', round: 10, date: '26/12/2026', time: '12:00', home: 'Gazişehir Gaziantep', away: 'İzmir BŞB', venue: 'Talat Özkarslı Spor Salonu', homeScore: 56, awayScore: 53, source: 'TBESF · מחזור 10', qHome: null, qAway: null },
+        { id: 'tr_857', round: 10, date: '26/12/2026', time: '11:00', home: 'KKTC Vakıflar', away: 'Amedspor', venue: 'Atatürk Kapalı Spor Salonu', homeScore: 72, awayScore: 90, source: 'TBESF · מחזור 10', qHome: null, qAway: null },
+        { id: 'tr_854', round: 9, date: '19/12/2026', time: '13:00', home: 'İskenderun', away: 'Fenerbahçe', venue: 'İskenderun Kapalı Spor Salonu', homeScore: 55, awayScore: 87, source: 'TBESF · מחזור 9', qHome: null, qAway: null },
+        { id: 'tr_853', round: 9, date: '19/12/2026', time: '13:00', home: 'TSK Rehabilitasyon', away: 'Gazişehir Gaziantep', venue: 'Gaziler Fiz.Ted. Eğit. Araş. Hast. SS.', homeScore: 46, awayScore: 53, source: 'TBESF · מחזור 9', qHome: null, qAway: null },
+        { id: 'tr_848', round: 9, date: '19/12/2026', time: '13:00', home: 'İzmir BŞB', away: 'Karabük Demir Kartal', venue: 'Evka-4 Naim Süleymanoğlu Spor Salonu', homeScore: 82, awayScore: 40, source: 'TBESF · מחזור 9', qHome: null, qAway: null },
+        { id: 'tr_852', round: 9, date: '19/12/2026', time: '12:00', home: 'Şanlıurfa', away: 'Bağcılar', venue: 'Karşıyaka Spor Salonu', homeScore: 56, awayScore: 58, source: 'TBESF · מחזור 9', qHome: null, qAway: null },
+        { id: 'tr_850', round: 9, date: '19/12/2026', time: '12:00', home: 'Amedspor', away: 'Pamukkale', venue: 'Seyrantepe Spor Salonu', homeScore: 93, awayScore: 76, source: 'TBESF · מחזור 9', qHome: null, qAway: null },
+        { id: 'tr_849', round: 9, date: '19/12/2026', time: '12:00', home: 'Ordu', away: 'KKTC Vakıflar', venue: 'Atatürk Kapalı Spor Salonu', homeScore: 84, awayScore: 94, source: 'TBESF · מחזור 9', qHome: null, qAway: null },
+        { id: 'tr_851', round: 9, date: '19/12/2026', time: '11:30', home: 'Beşiktaş', away: 'Galatasaray', venue: 'Bahçelievler Spor Salonu', homeScore: 58, awayScore: 68, source: 'TBESF · מחזור 9', qHome: null, qAway: null },
+        { id: 'tr_845', round: 8, date: '13/12/2026', time: '13:00', home: 'Karabük Demir Kartal', away: 'TSK Rehabilitasyon', venue: '2500 Kişilik Ana salon', homeScore: 60, awayScore: 47, source: 'TBESF · מחזור 8', qHome: null, qAway: null },
+        { id: 'tr_843', round: 8, date: '13/12/2026', time: '12:00', home: 'Pamukkale', away: 'Ordu', venue: 'Engelsiz Spor ve Yaşam Merkesi', homeScore: 87, awayScore: 68, source: 'TBESF · מחזור 8', qHome: null, qAway: null },
+        { id: 'tr_842', round: 8, date: '12/12/2026', time: '14:00', home: 'Galatasaray', away: 'Amedspor', venue: 'Bahçelievler Spor Salonu', homeScore: 95, awayScore: 86, source: 'TBESF · מחזור 8', qHome: null, qAway: null },
+        { id: 'tr_841', round: 8, date: '12/12/2026', time: '14:00', home: 'Fenerbahçe', away: 'Beşiktaş', venue: 'Metro Enerji Spor Salonu', homeScore: 77, awayScore: 73, source: 'TBESF · מחזור 8', qHome: null, qAway: null },
+        { id: 'tr_847', round: 8, date: '12/12/2026', time: '13:00', home: 'Bağcılar', away: 'İskenderun', venue: 'Göztepe Spor Kompleksi', homeScore: 61, awayScore: 63, source: 'TBESF · מחזור 8', qHome: null, qAway: null },
+        { id: 'tr_846', round: 8, date: '12/12/2026', time: '12:00', home: 'Gazişehir Gaziantep', away: 'Şanlıurfa', venue: 'Talat Özkarslı Spor Salonu', homeScore: 68, awayScore: 77, source: 'TBESF · מחזור 8', qHome: null, qAway: null },
+        { id: 'tr_844', round: 8, date: '12/12/2026', time: '11:00', home: 'KKTC Vakıflar', away: 'İzmir BŞB', venue: 'Atatürk Kapalı Spor Salonu', homeScore: 68, awayScore: 62, source: 'TBESF · מחזור 8', qHome: null, qAway: null },
+        { id: 'tr_840', round: 7, date: '05/12/2026', time: '13:00', home: 'İskenderun', away: 'Beşiktaş', venue: 'İskenderun Kapalı Spor Salonu', homeScore: 70, awayScore: 86, source: 'TBESF · מחזור 7', qHome: null, qAway: null },
+        { id: 'tr_839', round: 7, date: '05/12/2026', time: '13:00', home: 'TSK Rehabilitasyon', away: 'KKTC Vakıflar', venue: 'Gaziler Fiz.Ted. Eğit. Araş. Hast. SS.', homeScore: 52, awayScore: 70, source: 'TBESF · מחזור 7', qHome: null, qAway: null },
+        { id: 'tr_837', round: 7, date: '05/12/2026', time: '13:00', home: 'Bağcılar', away: 'Gazişehir Gaziantep', venue: 'Göztepe Spor Kompleksi', homeScore: 67, awayScore: 76, source: 'TBESF · מחזור 7', qHome: null, qAway: null },
+        { id: 'tr_834', round: 7, date: '05/12/2026', time: '13:00', home: 'İzmir BŞB', away: 'Pamukkale', venue: 'Evka-4 Naim Süleymanoğlu Spor Salonu', homeScore: 75, awayScore: 59, source: 'TBESF · מחזור 7', qHome: null, qAway: null },
+        { id: 'tr_838', round: 7, date: '05/12/2026', time: '12:00', home: 'Şanlıurfa', away: 'Karabük Demir Kartal', venue: 'Karşıyaka Spor Salonu', homeScore: 87, awayScore: 46, source: 'TBESF · מחזור 7', qHome: null, qAway: null },
+        { id: 'tr_836', round: 7, date: '05/12/2026', time: '12:00', home: 'Amedspor', away: 'Fenerbahçe', venue: 'Seyrantepe Spor Salonu', homeScore: 75, awayScore: 91, source: 'TBESF · מחזור 7', qHome: null, qAway: null },
+        { id: 'tr_835', round: 7, date: '05/12/2026', time: '12:00', home: 'Ordu', away: 'Galatasaray', venue: 'Atatürk Kapalı Spor Salonu', homeScore: 47, awayScore: 83, source: 'TBESF · מחזור 7', qHome: null, qAway: null },
+        { id: 'tr_832', round: 6, date: '29/11/2026', time: '13:00', home: 'Karabük Demir Kartal', away: 'Bağcılar', venue: '2500 Kişilik Ana salon', homeScore: 56, awayScore: 95, source: 'TBESF · מחזור 6', qHome: null, qAway: null },
+        { id: 'tr_830', round: 6, date: '29/11/2026', time: '11:00', home: 'Pamukkale', away: 'TSK Rehabilitasyon', venue: 'Engelsiz Spor ve Yaşam Merkesi', homeScore: 58, awayScore: 48, source: 'TBESF · מחזור 6', qHome: null, qAway: null },
+        { id: 'tr_829', round: 6, date: '28/11/2026', time: '14:00', home: 'Galatasaray', away: 'İzmir BŞB', venue: 'Bahçelievler Spor Salonu', homeScore: 85, awayScore: 43, source: 'TBESF · מחזור 6', qHome: null, qAway: null },
+        { id: 'tr_828', round: 6, date: '28/11/2026', time: '13:00', home: 'Fenerbahçe', away: 'Ordu', venue: 'Metro Enerji Spor Salonu', homeScore: 107, awayScore: 34, source: 'TBESF · מחזור 6', qHome: null, qAway: null },
+        { id: 'tr_833', round: 6, date: '28/11/2026', time: '12:00', home: 'Gazişehir Gaziantep', away: 'İskenderun', venue: 'Gazikent Spor Salonu', homeScore: 67, awayScore: 74, source: 'TBESF · מחזור 6', qHome: null, qAway: null },
+        { id: 'tr_827', round: 6, date: '28/11/2026', time: '11:30', home: 'Beşiktaş', away: 'Amedspor', venue: 'Bahçelievler Spor Salonu', homeScore: 85, awayScore: 75, source: 'TBESF · מחזור 6', qHome: null, qAway: null },
+        { id: 'tr_831', round: 6, date: '28/11/2026', time: '11:00', home: 'KKTC Vakıflar', away: 'Şanlıurfa', venue: 'Atatürk Kapalı Spor Salonu', homeScore: 76, awayScore: 82, source: 'TBESF · מחזור 6', qHome: null, qAway: null },
+        { id: 'tr_826', round: 5, date: '21/11/2026', time: '13:00', home: 'İskenderun', away: 'Amedspor', venue: 'İskenderun Kapalı Spor Salonu', homeScore: 71, awayScore: 94, source: 'TBESF · מחזור 5', qHome: null, qAway: null },
+        { id: 'tr_820', round: 5, date: '21/11/2026', time: '13:00', home: 'İzmir BŞB', away: 'Fenerbahçe', venue: 'Evka-4 Naim Süleymanoğlu Spor Salonu', homeScore: 56, awayScore: 98, source: 'TBESF · מחזור 5', qHome: null, qAway: null },
+        { id: 'tr_825', round: 5, date: '21/11/2026', time: '12:00', home: 'TSK Rehabilitasyon', away: 'Galatasaray', venue: 'Gaziler Fiz.Ted. Eğit. Araş. Hast. SS.', homeScore: 30, awayScore: 73, source: 'TBESF · מחזור 5', qHome: null, qAway: null },
+        { id: 'tr_824', round: 5, date: '21/11/2026', time: '12:00', home: 'Şanlıurfa', away: 'Pamukkale', venue: 'Karşıyaka Spor Salonu', homeScore: 77, awayScore: 82, source: 'TBESF · מחזור 5', qHome: null, qAway: null },
+        { id: 'tr_823', round: 5, date: '21/11/2026', time: '12:00', home: 'Bağcılar', away: 'KKTC Vakıflar', venue: 'Göztepe Spor Kompleksi', homeScore: 72, awayScore: 64, source: 'TBESF · מחזור 5', qHome: null, qAway: null },
+        { id: 'tr_822', round: 5, date: '21/11/2026', time: '12:00', home: 'Gazişehir Gaziantep', away: 'Karabük Demir Kartal', venue: 'Gazikent Spor Salonu', homeScore: 75, awayScore: 46, source: 'TBESF · מחזור 5', qHome: null, qAway: null },
+        { id: 'tr_821', round: 5, date: '21/11/2026', time: '12:00', home: 'Ordu', away: 'Beşiktaş', venue: 'Atatürk Kapalı Spor Salonu', homeScore: 81, awayScore: 101, source: 'TBESF · מחזור 5', qHome: null, qAway: null },
+        { id: 'tr_819', round: 4, date: '15/11/2026', time: '13:00', home: 'Karabük Demir Kartal', away: 'İskenderun', venue: '2500 Kişilik Ana salon', homeScore: 54, awayScore: 70, source: 'TBESF · מחזור 4', qHome: null, qAway: null },
+        { id: 'tr_817', round: 4, date: '15/11/2026', time: '13:00', home: 'Pamukkale', away: 'Bağcılar', venue: 'Engelsiz Spor ve Yaşam Merkesi', homeScore: 70, awayScore: 54, source: 'TBESF · מחזור 4', qHome: null, qAway: null },
+        { id: 'tr_814', round: 4, date: '14/11/2026', time: '13:00', home: 'Beşiktaş', away: 'İzmir BŞB', venue: 'Bahçelievler Spor Salonu', homeScore: 87, awayScore: 39, source: 'TBESF · מחזור 4', qHome: null, qAway: null },
+        { id: 'tr_815', round: 4, date: '14/11/2026', time: '12:00', home: 'Fenerbahçe', away: 'TSK Rehabilitasyon', venue: 'Metro Enerji Spor Salonu', homeScore: 94, awayScore: 49, source: 'TBESF · מחזור 4', qHome: null, qAway: null },
+        { id: 'tr_813', round: 4, date: '14/11/2026', time: '12:00', home: 'Amedspor', away: 'Ordu', venue: 'Seyrantepe Spor Salonu', homeScore: 82, awayScore: 59, source: 'TBESF · מחזור 4', qHome: null, qAway: null },
+        { id: 'tr_818', round: 4, date: '14/11/2026', time: '11:00', home: 'KKTC Vakıflar', away: 'Gazişehir Gaziantep', venue: 'Atatürk Kapalı Spor Salonu', homeScore: 78, awayScore: 55, source: 'TBESF · מחזור 4', qHome: null, qAway: null },
+        { id: 'tr_816', round: 4, date: '09/11/2026', time: '12:00', home: 'Galatasaray', away: 'Şanlıurfa', venue: 'Bahçelievler Spor Salonu', homeScore: 90, awayScore: 46, source: 'TBESF · מחזור 4', qHome: null, qAway: null },
+        { id: 'tr_810', round: 3, date: '08/11/2026', time: '11:00', home: 'Fenerbahçe', away: 'Şanlıurfa', venue: 'Metro Enerji Spor Salonu', homeScore: 98, awayScore: 55, source: 'TBESF · מחזור 3', qHome: null, qAway: null },
+        { id: 'tr_811', round: 3, date: '07/11/2026', time: '13:00', home: 'TSK Rehabilitasyon', away: 'Beşiktaş', venue: 'Gaziler Fiz.Ted. Eğit. Araş. Hast. SS.', homeScore: 30, awayScore: 77, source: 'TBESF · מחזור 3', qHome: null, qAway: null },
+        { id: 'tr_809', round: 3, date: '07/11/2026', time: '13:00', home: 'Bağcılar', away: 'Galatasaray', venue: 'Göztepe Spor Kompleksi', homeScore: 62, awayScore: 80, source: 'TBESF · מחזור 3', qHome: null, qAway: null },
+        { id: 'tr_806', round: 3, date: '07/11/2026', time: '13:00', home: 'İzmir BŞB', away: 'Amedspor', venue: 'Evka-4 Naim Süleymanoğlu Spor Salonu', homeScore: 67, awayScore: 78, source: 'TBESF · מחזור 3', qHome: null, qAway: null },
+        { id: 'tr_812', round: 3, date: '07/11/2026', time: '12:00', home: 'İskenderun', away: 'Ordu', venue: 'İskenderun Kapalı Spor Salonu', homeScore: 72, awayScore: 73, source: 'TBESF · מחזור 3', qHome: null, qAway: null },
+        { id: 'tr_808', round: 3, date: '07/11/2026', time: '12:00', home: 'Gazişehir Gaziantep', away: 'Pamukkale', venue: 'Talat Özkarslı Spor Salonu', homeScore: 54, awayScore: 75, source: 'TBESF · מחזור 3', qHome: null, qAway: null },
+        { id: 'tr_807', round: 3, date: '07/11/2026', time: '12:00', home: 'Karabük Demir Kartal', away: 'KKTC Vakıflar', venue: '2500 Kişilik Ana salon', homeScore: 48, awayScore: 70, source: 'TBESF · מחזור 3', qHome: null, qAway: null },
+        { id: 'tr_804', round: 2, date: '01/11/2026', time: '13:00', home: 'Pamukkale', away: 'Karabük Demir Kartal', venue: 'Engelsiz Spor ve Yaşam Merkesi', homeScore: 76, awayScore: 31, source: 'TBESF · מחזור 2', qHome: null, qAway: null },
+        { id: 'tr_802', round: 2, date: '01/11/2026', time: '11:00', home: 'Fenerbahçe', away: 'Bağcılar', venue: 'Metro Enerji Spor Salonu', homeScore: 96, awayScore: 53, source: 'TBESF · מחזור 2', qHome: null, qAway: null },
+        { id: 'tr_803', round: 2, date: '31/10/2026', time: '14:00', home: 'Galatasaray', away: 'Gazişehir Gaziantep', venue: 'Bahçelievler Spor Salonu', homeScore: 82, awayScore: 53, source: 'TBESF · מחזור 2', qHome: null, qAway: null },
+        { id: 'tr_800', round: 2, date: '31/10/2026', time: '12:00', home: 'Amedspor', away: 'TSK Rehabilitasyon', venue: 'Seyrantepe Spor Salonu', homeScore: 75, awayScore: 50, source: 'TBESF · מחזור 2', qHome: null, qAway: null },
+        { id: 'tr_799', round: 2, date: '31/10/2026', time: '12:00', home: 'Ordu', away: 'İzmir BŞB', venue: 'Atatürk Kapalı Spor Salonu', homeScore: 71, awayScore: 62, source: 'TBESF · מחזור 2', qHome: null, qAway: null },
+        { id: 'tr_801', round: 2, date: '31/10/2026', time: '11:30', home: 'Beşiktaş', away: 'Şanlıurfa', venue: 'Bahçelievler Spor Salonu', homeScore: 84, awayScore: 64, source: 'TBESF · מחזור 2', qHome: null, qAway: null },
+        { id: 'tr_805', round: 2, date: '31/10/2026', time: '11:00', home: 'KKTC Vakıflar', away: 'İskenderun', venue: 'Atatürk Kapalı Spor Salonu', homeScore: 73, awayScore: 79, source: 'TBESF · מחזור 2', qHome: null, qAway: null },
+        { id: 'tr_793', round: 1, date: '25/10/2026', time: '12:00', home: 'Karabük Demir Kartal', away: 'Galatasaray', venue: '2500 Kişilik Ana salon', homeScore: 37, awayScore: 112, source: 'TBESF · מחזור 1', qHome: null, qAway: null },
+        { id: 'tr_798', round: 1, date: '24/10/2026', time: '16:00', home: 'İzmir BŞB', away: 'İskenderun', venue: 'Evka-4 Naim Süleymanoğlu Spor Salonu', homeScore: 67, awayScore: 63, source: 'TBESF · מחזור 1', qHome: null, qAway: null },
+        { id: 'tr_797', round: 1, date: '24/10/2026', time: '14:00', home: 'TSK Rehabilitasyon', away: 'Ordu', venue: 'Gaziler Fiz.Ted. Eğit. Araş. Hast. SS.', homeScore: 47, awayScore: 53, source: 'TBESF · מחזור 1', qHome: null, qAway: null },
+        { id: 'tr_795', round: 1, date: '24/10/2026', time: '14:00', home: 'Bağcılar', away: 'Beşiktaş', venue: 'Göztepe Spor Kompleksi', homeScore: 60, awayScore: 82, source: 'TBESF · מחזור 1', qHome: null, qAway: null },
+        { id: 'tr_796', round: 1, date: '24/10/2026', time: '13:00', home: 'Şanlıurfa', away: 'Amedspor', venue: 'Karşıyaka Spor Salonu', homeScore: 71, awayScore: 85, source: 'TBESF · מחזור 1', qHome: null, qAway: null },
+        { id: 'tr_794', round: 1, date: '24/10/2026', time: '13:00', home: 'Gazişehir Gaziantep', away: 'Fenerbahçe', venue: 'Talat Özkarslı Spor Salonu', homeScore: 61, awayScore: 86, source: 'TBESF · מחזור 1', qHome: null, qAway: null },
+        { id: 'tr_792', round: 1, date: '24/10/2026', time: '12:00', home: 'KKTC Vakıflar', away: 'Pamukkale', venue: 'Atatürk Kapalı Spor Salonu', homeScore: 72, awayScore: 78, source: 'TBESF · מחזור 1', qHome: null, qAway: null }
+      ],
+      upcoming: [
+        { round: 11, date: '02/01/2027', time: '11:30', home: 'Beşiktaş', away: 'KKTC Vakıflar', venue: 'Bahçelievler Spor Salonu' },
+        { round: 11, date: '02/01/2027', time: '12:00', home: 'Ordu', away: 'Gazişehir Gaziantep', venue: 'Atatürk Kapalı Spor Salonu' },
+        { round: 11, date: '02/01/2027', time: '12:00', home: 'Amedspor', away: 'Karabük Demir Kartal', venue: 'Bağlar Spor Kompleksi' },
+        { round: 11, date: '02/01/2027', time: '13:00', home: 'İzmir BŞB', away: 'Bağcılar', venue: 'Celal Atik Spor Salonu' },
+        { round: 11, date: '02/01/2027', time: '13:00', home: 'TSK Rehabilitasyon', away: 'Şanlıurfa', venue: 'Gaziler Fiz.Ted. Eğit. Araş. Hast. SS.' },
+        { round: 11, date: '02/01/2027', time: '13:00', home: 'İskenderun', away: 'Galatasaray', venue: 'İskenderun Kapalı Spor Salonu' },
+        { round: 11, date: '03/01/2027', time: '11:00', home: 'Fenerbahçe', away: 'Pamukkale', venue: 'Metro Enerji Spor Salonu' },
+        { round: 12, date: '09/01/2027', time: '11:00', home: 'KKTC Vakıflar', away: 'Fenerbahçe', venue: 'Atatürk Kapalı Spor Salonu' },
+        { round: 12, date: '09/01/2027', time: '12:00', home: 'Gazişehir Gaziantep', away: 'Amedspor', venue: 'Talat Özkarslı Spor Salonu' },
+        { round: 12, date: '09/01/2027', time: '13:00', home: 'Bağcılar', away: 'Ordu', venue: 'Göztepe Spor Kompleksi' },
+        { round: 12, date: '09/01/2027', time: '13:00', home: 'TSK Rehabilitasyon', away: 'İskenderun', venue: 'Gaziler Fiz.Ted. Eğit. Araş. Hast. SS.' },
+        { round: 12, date: '10/01/2027', time: '12:00', home: 'Pamukkale', away: 'Galatasaray', venue: 'Engelsiz Spor ve Yaşam Merkesi' },
+        { round: 12, date: '10/01/2027', time: '12:00', home: 'Şanlıurfa', away: 'İzmir BŞB', venue: 'Karşıyaka Spor Salonu' },
+        { round: 12, date: '10/01/2027', time: '13:00', home: 'Karabük Demir Kartal', away: 'Beşiktaş', venue: '2500 Kişilik Ana salon' }
+      ]
+    };
 
     const COUNTRIES = {
       IL: { code: 'IL', flag: '🇮🇱', name: 'ישראל', title: 'כדורסל בכיסאות גלגלים - ישראל', sub: 'ליגת העל · לאומית א׳ · לאומית ב׳ · גביע המדינה', leagues: ['15751', '15752', '15753'], defaultLeague: '15751', hasCup: true, playoffSplit: 5, sourceLabel: 'Loglig · איגוד 31' },
       ES: { code: 'ES', flag: '🇪🇸', name: 'ספרד', title: 'SuperLiga BSR — ספרד', sub: 'הליגה הספרדית הראשונה (בית A) · תוצאות מאתר BBK Bilbao BSR', leagues: ['ES_SL'], defaultLeague: 'ES_SL', hasCup: false, sourceLabel: 'bilbaobsr.com', officialLabel: 'bsrespana.es' },
       IT: { code: 'IT', flag: '🇮🇹', name: 'איטליה', title: 'Serie A FIPIC — איטליה', sub: 'הליגה האיטלקית הראשונה · מאור לסרי, שי ברביבאי ונתן בוז׳נה', leagues: ['IT_SA'], defaultLeague: 'IT_SA', hasCup: false, sourceLabel: 'federipic.it' },
-      DE: { code: 'DE', flag: '🇩🇪', name: 'גרמניה', title: 'RBBL1 Bundesliga — גרמניה', sub: 'הבונדסליגה הגרמנית הראשונה · עמית ויגודה (Hannover United)', leagues: ['DE_RBBL1'], defaultLeague: 'DE_RBBL1', hasCup: false, sourceLabel: 'rollstuhlbasketball.de' }
+      DE: { code: 'DE', flag: '🇩🇪', name: 'גרמניה', title: 'RBBL1 Bundesliga — גרמניה', sub: 'הבונדסליגה הגרמנית הראשונה · עמית ויגודה (Hannover United)', leagues: ['DE_RBBL1'], defaultLeague: 'DE_RBBL1', hasCup: false, sourceLabel: 'rollstuhlbasketball.de' },
+      TR: { code: 'TR', flag: '🇹🇷', name: 'טורקיה', title: 'Süper Lig — טורקיה', sub: 'הליגה הטורקית הראשונה · Tekerlekli Sandalye Basketbol Süper Ligi', leagues: ['TR_SL'], defaultLeague: 'TR_SL', hasCup: false, playoffSplit: 8, sourceLabel: 'tbesf.org.tr' }
     };
 
     function getTeamDiff(s) {
@@ -1355,7 +1473,7 @@
     }
 
     // ===================== VIEW B: CLASIFICACIÓN =====================
-    // קו מקווקו בטבלת הדירוג אחרי הקבוצה ה-N (ישראל: 5): מעל הקו פלייאוף עליון, מתחתיו פלייאוף תחתון (בלי כיתוב).
+    // קו מקווקו בטבלת הדירוג אחרי הקבוצה ה-N (בלי כיתוב). ישראל: 5, מעל הקו פלייאוף עליון ומתחתיו תחתון. טורקיה: 8 עולות לפלייאוף.
     // מוצג רק בדירוג הרגיל (לפי נקודות, מהגבוה לנמוך), כי במיון אחר המקומות בטבלה לא משקפים דירוג.
     function playoffSplitFor(countryCode, sortCol, sortDir, teamCount) {
       const n = COUNTRIES[countryCode] && COUNTRIES[countryCode].playoffSplit;
@@ -5239,6 +5357,7 @@
     // "היום" נקבע לפי שעון ישראל; תאריך המשחק הוא תאריך המשחק במקום המשחק (dd/mm/yyyy).
     const TODAY_MAX_ROWS = 10;       // עד כאן מוצג הכל
     const TODAY_COLLAPSED_ROWS = 8;  // מעל זה מקופלים ל-8 עם כפתור "הצג הכל"
+    // טורקיה לא כאן: השרת כבר ממיר את השעות שלה לשעון ישראל (turkeyTimeToIsrael ב-lib/syncSources.ts).
     const LEAGUE_TZ = { ES: 'Europe/Madrid', IT: 'Europe/Rome', DE: 'Europe/Berlin' };
     function dayNum(dt) {
       const p = String(dt || '').split('/').map(Number);
@@ -5332,7 +5451,7 @@
 
       const groupHtml = ({ lg, rows, players }, shown) => {
         const cc = lg.country || 'IL';   // ליגות ישראל אינן מסומנות במדינה
-        const local = cc !== 'IL';
+        const local = !!LEAGUE_TZ[cc];   // השעות של הליגה הן בשעון מקומי
         return `
           <div>
             <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3.5 py-1.5 bg-slate-50 border-y border-slate-100 text-[11px]">
@@ -5858,7 +5977,7 @@
       const el = document.querySelector(`.country-btn[data-country="${code}"] svg`);
       return el ? el.outerHTML : '';
     }
-    const THEME_COLOR = { IL: '#0038b8', ES: '#aa151b', IT: '#008c45', DE: '#18181b' };
+    const THEME_COLOR = { IL: '#0038b8', ES: '#aa151b', IT: '#008c45', DE: '#18181b', TR: '#c8102e' };
 
     // ---- פעולות משותפות ----
     function pickLeague(id) {
@@ -5874,7 +5993,7 @@
       const hits = [];
       const needle = String(q || '').trim().toLowerCase();
       if (!needle) return hits;
-      ['15751', '15752', '15753', 'ES_SL', 'IT_SA', 'DE_RBBL1'].forEach(lid => {
+      ['15751', '15752', '15753', 'ES_SL', 'IT_SA', 'DE_RBBL1', 'TR_SL'].forEach(lid => {
         LEAGUES[lid].standings.forEach(t => { if (t.name.toLowerCase().includes(needle)) hits.push({ name: t.name, lid, lName: LEAGUES[lid].name }); });
       });
       return hits;
@@ -6480,7 +6599,7 @@
             });
           }
           if (Array.isArray(payload.discoveredFeed) && payload.discoveredFeed.length) {
-            const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-_./,:|()]/g, ' ').replace(/\s+/g, ' ').trim();
+            const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ı/g, 'i').replace(/[-_./,:|()]/g, ' ').replace(/\s+/g, ' ').trim();
             const ALIASES = {
               'bsr amiab albacete': ['albacete'], 'cd ilunion': ['ilunion'], 'amivel reyes gutierrez': ['amivel'],
               'bbk bilbao bsr': ['bilbao', 'bidaideak'], 'fundacion aliados': ['aliados', 'valladolid'],
@@ -6494,7 +6613,11 @@
               's stefano kos group': ['stefano', 's stefano'], 'crich pdm treviso': ['treviso', 'trevso', 'pdm'],
               'deco amicacci abruzzo': ['amicacci', 'giulianova'], 'padova millennium basket': ['padova', 'millennium'],
               'menarini volpi rosse': ['volpi rosse', 'volpi', 'menarini', 'firenze', 'vr firenze'], 'vumbaca mobility solutions rc': ['vumbaca', 'reggio', 'calabria'],
-              'special bergamo sport montello': ['bergamo', 'montello', 'sbs']
+              'special bergamo sport montello': ['bergamo', 'montello', 'sbs'],
+              'galatasaray': ['galatasaray'], 'fenerbahce': ['fenerbahce'], 'besiktas': ['besiktas'], 'amedspor': ['amed'],
+              'pamukkale': ['pamukkale'], 'kktc vakiflar': ['kktc', 'vakiflar'], 'bagcilar': ['bagcilar'], 'iskenderun': ['iskenderun'],
+              'sanliurfa': ['urfa'], 'gazisehir gaziantep': ['gazisehir', 'gaziantep'], 'ordu': ['ordu'], 'izmir bsb': ['izmir'],
+              'karabuk demir kartal': ['karabuk'], 'tsk rehabilitasyon': ['tsk', 't s k']
             };
             const hasTeam = (team, nt) => {
               const a = ALIASES[norm(team)];
@@ -6533,7 +6656,7 @@
             };
             // קליפים, תקצירים וגביע אינם שידור של משחק הליגה (אותה רשימה כמו בשרת)
             const isFullMatchTitle = t => !['highlight', 'gala', 'trailer', '90 sekunden', 'pk:', 'pressekonferenz', 'interview', 'anthem', 'presentation',
-              'playoftheday', 'play of the day', 'recap', 'pokal', 'coppa'].some(r => String(t || '').toLowerCase().includes(r));
+              'playoftheday', 'play of the day', 'recap', 'pokal', 'coppa', 'ampute', 'ampüte', 'futbol'].some(r => String(t || '').toLowerCase().replace(/galatasaray/g, ' ').includes(r));
             // המיקום של הקבוצה בכותרת: בכותרת "בית נגד חוץ" הפוכה מהמשחק מדובר במפגש השני של אותן קבוצות
             const teamIdx = (team, nt) => {
               const a = ALIASES[norm(team)];
@@ -6544,7 +6667,7 @@
             const isReplayTitle = t => /RIVEDI/i.test(String(t || '')) || /(^|\s)\d{1,3}\s:\s\d{1,3}(\s|$)/.test(String(t || ''));
             const takenUrls = new Set();
             Object.values(LEAGUES).forEach(lg => (lg.results || []).forEach(g => { if (g.videoUrl) takenUrls.add(g.videoUrl); }));
-            ['ES_SL', 'IT_SA', 'DE_RBBL1'].forEach(id => {
+            ['ES_SL', 'IT_SA', 'DE_RBBL1', 'TR_SL'].forEach(id => {
               const lg = LEAGUES[id];
               if (!lg) return;
               const pairKey = (a, b) => [norm(a), norm(b)].sort().join('|');
@@ -6588,6 +6711,7 @@
                       continue;
                     }
                   }
+                  if (v.durationSec < 1800) score -= 1000000;   // קטע קצר רק אם אין שידור אחר (כמו בשרת)
                   if (!best || score > best.score) best = { url: v.url, score };
                 }
                 if (best) { g.videoUrl = best.url; takenUrls.add(best.url); }
