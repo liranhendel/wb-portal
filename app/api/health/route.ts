@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { isCentralStoreConfigured } from "@/lib/centralStore";
-import { ALL_LEAGUE_IDS, israelDate } from "@/lib/leaguesPayload";
+import { ALL_LEAGUE_IDS, applyStoredManualResults, israelDate } from "@/lib/leaguesPayload";
 import { lateUpcoming } from "@/lib/overdue";
 import { readSnapshotBodies, readSnapshotMeta } from "@/lib/snapshots";
 import { SEASON } from "@/lib/season";
+import { logligBlockedUntil } from "@/lib/syncSources";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,8 @@ const NAMES: Record<string, string> = {
 export async function GET() {
   const configured = isCentralStoreConfigured();
   const [meta, bodies] = await Promise.all([readSnapshotMeta(), readSnapshotBodies(ALL_LEAGUE_IDS)]);
+  // בעותק השמור יש רק נתוני Loglig. בלי זה, משחק שהוזן ידנית ומוצג באתר עם תוצאה היה מדווח כאן כחסר
+  applyStoredManualResults(bodies);
   const now = Date.now();
   const today = israelDate(new Date(now));
   const leagues = ALL_LEAGUE_IDS.map(id => {
@@ -53,10 +56,13 @@ export async function GET() {
       overdue: body ? lateUpcoming(body.upcoming, today) : null
     };
   });
+  const blockedUntil = await logligBlockedUntil();
   return NextResponse.json(
     {
       ok: configured && leagues.every(l => l.ok),
       overdueOk: leagues.every(l => !l.overdue || l.overdue.waiting.length === 0),
+      // כש-Loglig חוסם, השרת לא פונה אליו עד הזמן הזה (lib/syncSources.ts)
+      logligPausedUntil: blockedUntil > now ? new Date(blockedUntil).toISOString() : null,
       configured,
       season: SEASON.label,
       checkedAt: new Date(now).toISOString(),

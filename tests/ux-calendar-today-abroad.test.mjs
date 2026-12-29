@@ -102,6 +102,27 @@ t("Israelis-abroad block: Fri/Sat/Sun, or a day with an Israeli game today or ye
   assert.ok(js.includes("wbp_abroad_open_v1") && js.includes("data-abroad-toggle"));
 });
 
+t("calendar round rail: one button per round, back-to-top, date groups carry their rounds", () => {
+  assert.ok(html.includes('id="roundRail"'));
+  assert.ok(js.includes('data-cal-rounds="${esc([...new Set(list.map(m => m.roundNum)'));
+  assert.ok(js.includes("data-rail-top") && js.includes("data-rail-round"));
+  assert.ok(js.includes("renderRoundRail(rounds, currentRound);"));
+  assert.ok(js.includes("railEl.addEventListener('pointermove'") && html.includes("touch-none select-none"), "the rail can be dragged");
+  assert.ok(js.includes("function railScrub(clientY)") && js.includes("behavior: 'instant'"), "dragging scrolls continuously, not round by round");
+  assert.ok(js.includes("document.getElementById('roundRail').classList.add('hidden');"), "hidden outside the calendar");
+});
+
+t("round rail anchors: a date belongs to the round most of its games are in; postponed games do not pull a round back", () => {
+  const code = block("    function mainRoundOf(list)", "    // נקודת העוגן של כל מחזור");
+  const ctx = vm.createContext({});
+  vm.runInContext(code + "\nthis.f = mainRoundOf;", ctx);
+  assert.equal(ctx.f([{ roundNum: 2 }, { roundNum: 5 }, { roundNum: 5 }]), 5);
+  assert.equal(ctx.f([{ roundNum: 2 }, { roundNum: 5 }]), 2, "tie: the lower round");
+  assert.equal(ctx.f([{ roundNum: 0 }]), 0);
+  assert.ok(js.includes("const top = Math.max(floor,"), "anchors never go back up the page");
+  assert.ok(js.includes("cur + d * 0.28"), "the calendar glides to the target instead of jumping");
+});
+
 t("Israelis abroad: next game from today on, last result, Israel time, broadcast link, players grouped by team", () => {
   const code = block("    function teamLastAndNext(lg, team)", "    function renderAbroad(mobHome)");
   const IT = { id: "IT_SA", israeliPlayers: [{ name: "מאור לסרי", team: "Briantea" }, { name: "שי ברביבאי", team: "Vumbaca" }, { name: "נתן בוז׳נה", team: "Vumbaca" }],
@@ -151,6 +172,6 @@ t("markup and wiring", () => {
   assert.ok(js.includes("document.getElementById('mcShareBtn')?.addEventListener('click', () => shareMatchResult(g, l));"));
   const v = JSON.parse(fs.readFileSync(`${ROOT}/data/videos.json`, "utf8"));
   assert.deepEqual(Object.keys(v), ["_comment"]);
-  assert.ok(fs.readFileSync(`${ROOT}/lib/syncSources.ts`, "utf8").includes('const shared = (cells[0] || "").trim() === "-";'));
+  assert.ok(fs.readFileSync(`${ROOT}/lib/leaguesPayload.ts`, "utf8").includes("applyIsraeliTiebreak(s, g.results)"), "shared ranks come from the server tiebreak");
 });
 console.log(n + " passed");

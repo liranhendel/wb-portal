@@ -47,6 +47,17 @@ t("winners advance all the way: semis pair QF1–QF2 and QF3–QF4, final crowns
   assert.deepEqual([m.final.A, m.final.B], ["ביה״ל תל אביב א", "אילן חיפה"]);
   assert.equal(m.champion, "ביה״ל תל אביב א");
 });
+t("a result built into the draw data counts until the admin enters one (reserve team 57:45, 20/12)", () => {
+  const c = cupCtx({});
+  const m = c.build("15752");
+  const p1 = m.prelims.find(x => x.num === 1);
+  assert.equal(p1.winnerName, "(עתודה) אלון ספיבק ר״ג");
+  assert.deepEqual(Array.from(p1.dates), ["20/12/2026"]);
+  assert.equal(m.quarters.find(x => x.num === 2).B, "(עתודה) אלון ספיבק ר״ג");
+  c.set({ "15752|prelims|1": { legs: [[60, 50]] } });
+  assert.equal(c.build("15752").prelims.find(x => x.num === 1).winnerName, "בית הלוחם ירושלים", "the admin's entry wins");
+});
+
 t("every TBD quarter-final names the prelim that feeds it", () => {
   const ctx = vm.createContext({ SEASON: { label: "x" } });
   vm.runInContext(cupData + "\nthis.C = CUP_DATA;", ctx);

@@ -59,4 +59,38 @@ t("thresholds match the site (portal.js POSTPONED_AFTER_DAYS) and the health rou
   assert.ok(!wf.includes("overdueOk // true"), "jq turns false // true into true, so the check would never fail");
   assert.ok(wf.includes("::notice::") && wf.includes("::error::"));
 });
-console.log(n + " passed");
+// הנתיב עצמו, עם עותק שמור כמו של Loglig: תוצאה שהוזנה ידנית לא נחשבת חסרה, ומשחק בלי תוצאה כן
+(async () => {
+  const today = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "numeric" });
+  const daysAgo = d => today.format(new Date(Date.now() - d * 864e5));
+  const date = daysAgo(3);
+  const entered = { league: "15752", date, home: "a", away: "b", homeScore: 60, awayScore: 50 };
+  const M = load("lib/manualResults.ts", { "@/lib/ilTiebreak": load("lib/ilTiebreak.ts", {}) });
+  const health = async upcoming => {
+    const row = name => ({ name, gp: 0, w: 0, l: 0, pts: 0, pf: 0, pa: 0 });
+    const bodies = { "15752": { standings: ["a", "b", "c", "d"].map(row), results: [], upcoming } };
+    const blobs = new Proxy({}, { get: () => () => null, has: () => true });
+    const P = load("lib/leaguesPayload.ts", {
+      "@/data/videos.json": {}, "@/data/rosters.json": {}, "@/data/il-manual-results.json": { results: [entered] },
+      "@/lib/syncSources": blobs, "@/lib/ilTiebreak": blobs, "@/lib/snapshots": blobs, "@/lib/push": blobs, "@/lib/manualResults": M
+    });
+    const R = load("app/api/health/route.ts", {
+      "next/server": { NextResponse: { json: b => b } },
+      "@/lib/centralStore": { isCentralStoreConfigured: () => true },
+      "@/lib/leaguesPayload": P, "@/lib/overdue": O,
+      "@/lib/snapshots": { readSnapshotMeta: async () => ({}), readSnapshotBodies: async () => bodies },
+      "@/lib/season": { SEASON: { label: "x" } },
+      "@/lib/syncSources": { logligBlockedUntil: async () => 0 }
+    });
+    return R.GET();
+  };
+  const only = await health([g("a", "b", date)]);
+  assert.equal(only.overdueOk, true, "a manually entered result is not reported as missing");
+  assert.deepEqual(only.leagues.find(l => l.id === "15752").overdue.waiting, []);
+  assert.equal(only.leagues.find(l => l.id === "ES_SL").overdue, null, "no stored copy: unknown");
+  const missing = await health([g("a", "b", date), g("c", "d", date)]);
+  assert.equal(missing.overdueOk, false);
+  assert.deepEqual(missing.leagues.find(l => l.id === "15752").overdue.waiting.map(x => x.home), ["c"]);
+  n++; console.log("ok  health route: manual results count as results, a game with none is reported");
+  console.log(n + " passed");
+})().catch(e => { console.error(e); process.exit(1); });

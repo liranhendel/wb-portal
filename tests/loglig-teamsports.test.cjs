@@ -5,7 +5,8 @@ const load = require("./helpers/load.cjs");
 const SEASON = { label: "2026/27", logligSeasonId: "1795", logligUnion: "31" };
 const S = load("lib/syncSources.ts", {
   cheerio: {},
-  "@/lib/season": { SEASON, logligQuery: () => "seasonId=1795&union=31" }
+  "@/lib/season": { SEASON, logligQuery: () => "seasonId=1795&union=31" },
+  "@/lib/centralStore": { isCentralStoreConfigured: () => false, redisCommand: async () => null }
 });
 const T = load("lib/ilTiebreak.ts", {});
 
@@ -198,4 +199,34 @@ t("a subgroup still tied inside a bigger tie is re-ranked on its own games", () 
   assert.equal(order(T.applyIsraeliTiebreak(st7, res7)), "A,B,D,C");
 });
 
-console.log(`${n} tests passed`);
+// ---- חסימה של Loglig: עוצרים פניות ----
+(async () => {
+  const realFetch = global.fetch;
+  let calls = 0;
+  const store = {};
+  const S2 = load("lib/syncSources.ts", {
+    cheerio: {},
+    "@/lib/season": { SEASON, logligQuery: () => "" },
+    "@/lib/centralStore": {
+      isCentralStoreConfigured: () => true,
+      redisCommand: async (args) => { if (args[0] === "SET") store[args[1]] = args[2]; return args[0] === "GET" ? (store[args[1]] ?? null) : "OK"; }
+    }
+  });
+  const warn = console.warn; console.warn = () => {};
+  global.fetch = async () => { calls++; return new Response("<title>LogLig - גישה אוטומטית חסומה</title>", { status: 429 }); };
+  try {
+    assert.equal(await S2.fetchLogligTeamSports("15751", true), null);
+    assert.equal(calls, 1);
+    assert.ok(Number(store["wb_portal:loglig_block_until"]) > Date.now() + 5 * 3600 * 1000, "pause of about 6 hours is stored");
+    assert.equal(await S2.fetchLogligTeamSports("15752", true), null);
+    assert.equal(await S2.fetchLogligStandings("15753", true), null);
+    assert.equal(await S2.fetchLogligGames("15753", true), null);
+    assert.equal(calls, 1, "no further requests to Loglig while blocked, and no fallback to the old pages");
+    assert.ok((await S2.logligBlockedUntil()) > Date.now());
+    console.log("ok  a Loglig block (429) pauses all Loglig requests and is shared through the central store");
+    n++;
+  } finally {
+    global.fetch = realFetch; console.warn = warn;
+  }
+  console.log(`${n} tests passed`);
+})().catch(e => { console.error(e); process.exit(1); });
