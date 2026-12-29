@@ -35,6 +35,17 @@ export function israelDate(d: Date): string {
 }
 
 /**
+ * מחיל את התוצאות הידניות השמורות (data/il-manual-results.json) על ליגות ישראל, במקום.
+ * משמש את מה שמוגש לגולשים וגם את /api/health, כדי שמשחק שהוזן ידנית לא ידווח שם כממתין לתוצאה.
+ */
+export function applyStoredManualResults(leagues: Record<string, unknown>): void {
+  const manual = ((manualResultsData as { results?: ManualResult[] }).results) || [];
+  for (const id of ["15751", "15752", "15753"]) {
+    if (leagues[id]) applyManualResults(id, leagues[id] as Parameters<typeof applyManualResults>[1], manual);
+  }
+}
+
+/**
  * בונה את כל נתוני הליגות מהמקורות, ומחיל עליהם את העותק האחרון התקין (lib/snapshots.ts).
  * משמש גם את /api/leagues (גולשים, דרך ה-CDN) וגם את הסנכרון היומי /api/sync.
  * fresh: בלי מטמון נתונים מול Loglig. trustFresh: לקבל נתונים חדשים גם כשמספר המשחקים ירד (מנהל).
@@ -173,10 +184,7 @@ export async function buildLeaguesPayload(opts: { fresh?: boolean; debug?: boole
 
   // תוצאות שהוזנו ידנית (data/il-manual-results.json): רק על משחקים שעוד לא קיבלו תוצאה מ-Loglig.
   // חלות על מה שמוגש לגולשים ולא נשמרות בעותק, כך שהעותק נשאר נתוני Loglig בלבד.
-  const manual = ((manualResultsData as { results?: ManualResult[] }).results) || [];
-  for (const id of ["15751", "15752", "15753"]) {
-    if (leagues[id]) applyManualResults(id, leagues[id] as unknown as Parameters<typeof applyManualResults>[1], manual);
-  }
+  applyStoredManualResults(leagues);
 
   return {
     sources,

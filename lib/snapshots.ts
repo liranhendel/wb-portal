@@ -111,6 +111,27 @@ export async function readKnownQuarters(ids: string[]): Promise<KnownQuarters> {
   }
 }
 
+/** העותקים האחרונים עצמם (לא המטא-דאטה), לפי מזהה ליגה. ליגה בלי עותק או כשל בקריאה: חסרה בתוצאה. */
+export async function readSnapshotBodies(ids: string[]): Promise<Record<string, LeagueBody>> {
+  if (!isCentralStoreConfigured() || !ids.length) return {};
+  try {
+    const raw = (await redisCommand<(string | null)[]>(["HMGET", DATA_KEY, ...ids])) || [];
+    const out: Record<string, LeagueBody> = {};
+    ids.forEach((id, i) => {
+      const r = raw[i];
+      if (!r) return;
+      try {
+        out[id] = JSON.parse(r) as LeagueBody;
+      } catch {
+        // עותק פגום: מדלגים עליו
+      }
+    });
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 export async function readSnapshotMeta(): Promise<Record<string, LeagueMeta>> {
   if (!isCentralStoreConfigured()) return {};
   try {
