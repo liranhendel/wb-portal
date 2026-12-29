@@ -82,7 +82,7 @@ export function normalizeTeam(value: unknown): PushTeam | null {
   if (!value || typeof value !== "object") return null;
   const v = value as { league?: unknown; name?: unknown };
   if (typeof v.league !== "string" || typeof v.name !== "string") return null;
-  if (!/^(1575\d|ES_SL|IT_SA|DE_RBBL1)$/.test(v.league) || !v.name.trim() || v.name.length > 120) return null;
+  if (!/^(1575\d|ES_SL|IT_SA|DE_RBBL1|TR_SL)$/.test(v.league) || !v.name.trim() || v.name.length > 120) return null;
   return { league: v.league, name: v.name.trim() };
 }
 
@@ -151,7 +151,8 @@ const LEAGUE_META: Record<string, { name: string; country: string }> = {
   "15753": { name: "לאומית ב׳", country: "IL" },
   ES_SL: { name: "ספרד", country: "ES" },
   IT_SA: { name: "איטליה", country: "IT" },
-  DE_RBBL1: { name: "גרמניה", country: "DE" }
+  DE_RBBL1: { name: "גרמניה", country: "DE" },
+  TR_SL: { name: "טורקיה", country: "TR" }
 };
 
 /** נקרא מ-applySnapshots כשליגות השתנו: שולח התראה על כל תוצאה חדשה למנויים של הקבוצות שלה. */

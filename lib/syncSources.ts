@@ -64,6 +64,8 @@ export interface DiscoveredVideo {
   url: string;
   publishedAt?: string;
   source: string;
+  /** אורך הסרטון בשניות, אם ידוע (רק מערוץ שנקרא עם lockups). משמש כדי לא להעדיף קטע קצר על השידור המלא. */
+  durationSec?: number;
 }
 
 const DAILY_REVALIDATE = 86400; // 24 hours
@@ -117,7 +119,14 @@ function safeYoutubeUrl(href: string | undefined): string | undefined {
 }
 
 /** Official YouTube channels scanned daily (zero API key, public RSS + /streams) */
-export const AUTO_VIDEO_CHANNELS: { label: string; handle?: string; channelId?: string }[] = [
+interface VideoChannel {
+  label: string;
+  handle?: string;
+  channelId?: string;
+  /** לקרוא מדף /streams גם את המבנה החדש של יוטיוב (lockupViewModel), עם אורך הסרטון וזמן השידור */
+  lockups?: boolean;
+}
+export const AUTO_VIDEO_CHANNELS: VideoChannel[] = [
   // Spain & Europe
   { label: "Sí Puedes TV (Spain BSR)", handle: "@sipuedestv", channelId: "UCpCrwlxCQE0jlJ-HG1PQa-A" },
   { label: "IWBF Europe", handle: "@iwbfeurope2023", channelId: "UC68eItJhnqEceYQrHlzqS5A" },
@@ -145,7 +154,9 @@ export const AUTO_VIDEO_CHANNELS: { label: string; handle?: string; channelId?: 
   { label: "Directa Sport Live TV (Serie A)", handle: "@DirectaSportLiveTV" },
   { label: "PDM Treviso (Serie A)", handle: "@pdmtreviso3687" },
   { label: "FIPIC Official (Serie A)", handle: "@federazioneitalianapallaca5456" },
-  { label: "DINAMO TV · Sassari (Serie A)", handle: "@dinamosassaritv", channelId: "UCvrE_CVvoh--qoB_1rrOZgA" }
+  { label: "DINAMO TV · Sassari (Serie A)", handle: "@dinamosassaritv", channelId: "UCvrE_CVvoh--qoB_1rrOZgA" },
+  // Turkey Süper Lig: ערוץ ההתאחדות. משדר גם כדורגל קטועים (נפסל ב-isFullMatchVideoTitle), ולכן ה-RSS (15 סרטונים) לא מספיק
+  { label: "TBESF (Türkiye Süper Lig)", handle: "@bedenselengelliler", channelId: "UCfDEs930Z9khHaS2Ifd31Ww", lockups: true }
 ];
 
 const IL_NAME_NORMALIZE: Record<string, string> = {
@@ -187,6 +198,7 @@ function normalizeForMatch(raw: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
+    .replace(/ı/g, "i") // האות הטורקית ı לא מתפרקת ב-NFD: בלי זה "Bağcılar" ו-"BAĞCILAR" יוצאים שונים
     .replace(/[-_./,:|()]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -220,6 +232,21 @@ const TEAM_TOKENS: Record<string, string[]> = {
   "menarini volpi rosse": ["volpi rosse", "volpi", "menarini", "firenze", "vr firenze"],
   "vumbaca mobility solutions rc": ["vumbaca", "reggio", "calabria"],
   "special bergamo sport montello": ["bergamo", "montello", "sbs"],
+  // טורקיה: לפי הכותרות בפועל בערוץ ההתאחדות ("Ş.URFA BŞB VS BAĞCILAR BLD SK", "T.S.K REH. MERKEZİ", "İzmirbb VS Karabükdemirkartal")
+  "galatasaray": ["galatasaray"],
+  "fenerbahce": ["fenerbahce"],
+  "besiktas": ["besiktas"],
+  "amedspor": ["amed"],
+  "pamukkale": ["pamukkale"],
+  "kktc vakiflar": ["kktc", "vakiflar"],
+  "bagcilar": ["bagcilar"],
+  "iskenderun": ["iskenderun"],
+  "sanliurfa": ["urfa"],
+  "gazisehir gaziantep": ["gazisehir", "gaziantep"],
+  "ordu": ["ordu"],
+  "izmir bsb": ["izmir"],
+  "karabuk demir kartal": ["karabuk"],
+  "tsk rehabilitasyon": ["tsk", "t s k"],
   // ישראל: כותרות בערוץ של אילן חיפה באנגלית או בעברית ("Ilan Haifa - Spivak Harava", "אילן חיפה - נבחרת עתודה").
   // לקבוצות ספיבק כינוי מפורש, כי המילה "ספיבק" לבדה משותפת לכמה קבוצות.
   "אילן חיפה": ["אילן חיפה", "ilan haifa"],
@@ -250,11 +277,14 @@ function teamIndexInTitle(teamName: string, normTitle: string): number {
 }
 
 function isFullMatchVideoTitle(title: string): boolean {
-  const t = normalizeForMatch(title);
+  // "gala" פוסל אירועי גאלה, ולא את Galatasaray
+  const t = normalizeForMatch(title).replace(/galatasaray/g, " ");
   const reject = [
     "highlight", "gala", "trailer", "90 sekunden", "pk:", "pressekonferenz", "interview", "anthem", "presentation",
     // קליפים קצרים ותחרויות גביע אינם שידור של משחק הליגה
-    "playoftheday", "play of the day", "recap", "pokal", "coppa"
+    "playoftheday", "play of the day", "recap", "pokal", "coppa",
+    // כדורגל קטועים (ampute / ampüte futbol) בערוץ ההתאחדות הטורקית, לפעמים של אותם מועדונים
+    "ampute", "futbol"
   ];
   return !reject.some(r => t.includes(r));
 }
@@ -294,7 +324,43 @@ function computeStandingsFromResults(
 /* ==========================================
    AUTO VIDEO DISCOVERY (YouTube RSS + Streams)
    ========================================== */
-async function fetchChannelVideos(ch: { label: string; handle?: string; channelId?: string }): Promise<DiscoveredVideo[]> {
+/** "1:30:29" או "46:52" לשניות */
+function durationToSec(text: string): number | undefined {
+  if (!/^\d{1,2}(:\d{2}){1,2}$/.test(text)) return undefined;
+  return text.split(":").reduce((n, x) => n * 60 + Number(x), 0);
+}
+
+/**
+ * סרטונים מדף /streams במבנה lockupViewModel. זמן השידור מוצג שם רק ביחס לעכשיו ("Streamed 9d ago"), מעוגל כלפי מטה,
+ * ולכן התאריך המחושב לעולם לא מוקדם מהאמיתי. חודשים ושנים לא מדויקים מספיק ונשארים בלי תאריך.
+ */
+export function parseStreamLockups(html: string, source: string, now: Date = new Date()): DiscoveredVideo[] {
+  const m = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
+  if (!m) return [];
+  const out: DiscoveredVideo[] = [];
+  const walk = (o: unknown): void => {
+    if (!o || typeof o !== "object") return;
+    const l = (o as { lockupViewModel?: { contentId?: unknown; metadata?: { lockupMetadataViewModel?: { title?: { content?: unknown } } } } }).lockupViewModel;
+    if (!l) { Object.values(o).forEach(walk); return; }
+    const title = l.metadata?.lockupMetadataViewModel?.title?.content;
+    if (typeof l.contentId !== "string" || !/^[\w-]{11}$/.test(l.contentId) || typeof title !== "string") return;
+    const raw = JSON.stringify(l);
+    const durationSec = durationToSec(raw.match(/"thumbnailBadgeViewModel":\{"text":"([\d:]+)"/)?.[1] || "");
+    const ago = raw.match(/"content":"[^"]*?(\d+)\s*(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|wks?|w) ago"/i);
+    const unitH = ago ? ({ m: 1 / 60, h: 1, d: 24, w: 168 } as Record<string, number>)[ago[2][0].toLowerCase()] : 0;
+    out.push({
+      title: title.replace(/\s+/g, " ").trim(),
+      url: `https://www.youtube.com/watch?v=${l.contentId}`,
+      source,
+      ...(ago ? { publishedAt: new Date(now.getTime() - Number(ago[1]) * unitH * 36e5).toISOString() } : {}),
+      ...(durationSec !== undefined ? { durationSec } : {})
+    });
+  };
+  try { walk(JSON.parse(m[1])); } catch { return []; }
+  return out;
+}
+
+async function fetchChannelVideos(ch: VideoChannel): Promise<DiscoveredVideo[]> {
   const found: DiscoveredVideo[] = [];
   const seenIds = new Set<string>();
   const byId = new Map<string, DiscoveredVideo>();
@@ -307,6 +373,8 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
         ...videoScanCache(),
         headers: {
           ...FETCH_HEADERS,
+          // parseStreamLockups קורא את זמן השידור מהטקסט ("Streamed 9d ago"), ולכן הדף צריך להגיע באנגלית
+          ...(ch.lockups ? { "Accept-Language": "en-US,en;q=0.9" } : {}),
           Cookie: "SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg"
         }
       });
@@ -327,6 +395,15 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
           if (!seenIds.has(vid) && isFullMatchVideoTitle(title)) {
             seenIds.add(vid);
             const item: DiscoveredVideo = { title, url: `https://www.youtube.com/watch?v=${vid}`, source: ch.label };
+            byId.set(vid, item);
+            found.push(item);
+          }
+        }
+        if (ch.lockups) {
+          for (const item of parseStreamLockups(html, ch.label)) {
+            const vid = item.url.slice(-11);
+            if (seenIds.has(vid) || !isFullMatchVideoTitle(item.title)) continue;
+            seenIds.add(vid);
             byId.set(vid, item);
             found.push(item);
           }
@@ -353,7 +430,8 @@ async function fetchChannelVideos(ch: { label: string; handle?: string; channelI
           const publishedAt = $(el).find("published").first().text().trim();
           // סרטון שכבר נמצא בדף /streams מקבל כאן תאריך פרסום (הוא נחוץ כדי לא לחבר שידור ישן למשחק קרוב).
           const known = byId.get(vid);
-          if (known && publishedAt && !known.publishedAt) known.publishedAt = publishedAt;
+          // בערוץ עם lockups התאריך מהדף הוא הערכה בלבד, וה-RSS מדויק ולכן מחליף אותו.
+          if (known && publishedAt && (ch.lockups || !known.publishedAt)) known.publishedAt = publishedAt;
           if (vid && title && !seenIds.has(vid) && isFullMatchVideoTitle(title)) {
             seenIds.add(vid);
             found.push({ title, url: `https://www.youtube.com/watch?v=${vid}`, publishedAt, source: ch.label });
@@ -471,6 +549,10 @@ function titleOrderReversed(g: { home: string; away: string }, normTitle: string
 /** שידור חוזר או הקלטה יכולים לעלות עד 21 ימים אחרי המשחק (למשל משחק שנדחה), אבל לא לפניו. */
 const RESULT_VIDEO_MAX_LAG_DAYS = 21;
 
+/** קטע קצר (שידור שנקטע, בדיקת שידור): נבחר רק כשאין למשחק סרטון ארוך יותר. אורך לא ידוע לא נחשב קצר. */
+const SHORT_CLIP_SEC = 30 * 60;
+const isShortClip = (v: DiscoveredVideo) => v.durationSec !== undefined && v.durationSec < SHORT_CLIP_SEC;
+
 /**
  * מחבר קישור שידור למשחקים שנגמרו. הקישור חייב להתאים לפי כל הכללים:
  *  - שמות שתי הקבוצות בכותרת, והכותרת אינה קליפ, גביע או תקציר.
@@ -478,6 +560,7 @@ const RESULT_VIDEO_MAX_LAG_DAYS = 21;
  *    להיות מיום לפני המשחק ועד 21 ימים אחריו. שידור בלי שום תאריך מתקבל רק לזוג שנפגש פעם אחת בלבד.
  *    כך שידורים מהעונה הקודמת ושידורים שנקבעו מראש למשחק עתידי לא מתחברים למשחק שכבר שוחק.
  *  - שתי קבוצות שנפגשות פעמיים בעונה: סדר "בית נגד חוץ" בכותרת חייב להתאים למשחק.
+ *  - משחק ששודר בכמה סרטונים: קטע קצר רק אם אין ארוך, ובין סרטונים שאורכם ידוע הארוך ביותר קודם.
  *  - קישור אחד משמש משחק אחד, והקרוב ביותר לתאריך המשחק מקבל קדימות.
  * `opts.fixtures` הם כל משחקי הליגה (שוחקו וקרובים), ובעזרתם ספרים כמה פעמים כל זוג נפגש.
  */
@@ -521,7 +604,11 @@ export function attachAutoVideosToResults(
     });
   });
 
-  cands.sort((a, b) => b.score - a.score || a.vi - b.vi || a.gi - b.gi);
+  const byLength = (a: DiscoveredVideo, b: DiscoveredVideo) =>
+    a.durationSec !== undefined && b.durationSec !== undefined ? b.durationSec - a.durationSec : 0;
+  cands.sort((a, b) =>
+    Number(isShortClip(discovered[a.vi])) - Number(isShortClip(discovered[b.vi])) ||
+    b.score - a.score || byLength(discovered[a.vi], discovered[b.vi]) || a.vi - b.vi || a.gi - b.gi);
   const chosen = new Map<number, string>();
   for (const c of cands) {
     const url = discovered[c.vi].url;
@@ -599,6 +686,7 @@ export function attachAutoVideosToUpcoming(
           continue;
         }
       }
+      if (isShortClip(v)) score -= 1_000_000; // קטע קצר רק אם אין שידור אחר
       if (!best || score > best.score) best = { v, score };
     }
     if (!best) return g;
@@ -1486,6 +1574,132 @@ export async function fetchGermanyFullSync(): Promise<Omit<LeagueSyncPayload, "l
       results: results.length ? results : undefined,
       upcoming: upcoming.length ? upcoming : undefined
     };
+  } catch {
+    return null;
+  }
+}
+
+/* ===================================================
+   TURKEY — TBESF (Tekerlekli Sandalye Basketbol Süper Ligi)
+   =================================================== */
+const TBESF_API = "https://www.tbesf.org.tr/tbesf-api/webservis.php";
+const TBESF_LOGO_BASE = "https://www.tbesf.org.tr/userFiles/upload/takim/kucuk/";
+
+/** שם קצר לתצוגה לפי takimID. השמות במקור כוללים ספונסרים ומשתנים, והמזהה קבוע. */
+const TURKEY_TEAM_NAMES: Record<string, string> = {
+  "95": "Galatasaray",
+  "94": "Fenerbahçe",
+  "93": "Beşiktaş",
+  "32": "Amedspor",
+  "39": "Pamukkale",
+  "42": "KKTC Vakıflar",
+  "19": "Bağcılar",
+  "22": "İskenderun",
+  "29": "Şanlıurfa",
+  "96": "Gazişehir Gaziantep",
+  "27": "Ordu",
+  "23": "İzmir BŞB",
+  "26": "Karabük Demir Kartal",
+  "31": "TSK Rehabilitasyon"
+};
+
+interface TbesfTeam { takimID?: unknown; baslik?: unknown; oynananMac?: unknown; galibiyet?: unknown; maglubiyet?: unknown; attigiGol?: unknown; yedigiGol?: unknown; averaj?: unknown; puan?: unknown; resim?: unknown }
+interface TbesfGame { macID?: unknown; hafta?: unknown; evSahibiID?: unknown; deplasmanID?: unknown; evSahibiBaslik?: unknown; deplasmanBaslik?: unknown; evSahibiSkor?: unknown; deplasmanSkor?: unknown; macTarihi?: unknown; macYeri?: unknown; macDurumu?: unknown }
+
+/** מספר, או null כשאין ערך. Number(null) הוא 0, ולכן בלי הבדיקה משחק עתידי היה מקבל תוצאה 0:0. */
+function numOrNull(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  return typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null;
+}
+
+const cleanText = (v: unknown): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+
+const turkeyTeamName = (id: unknown, title: unknown): string => TURKEY_TEAM_NAMES[String(id)] || cleanText(title);
+
+function wallClockIn(ms: number, timeZone: string): Record<string, string> {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms));
+  return Object.fromEntries(parts.map(p => [p.type, p.value]));
+}
+
+/** "2027-01-02 14:00:00" בשעון טורקיה → תאריך ושעה בשעון ישראל. דרך אזורי הזמן, כי בחורף יש שעה הפרש ובקיץ אין. */
+export function turkeyTimeToIsrael(raw: unknown): { date: string; time: string } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(cleanText(raw));
+  if (!m) return null;
+  const wall = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  if (!Number.isFinite(wall)) return null;
+  const tr = wallClockIn(wall, "Europe/Istanbul");
+  const offset = Date.UTC(Number(tr.year), Number(tr.month) - 1, Number(tr.day), Number(tr.hour), Number(tr.minute)) - wall;
+  const il = wallClockIn(wall - offset, "Asia/Jerusalem");
+  return { date: `${il.day}/${il.month}/${il.year}`, time: `${il.hour}:${il.minute}` };
+}
+
+/** ממפה את תשובת ההתאחדות. null כשהמבנה לא מוכר או שהלוח חלקי, ואז מוגש העותק האחרון התקין. */
+export function mapTurkeyLeague(data: unknown): Omit<LeagueSyncPayload, "lastSync"> | null {
+  const d = data as { puanTablosu?: unknown; fikstur?: unknown } | null;
+  if (!d || !Array.isArray(d.puanTablosu) || !d.puanTablosu.length || !d.fikstur || typeof d.fikstur !== "object") return null;
+
+  const rows = (Object.values(d.fikstur).flat() as (TbesfGame | null)[]).flatMap(g => {
+    const when = turkeyTimeToIsrael(g?.macTarihi);
+    const home = turkeyTeamName(g?.evSahibiID, g?.evSahibiBaslik);
+    const away = turkeyTeamName(g?.deplasmanID, g?.deplasmanBaslik);
+    if (!g || !when || !home || !away) return [];
+    const [dd, mm, yy] = when.date.split("/");
+    return [{
+      ...when, home, away,
+      key: `${yy}${mm}${dd}${when.time}`,
+      id: g.macID != null ? `tr_${g.macID}` : slugId("tr", home, away, when.date),
+      round: numOrNull(g.hafta) ?? 0,
+      venue: cleanText(g.macYeri),
+      homeScore: numOrNull(g.evSahibiSkor),
+      awayScore: numOrNull(g.deplasmanSkor),
+      played: numOrNull(g.macDurumu) === 1
+    }];
+  });
+  if (rows.length < 10) return null;
+
+  const teamLogos: Record<string, string> = {};
+  const standings: StandingRow[] = (d.puanTablosu as (TbesfTeam | null)[]).flatMap(t => {
+    const name = turkeyTeamName(t?.takimID, t?.baslik);
+    if (!t || !name) return [];
+    const logo = cleanText(t.resim);
+    if (logo) teamLogos[name] = TBESF_LOGO_BASE + encodeURIComponent(logo);
+    const pf = numOrNull(t.attigiGol), pa = numOrNull(t.yedigiGol);
+    return [{
+      id: `tr_${t.takimID ?? name}`,
+      name,
+      gp: numOrNull(t.oynananMac) ?? 0,
+      w: numOrNull(t.galibiyet) ?? 0,
+      l: numOrNull(t.maglubiyet) ?? 0,
+      pf,
+      pa,
+      diff: numOrNull(t.averaj) ?? (pf ?? 0) - (pa ?? 0),
+      pts: numOrNull(t.puan) ?? 0
+    }];
+  });
+  if (!standings.length) return null;
+
+  const results: GameResult[] = [];
+  const upcoming: UpcomingGame[] = [];
+  for (const r of rows.sort((a, b) => a.key.localeCompare(b.key))) {
+    const base = { round: r.round, date: r.date, time: r.time, home: r.home, away: r.away, venue: r.venue };
+    if (r.played && r.homeScore !== null && r.awayScore !== null) {
+      results.unshift({ id: r.id, ...base, homeScore: r.homeScore, awayScore: r.awayScore, source: `TBESF · מחזור ${r.round}`, qHome: null, qAway: null });
+    } else {
+      upcoming.push(base);
+    }
+  }
+  return { standings, results, upcoming, teamLogos };
+}
+
+/** ה-endpoint שדף הליגה באתר ההתאחדות קורא לו בעצמו (POST). הוא לא API מתועד, ולכן כל שינוי במבנה מחזיר null. */
+export async function fetchTurkeyFullSync(): Promise<Omit<LeagueSyncPayload, "lastSync"> | null> {
+  try {
+    const form = new FormData();
+    form.append("data[link]", SEASON.turkeyLeagueLink);
+    form.append("serviceName", "takim");
+    form.append("methodName", "ligSezonBilgileri");
+    const res = await fetchT(TBESF_API, { method: "POST", body: form, ...videoScanCache(), headers: FETCH_HEADERS });
+    return res.ok ? mapTurkeyLeague(await res.json()) : null;
   } catch {
     return null;
   }

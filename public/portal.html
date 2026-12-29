@@ -86,6 +86,18 @@
       --theme-page-bg: linear-gradient(135deg, #111827 0%, #27272a 24%, #fef2f2 62%, #fefce8 100%);
     }
 
+    body[data-country="TR"] {
+      --theme-primary: #c8102e;
+      --theme-secondary: #e30a17;
+      --theme-dark: #4a0410;
+      --theme-accent: #ffffff;
+      --theme-soft: #fff1f2;
+      --theme-border: #fecdd3;
+      --theme-header-grad: linear-gradient(115deg, #e30a17 0%, #c8102e 45%, #6b0717 100%);
+      --theme-stripe-grad: linear-gradient(90deg, #e30a17 0%, #ffffff 50%, #e30a17 100%);
+      --theme-page-bg: linear-gradient(135deg, #8f0a1c 0%, #e30a17 20%, #fff1f2 58%, #ffffff 100%);
+    }
+
     .theme-text { color: var(--theme-primary) !important; }
     .theme-bg { background-color: var(--theme-primary) !important; }
     .theme-soft-bg { background-color: var(--theme-soft) !important; border-color: var(--theme-border) !important; color: var(--theme-primary) !important; }
@@ -239,7 +251,7 @@
           <img src="/icons/logo-128.webp?v=3" width="40" height="40" alt="" aria-hidden="true" decoding="async" class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 drop-shadow-md group-hover:scale-105 transition" />
           <div class="min-w-0">
             <div id="brandMainTitle" class="font-black text-sm sm:text-lg tracking-tight leading-[1.15] sm:leading-tight truncate max-sm:whitespace-normal max-sm:line-clamp-2">כדורסל בכיסאות גלגלים - ישראל</div>
-            <div id="brandSubTitle" class="max-sm:hidden text-[11px] text-white/85 truncate">פורטל הליגות · ישראל · ספרד · איטליה · גרמניה</div>
+            <div id="brandSubTitle" class="max-sm:hidden text-[11px] text-white/85 truncate">פורטל הליגות · ישראל · ספרד · איטליה · גרמניה · טורקיה</div>
           </div>
         </button>
 
@@ -261,7 +273,7 @@
     <!-- National Flag Accent Ribbon -->
     <div class="flag-ribbon"></div>
 
-    <!-- Country Zone Switcher (🇮🇱 Israel · 🇪🇸 Spain · 🇮🇹 Italy · 🇩🇪 Germany) — בטלפון: כפתור מדינה בסרגל העליון -->
+    <!-- Country Zone Switcher (🇮🇱 Israel · 🇪🇸 Spain · 🇮🇹 Italy · 🇩🇪 Germany · 🇹🇷 Turkey) — בטלפון: כפתור מדינה בסרגל העליון -->
     <div class="max-sm:hidden bg-white/95 backdrop-blur-md border-b border-slate-200">
       <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
         <div class="grid grid-cols-2 sm:inline-flex gap-2 w-full sm:w-auto" id="countryZoneBar">
@@ -276,6 +288,9 @@
           </button>
           <button data-country="DE" class="country-btn flex items-center justify-center gap-2 px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-black border-2 transition shrink-0 min-w-[110px] sm:min-w-[125px]">
             <svg class="flag-ico" viewBox="0 0 220 150" aria-hidden="true"><rect width="220" height="50" fill="#000"/><rect y="50" width="220" height="50" fill="#dd0000"/><rect y="100" width="220" height="50" fill="#ffce00"/></svg><span>גרמניה</span>
+          </button>
+          <button data-country="TR" class="country-btn flex items-center justify-center gap-2 px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-black border-2 transition shrink-0 min-w-[110px] sm:min-w-[125px]">
+            <svg class="flag-ico" viewBox="0 0 210 140" aria-hidden="true"><rect width="210" height="140" fill="#e30a17"/><circle cx="75" cy="70" r="35" fill="#fff"/><circle cx="84" cy="70" r="28" fill="#e30a17"/><polygon points="99,70 114.8,64.9 114.8,48.2 124.6,61.7 140.5,56.5 130.7,70 140.5,83.5 124.6,78.3 114.8,91.8 114.8,75.1" fill="#fff"/></svg><span>טורקיה</span>
           </button>
         </div>
         <span id="countrySourceBadge" class="hidden md:inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 shrink-0"></span>

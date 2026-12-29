@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const load = require("./helpers/load.cjs");
 const R = load("app/api/source-check/route.ts", {
   "next/server": { NextResponse: { json: b => b } },
-  "@/lib/season": { SEASON: { logligSeasonId: 1, spainCalendarUrl: "https://spain.example/cal" } }
+  "@/lib/season": { SEASON: { logligSeasonId: 1, spainCalendarUrl: "https://spain.example/cal", turkeyLeagueLink: "2026--2027-2-tsb-super-lig" } }
 });
 const get = qs => R.GET({ nextUrl: new URL("https://x.example/api/source-check" + qs) });
 
