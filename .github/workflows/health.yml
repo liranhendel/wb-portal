@@ -1,5 +1,5 @@
 # בדיקה יומית של מקורות הנתונים. נכשלת (ו-GitHub שולח על כך מייל לבעל המאגר) כש:
-# 1. ליגה לא נמשכה בהצלחה יותר מ-30 שעות, או
+# 1. ליגה לא נמשכה בהצלחה יותר מ-30 שעות (חוץ מחסימה ידועה של Loglig, knownBlock, שהיא אזהרה בלבד), או
 # 2. יש משחק שהתאריך שלו עבר לפני שניים עד שבעה ימים ועוד אין לו תוצאה (lib/overdue.ts).
 #    משחק שעבר יותר משבוע מוצג באתר "נדחה" ומופיע כאן כהערה בלבד.
 name: בדיקת מקורות יומית
@@ -17,10 +17,13 @@ jobs:
       - name: מצב המקורות
         run: |
           body=$(curl -fsS --retry 3 --retry-delay 20 https://wheelchair-basketball.vercel.app/api/health)
-          echo "$body" | jq '.leagues[] | {name, ok, ageHours, lastFailReason, overdue}'
+          echo "$body" | jq '.leagues[] | {name, ok, knownBlock, ageHours, lastFailReason, overdue}'
           fail=0
-          if [ "$(echo "$body" | jq -r .ok)" != "true" ]; then
-            echo "$body" | jq -r '.leagues[] | select(.ok | not) | "::error::\(.name): \(.lastFailReason // "לא נמשך בהצלחה") · נמשך לאחרונה: \(.lastOkAt // "אף פעם")"'
+          # Loglig חוסם אותנו: ידוע, ולכן אזהרה בלבד
+          echo "$body" | jq -r '.leagues[] | select((.ok | not) and .knownBlock == true) | "::warning::\(.name): Loglig חוסם גישה אוטומטית · נמשך לאחרונה: \(.lastOkAt // "אף פעם")"'
+          # כל סיבה אחרת לליגה לא עדכנית, או שמירה מרכזית לא מחוברת: כישלון
+          if [ "$(echo "$body" | jq -r '.configured == true and (.leagues | length) > 0 and all(.leagues[]; .ok == true or .knownBlock == true)')" != "true" ]; then
+            echo "$body" | jq -r '.leagues[] | select((.ok | not) and .knownBlock != true) | "::error::\(.name): \(.lastFailReason // "לא נמשך בהצלחה") · נמשך לאחרונה: \(.lastOkAt // "אף פעם")"'
             [ "$(echo "$body" | jq -r .configured)" = "true" ] || echo "::error::השמירה המרכזית (Upstash Redis) לא מחוברת"
             fail=1
           fi

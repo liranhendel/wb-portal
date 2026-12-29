@@ -80,7 +80,7 @@ t("thresholds match the site (portal.js POSTPONED_AFTER_DAYS) and the health rou
       "@/lib/leaguesPayload": P, "@/lib/overdue": O,
       "@/lib/snapshots": { readSnapshotMeta: async () => ({}), readSnapshotBodies: async () => bodies },
       "@/lib/season": { SEASON: { label: "x" } },
-      "@/lib/syncSources": { logligBlockedUntil: async () => 0 }
+      "@/lib/syncSources": { logligBlockedUntil: async () => 0, logligLastBlockedAt: async () => 0 }
     });
     return R.GET();
   };
