@@ -214,6 +214,39 @@
       "away": "כרמיאל",
       "homeScore": 53,
       "awayScore": 25
+    },
+    {
+      "league": "15751",
+      "date": "29/12/2026",
+      "home": "בית הלוחם תל-אביב",
+      "away": "אריות חיפה",
+      "homeScore": 82,
+      "awayScore": 42
+    },
+    {
+      "league": "15751",
+      "date": "29/12/2026",
+      "home": "ארז ספיבק ר״ג",
+      "away": "חוסן ב״ש",
+      "homeScore": 53,
+      "awayScore": 43
+    },
+    {
+      "league": "15751",
+      "date": "29/12/2026",
+      "home": "כרישי חדרה",
+      "away": "מג׳ד אל כרום",
+      "homeScore": 66,
+      "awayScore": 59
+    },
+    {
+      "league": "15752",
+      "date": "29/12/2026",
+      "home": "כאבול",
+      "away": "עדי נגב - נחלת ערן",
+      "homeScore": 0,
+      "awayScore": 20,
+      "technical": true
     }
   ]
 }
