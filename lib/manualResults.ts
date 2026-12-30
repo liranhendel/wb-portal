@@ -1,6 +1,6 @@
 /* תוצאות בליגות ישראל שהוזנו ידנית (data/il-manual-results.json), כשאי אפשר לקבל אותן מ-Loglig.
    תוצאה ידנית חלה רק על משחק שעדיין מופיע ברשימת המשחקים הקרובים של הליגה (אותו תאריך, אותן קבוצות).
-   אז היא מועברת לתוצאות, והטבלה מתעדכנת: משחקים, ניצחון/הפסד, נקודות (ניצחון 2, הפסד 1), זכות וחובה.
+   אז היא מועברת לתוצאות, והטבלה מתעדכנת: משחקים, ניצחון/הפסד, נקודות (ניצחון 2, הפסד 1, הפסד טכני 0), זכות וחובה.
    ברגע ש-Loglig מחזיר את התוצאה הרשמית, המשחק כבר לא ברשימת הקרובים וההזנה הידנית מתעלמת ממנו. */
 import { applyIsraeliTiebreak } from "@/lib/ilTiebreak";
 
@@ -14,6 +14,8 @@ export interface ManualResult {
   /** תוצאות הרבעים, אם ידועות. נלקחות רק אם הסכום שווה לתוצאה הסופית. */
   qHome?: number[];
   qAway?: number[];
+  /** ניצחון טכני: המפסידה מקבלת 0 נקודות ונרשמת בטור "טכני" ולא בהפסדים, כמו ב-Loglig. */
+  technical?: boolean;
 }
 
 function validQuarters(m: ManualResult): boolean {
@@ -23,7 +25,7 @@ function validQuarters(m: ManualResult): boolean {
   return sum(m.qHome) === m.homeScore && sum(m.qAway) === m.awayScore;
 }
 
-interface Row { name: string; gp: number; w: number; l: number; pts: number; pf?: number | null; pa?: number | null; shared?: boolean }
+interface Row { name: string; gp: number; w: number; l: number; tech?: number; pts: number; pf?: number | null; pa?: number | null; shared?: boolean }
 interface Game { id?: string; round?: number; date: string; time?: string; home: string; away: string; venue?: string; homeScore?: number; awayScore?: number; [k: string]: unknown }
 interface League { standings?: Row[]; results?: Game[]; upcoming?: Game[]; [k: string]: unknown }
 
@@ -59,7 +61,9 @@ export function applyManualResults(leagueId: string, lg: League, manual: ManualR
     const homeWon = m.homeScore > m.awayScore;
     for (const [row, mine, theirs, won] of [[home, m.homeScore, m.awayScore, homeWon], [away, m.awayScore, m.homeScore, !homeWon]] as const) {
       row.gp += 1;
-      if (won) { row.w += 1; row.pts += 2; } else { row.l += 1; row.pts += 1; }
+      if (won) { row.w += 1; row.pts += 2; }
+      else if (m.technical) { row.tech = (row.tech || 0) + 1; }
+      else { row.l += 1; row.pts += 1; }
       if (typeof row.pf === "number") row.pf += mine;
       if (typeof row.pa === "number") row.pa += theirs;
     }

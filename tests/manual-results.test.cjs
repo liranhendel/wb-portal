@@ -66,4 +66,14 @@ t("quarters are kept only when they add up to the final score", () => {
     assert.equal(r.qAway.reduce((a, b) => a + b, 0), r.awayScore, r.away);
   }
 });
+t("a technical loss is worth 0 points and is counted under tech, not under losses", () => {
+  const lg = mk();
+  const m = { league: "15752", date: "17/12/2026", home: "אילן חיפה", away: "עדי נגב - נחלת ערן", homeScore: 0, awayScore: 20, technical: true };
+  assert.equal(M.applyManualResults("15752", lg, [m]), 1);
+  const row = x => lg.standings.find(s => s.name === x);
+  const loser = row("אילן חיפה"), winner = row("עדי נגב - נחלת ערן");
+  assert.deepEqual([loser.gp, loser.w, loser.l, loser.tech, loser.pts, loser.pf, loser.pa], [6, 3, 2, 1, 8, 239, 262]);
+  assert.deepEqual([winner.gp, winner.w, winner.pts, winner.pf], [7, 5, 12, 320]);
+  for (const r of data.results.filter(x => x.technical)) assert.deepEqual([r.homeScore, r.awayScore].sort((a, b) => a - b), [0, 20], r.home);
+});
 console.log(n + " passed");
