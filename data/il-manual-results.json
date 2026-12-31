@@ -247,6 +247,38 @@
       "homeScore": 0,
       "awayScore": 20,
       "technical": true
+    },
+    {
+      "league": "15752",
+      "date": "30/12/2026",
+      "home": "צעירים לאומית א",
+      "away": "(עתודה) אלון ספיבק ר״ג",
+      "homeScore": 43,
+      "awayScore": 61
+    },
+    {
+      "league": "15752",
+      "date": "30/12/2026",
+      "home": "צה״ל ת״א -א",
+      "away": "ערבה ספיבק ר״ג",
+      "homeScore": 30,
+      "awayScore": 43
+    },
+    {
+      "league": "15753",
+      "date": "30/12/2026",
+      "home": "שלום ראשל״צ",
+      "away": "הגולן- ביה״ל חיפה",
+      "homeScore": 59,
+      "awayScore": 53
+    },
+    {
+      "league": "15753",
+      "date": "30/12/2026",
+      "home": "חוסן באר שבע",
+      "away": "נשים ביה״ל אשדוד",
+      "homeScore": 30,
+      "awayScore": 41
     }
   ]
 }
