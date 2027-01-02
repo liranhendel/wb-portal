@@ -7,7 +7,9 @@
       "home": "בית הלוחם חיפה",
       "away": "צה״ל ת״א -א",
       "homeScore": 49,
-      "awayScore": 44
+      "awayScore": 44,
+      "qHome": [14, 11, 13, 11],
+      "qAway": [4, 10, 15, 15]
     },
     {
       "league": "15752",
@@ -15,7 +17,9 @@
       "home": "אילן חיפה",
       "away": "עדי נגב - נחלת ערן",
       "homeScore": 53,
-      "awayScore": 51
+      "awayScore": 51,
+      "qHome": [14, 14, 13, 12],
+      "qAway": [9, 10, 18, 14]
     },
     {
       "league": "15753",
@@ -23,7 +27,9 @@
       "home": "ב.הלוחם ים -שומר החומות",
       "away": "חוסן באר שבע",
       "homeScore": 61,
-      "awayScore": 16
+      "awayScore": 16,
+      "qHome": [18, 15, 16, 12],
+      "qAway": [5, 6, 1, 4]
     },
     {
       "league": "15752",
@@ -31,7 +37,9 @@
       "home": "ערבה ספיבק ר״ג",
       "away": "בית הלוחם חיפה",
       "homeScore": 78,
-      "awayScore": 73
+      "awayScore": 73,
+      "qHome": [18, 17, 12, 20, 11],
+      "qAway": [14, 21, 19, 13, 6]
     },
     {
       "league": "15752",
@@ -39,7 +47,9 @@
       "home": "אילן חיפה",
       "away": "כאבול",
       "homeScore": 48,
-      "awayScore": 10
+      "awayScore": 10,
+      "qHome": [14, 10, 8, 16],
+      "qAway": [6, 0, 2, 2]
     },
     {
       "league": "15753",
@@ -47,7 +57,9 @@
       "home": "נשים ביה״ל אשדוד",
       "away": "שלום ראשל״צ",
       "homeScore": 26,
-      "awayScore": 46
+      "awayScore": 46,
+      "qHome": [8, 8, 4, 6],
+      "qAway": [20, 8, 8, 10]
     },
     {
       "league": "15753",
@@ -55,7 +67,9 @@
       "home": "חוסן באר שבע",
       "away": "עדי נגב - נחלת ערן",
       "homeScore": 21,
-      "awayScore": 32
+      "awayScore": 32,
+      "qHome": [2, 8, 4, 7],
+      "qAway": [8, 8, 6, 10]
     },
     {
       "league": "15753",
@@ -63,7 +77,9 @@
       "home": "הגולן- ביה״ל חיפה",
       "away": "ב.הלוחם ים -שומר החומות",
       "homeScore": 46,
-      "awayScore": 56
+      "awayScore": 56,
+      "qHome": [12, 11, 8, 15],
+      "qAway": [18, 13, 11, 14]
     },
     {
       "league": "15753",
@@ -71,7 +87,9 @@
       "home": "בית הלוחם באר שבע",
       "away": "צעירים ב ביה״ל ת״א",
       "homeScore": 64,
-      "awayScore": 37
+      "awayScore": 37,
+      "qHome": [16, 20, 13, 15],
+      "qAway": [7, 16, 8, 6]
     },
     {
       "league": "15751",
@@ -109,7 +127,9 @@
       "home": "חוסן ב״ש",
       "away": "חזי ראשל״צ",
       "homeScore": 39,
-      "awayScore": 58
+      "awayScore": 58,
+      "qHome": [6, 6, 23, 4],
+      "qAway": [26, 8, 18, 6]
     },
     {
       "league": "15752",
@@ -117,7 +137,9 @@
       "home": "צעירים לאומית א",
       "away": "אילן חיפה",
       "homeScore": 57,
-      "awayScore": 50
+      "awayScore": 50,
+      "qHome": [10, 13, 14, 20],
+      "qAway": [22, 12, 12, 4]
     },
     {
       "league": "15752",
@@ -125,7 +147,9 @@
       "home": "ביה״ל תל אביב א",
       "away": "בית הלוחם ירושלים",
       "homeScore": 69,
-      "awayScore": 44
+      "awayScore": 44,
+      "qHome": [20, 12, 18, 19],
+      "qAway": [12, 16, 6, 10]
     },
     {
       "league": "15753",
@@ -133,7 +157,9 @@
       "home": "כרמיאל",
       "away": "עדי נגב - נחלת ערן",
       "homeScore": 54,
-      "awayScore": 28
+      "awayScore": 28,
+      "qHome": [14, 10, 16, 14],
+      "qAway": [8, 3, 5, 12]
     },
     {
       "league": "15752",
@@ -141,7 +167,9 @@
       "home": "עדי נגב - נחלת ערן",
       "away": "צעירים לאומית א",
       "homeScore": 58,
-      "awayScore": 66
+      "awayScore": 66,
+      "qHome": [17, 8, 12, 21],
+      "qAway": [17, 19, 18, 12]
     },
     {
       "league": "15752",
@@ -149,7 +177,9 @@
       "home": "(עתודה) אלון ספיבק ר״ג",
       "away": "צה״ל ת״א -א",
       "homeScore": 58,
-      "awayScore": 32
+      "awayScore": 32,
+      "qHome": [16, 8, 14, 20],
+      "qAway": [4, 12, 14, 2]
     },
     {
       "league": "15753",
@@ -157,7 +187,9 @@
       "home": "בית הלוחם ירושלים",
       "away": "חוסן באר שבע",
       "homeScore": 56,
-      "awayScore": 20
+      "awayScore": 20,
+      "qHome": [18, 21, 3, 14],
+      "qAway": [2, 6, 10, 2]
     },
     {
       "league": "15751",
@@ -165,7 +197,9 @@
       "home": "ארז ספיבק ר״ג",
       "away": "צה״ל תל אביב",
       "homeScore": 33,
-      "awayScore": 92
+      "awayScore": 92,
+      "qHome": [6, 12, 6, 9],
+      "qAway": [24, 30, 21, 17]
     },
     {
       "league": "15751",
@@ -173,7 +207,9 @@
       "home": "מג׳ד אל כרום",
       "away": "בית הלוחם תל-אביב",
       "homeScore": 54,
-      "awayScore": 78
+      "awayScore": 78,
+      "qHome": [15, 17, 10, 12],
+      "qAway": [24, 14, 26, 14]
     },
     {
       "league": "15751",
@@ -181,7 +217,9 @@
       "home": "חזי ראשל״צ",
       "away": "אילן ספיבק רמת גן",
       "homeScore": 27,
-      "awayScore": 81
+      "awayScore": 81,
+      "qHome": [12, 0, 8, 7],
+      "qAway": [21, 22, 21, 17]
     },
     {
       "league": "15752",
@@ -189,7 +227,9 @@
       "home": "בית הלוחם ירושלים",
       "away": "אילן חיפה",
       "homeScore": 52,
-      "awayScore": 33
+      "awayScore": 33,
+      "qHome": [12, 12, 18, 10],
+      "qAway": [6, 6, 15, 6]
     },
     {
       "league": "15753",
@@ -197,7 +237,9 @@
       "home": "ב.הלוחם ים -שומר החומות",
       "away": "בית הלוחם באר שבע",
       "homeScore": 37,
-      "awayScore": 52
+      "awayScore": 52,
+      "qHome": [11, 5, 8, 13],
+      "qAway": [16, 6, 16, 14]
     },
     {
       "league": "15753",
@@ -205,7 +247,9 @@
       "home": "עדי נגב - נחלת ערן",
       "away": "הגולן- ביה״ל חיפה",
       "homeScore": 21,
-      "awayScore": 86
+      "awayScore": 86,
+      "qHome": [12, 2, 2, 5],
+      "qAway": [19, 25, 22, 20]
     },
     {
       "league": "15753",
@@ -213,7 +257,9 @@
       "home": "שלום ראשל״צ",
       "away": "כרמיאל",
       "homeScore": 53,
-      "awayScore": 25
+      "awayScore": 25,
+      "qHome": [22, 11, 11, 9],
+      "qAway": [5, 8, 6, 6]
     },
     {
       "league": "15751",
@@ -221,7 +267,9 @@
       "home": "בית הלוחם תל-אביב",
       "away": "אריות חיפה",
       "homeScore": 82,
-      "awayScore": 42
+      "awayScore": 42,
+      "qHome": [15, 23, 21, 23],
+      "qAway": [6, 16, 10, 10]
     },
     {
       "league": "15751",
@@ -229,7 +277,9 @@
       "home": "ארז ספיבק ר״ג",
       "away": "חוסן ב״ש",
       "homeScore": 53,
-      "awayScore": 43
+      "awayScore": 43,
+      "qHome": [16, 12, 16, 9],
+      "qAway": [6, 9, 13, 15]
     },
     {
       "league": "15751",
@@ -237,7 +287,9 @@
       "home": "כרישי חדרה",
       "away": "מג׳ד אל כרום",
       "homeScore": 66,
-      "awayScore": 59
+      "awayScore": 59,
+      "qHome": [20, 18, 16, 12],
+      "qAway": [17, 14, 10, 18]
     },
     {
       "league": "15752",
@@ -254,7 +306,9 @@
       "home": "צעירים לאומית א",
       "away": "(עתודה) אלון ספיבק ר״ג",
       "homeScore": 43,
-      "awayScore": 61
+      "awayScore": 61,
+      "qHome": [8, 12, 9, 14],
+      "qAway": [20, 22, 6, 13]
     },
     {
       "league": "15752",
@@ -262,7 +316,9 @@
       "home": "צה״ל ת״א -א",
       "away": "ערבה ספיבק ר״ג",
       "homeScore": 30,
-      "awayScore": 43
+      "awayScore": 43,
+      "qHome": [7, 6, 12, 5],
+      "qAway": [12, 13, 2, 16]
     },
     {
       "league": "15753",
@@ -270,7 +326,9 @@
       "home": "שלום ראשל״צ",
       "away": "הגולן- ביה״ל חיפה",
       "homeScore": 59,
-      "awayScore": 53
+      "awayScore": 53,
+      "qHome": [11, 23, 10, 15],
+      "qAway": [18, 7, 11, 17]
     },
     {
       "league": "15753",
@@ -278,7 +336,9 @@
       "home": "חוסן באר שבע",
       "away": "נשים ביה״ל אשדוד",
       "homeScore": 30,
-      "awayScore": 41
+      "awayScore": 41,
+      "qHome": [10, 4, 12, 4],
+      "qAway": [8, 8, 10, 15]
     },
     {
       "league": "15752",
@@ -286,7 +346,29 @@
       "home": "בית הלוחם חיפה",
       "away": "ביה״ל תל אביב א",
       "homeScore": 48,
-      "awayScore": 60
+      "awayScore": 60,
+      "qHome": [12, 12, 11, 13],
+      "qAway": [12, 16, 20, 12]
+    },
+    {
+      "league": "15753",
+      "date": "28/12/2026",
+      "home": "צעירים ב ביה״ל ת״א",
+      "away": "בית הלוחם ירושלים",
+      "homeScore": 35,
+      "awayScore": 29,
+      "qHome": [9, 2, 12, 12],
+      "qAway": [8, 7, 2, 12]
+    },
+    {
+      "league": "15753",
+      "date": "28/12/2026",
+      "scheduledDate": "09/12/2026",
+      "home": "הגולן- ביה״ל חיפה",
+      "away": "חוסן באר שבע",
+      "homeScore": 20,
+      "awayScore": 0,
+      "technical": true
     }
   ]
 }

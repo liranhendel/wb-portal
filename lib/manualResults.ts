@@ -16,6 +16,8 @@ export interface ManualResult {
   qAway?: number[];
   /** ניצחון טכני: המפסידה מקבלת 0 נקודות ונרשמת בטור "טכני" ולא בהפסדים, כמו ב-Loglig. */
   technical?: boolean;
+  /** התאריך שבו המשחק עדיין מופיע בלוח השמור, אם שוחק במועד אחר (date). השעה הישנה לא מוצגת. */
+  scheduledDate?: string;
 }
 
 function validQuarters(m: ManualResult): boolean {
@@ -39,7 +41,10 @@ export function applyManualResults(leagueId: string, lg: League, manual: ManualR
   let applied = 0;
   for (const m of manual) {
     if (m.league !== leagueId || !(m.homeScore >= 0) || !(m.awayScore >= 0) || m.homeScore === m.awayScore) continue;
-    const idx = lg.upcoming.findIndex(u => u.date === m.date && u.home === m.home && u.away === m.away);
+    const same = (date?: string) => (date ? lg.upcoming!.findIndex(u => u.date === date && u.home === m.home && u.away === m.away) : -1);
+    let idx = same(m.date);
+    const moved = idx < 0;
+    if (moved) idx = same(m.scheduledDate);
     if (idx < 0) continue;
     const id = slugId(`il${leagueId}`, m.home, m.away, m.date);
     if (lg.results.some(r => r.id === id)) continue;
@@ -50,6 +55,7 @@ export function applyManualResults(leagueId: string, lg: League, manual: ManualR
     lg.upcoming.splice(idx, 1);
     lg.results.push({
       ...u,
+      ...(moved ? { date: m.date, time: undefined } : {}),
       id,
       homeScore: m.homeScore,
       awayScore: m.awayScore,

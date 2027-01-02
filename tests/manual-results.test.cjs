@@ -76,4 +76,13 @@ t("a technical loss is worth 0 points and is counted under tech, not under losse
   assert.deepEqual([winner.gp, winner.w, winner.pts, winner.pf], [7, 5, 12, 320]);
   for (const r of data.results.filter(x => x.technical)) assert.deepEqual([r.homeScore, r.awayScore].sort((a, b) => a - b), [0, 20], r.home);
 });
+t("a game played on another date is matched by scheduledDate and shown on the real date", () => {
+  const lg = mk();
+  const m = { league: "15752", date: "28/12/2026", scheduledDate: "24/12/2026", home: "אילן חיפה", away: "צה״ל ת״א -א", homeScore: 20, awayScore: 0, technical: true };
+  assert.equal(M.applyManualResults("15752", lg, [m]), 1);
+  assert.equal(lg.upcoming.some(g => g.date === "24/12/2026"), false, "the old row is gone");
+  assert.equal(lg.results[0].date, "28/12/2026"); assert.equal(lg.results[0].time, undefined);
+  const noMatch = mk();
+  assert.equal(M.applyManualResults("15752", noMatch, [{ ...m, scheduledDate: undefined }]), 0);
+});
 console.log(n + " passed");
